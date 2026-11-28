@@ -163,10 +163,10 @@ object Parser2 {
     val (stale, fresh) = changeSet.partition(tokens0, oldRoot.units)
 
     // Schedule the biggest sources first to increase throughput.
-    def sortBy(p: (Source, SourceTokens)): Int = -p._2.tokens.length
+    def priorityOf(p: (Source, SourceTokens)): Int = -p._2.tokens.length
 
     // Parse each stale source in parallel and join them into a WeededAst.Root.
-    val (refreshed, errors) = ParOps.parMapWithPriority(stale, sortBy) {
+    val (refreshed, errors) = ParOps.parMapWithPriority(stale, priorityOf) {
       case (src, tokens) =>
         val (tree, errors) = parse(src, tokens.tokens)
         (src -> tree, errors)

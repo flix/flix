@@ -51,10 +51,10 @@ object Weeder2 {
       val (stale, fresh) = changeSet.partition(root.units, oldRoot.units)
 
       // Schedule the biggest sources first to increase throughput.
-      def sortBy(p: (Source, SyntaxTree.Tree)): Int = -p._1.data.length
+      def priorityOf(p: (Source, SyntaxTree.Tree)): Int = -p._1.data.length
 
       // Weed each source file in parallel. A unit that fails hard yields `None`.
-      val refreshed = ParOps.parMapWithPriority(stale, sortBy) {
+      val refreshed = ParOps.parMapWithPriority(stale, priorityOf) {
         case (src, tree) => weed(tree).map(src -> _)
       }
 
