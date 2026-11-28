@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.ast.JvmAst.*
 import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugNoOp
 import ca.uwaterloo.flix.language.jvm.ClassDescs
 import ca.uwaterloo.flix.language.phase.jvm.classes.{GenAbstractArrow, GenArrow, GenCastError, GenEffectCall, GenExtTag, GenExtTagged, GenFlixError, GenFrame, GenFrames, GenFramesCons, GenFramesNil, GenHandler, GenHoleError, GenHost, GenLazy, GenMain, GenMatchError, GenNamespace, GenNullaryTag, GenRecord, GenRecordEmpty, GenRecordExtend, GenRegion, GenReifiedSourceLocation, GenResult, GenResumption, GenResumptionCons, GenResumptionNil, GenResumptionWrapper, GenStruct, GenSuspension, GenTag, GenTagged, GenThunk, GenTuple, GenUncaughtExceptionHandler, GenUnhandledEffectError, GenUnit, GenValue}
-import ca.uwaterloo.flix.util.InternalCompilerException
+import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
 
 import java.lang.constant.ClassDesc
 
@@ -39,125 +39,92 @@ object CodeGen {
     )
     val allTypes = root.types ++ requiredTypes
 
-    val mainClass = root.getMain.map(main => GenMain.gen(main.sym)).toList
+    // Generate function and closure classes. This is by far the largest family and it is generated
+    // in parallel internally, so it gets the whole thread pool to itself before the other families.
+    val functionAndClosureClasses = GenFunAndClosureClasses.gen(root.defs, root.clos)
 
     // A namespace class holds the shim methods of the namespace's tests, so only namespaces
     // with tests get one.
     val testDefs = root.defs.values.filter(_.ann.isTest).toList
-    val namespaceClasses = testDefs.groupBy(_.sym.namespace).map {
-      case (ns, defs) => GenNamespace.gen(ns, defs.map(_.sym))
-    }.toList
 
-    // Generate function and closure classes.
-    val functionAndClosureClasses = GenFunAndClosureClasses.gen(root.defs, root.clos)
+    // Both the function interfaces and the closure abstract classes are derived from these.
     val erasedFunctionTypes = getErasedArrowsOf(allTypes)
-    val functionInterfaces = erasedFunctionTypes.map { case (args, result) => GenArrow.gen(args, result) }
-    val closureAbstractClasses = erasedFunctionTypes.map {
-      case (args, result) => GenAbstractArrow.gen(args, result)
-    }.toList
 
-    val taggedAbstractClass = List(GenTagged.gen())
-    val nullaryTagClasses = root.enums.values.flatMap(getNullaryTagsOf).toList.map(caze => GenNullaryTag.gen(caze.sym))
-    val tagClasses = root.enums.values.flatMap(getTagsOf).toSet[List[ClassDesc]].toList.map(GenTag.gen)
-    val extTaggedAbstractClass = List(GenExtTagged.gen())
-    val extensibleTagClasses = getExtensibleTagTypesOf(allTypes).map(GenExtTag.gen).toList
+    // Every other family of classes, as a thunk. The families are independent of each other, so
+    // they are generated in parallel.
+    //
+    // A thunk runs on a worker of the thread pool, so it must not itself use `ParOps`: a worker
+    // that waits for other workers takes a thread away from them, and can starve the pool.
+    val families: List[() => Iterable[JvmClass]] = List(
+      // Main and namespace classes.
+      () => root.getMain.map(main => GenMain.gen(main.sym)).toList,
+      () => testDefs.groupBy(_.sym.namespace).map {
+        case (ns, defs) => GenNamespace.gen(ns, defs.map(_.sym))
+      },
 
-    val tupleClasses = getTupleTypesOf(allTypes).map(GenTuple.gen).toList
-    val structClasses = root.structs.values.map(TypeDescs.structFields).toSet[List[ClassDesc]].toList.map(GenStruct.gen)
+      // Function interfaces and closure abstract classes.
+      () => erasedFunctionTypes.map { case (args, result) => GenArrow.gen(args, result) },
+      () => erasedFunctionTypes.map { case (args, result) => GenAbstractArrow.gen(args, result) },
 
-    val recordInterfaces = List(GenRecord.gen())
-    val recordEmptyClasses = List(GenRecordEmpty.gen())
-    val recordExtendClasses = getRecordExtendsOf(allTypes).map(GenRecordExtend.gen).toList
+      // Tag classes.
+      () => root.enums.values.flatMap(getNullaryTagsOf).map(caze => GenNullaryTag.gen(caze.sym)),
+      () => root.enums.values.flatMap(getTagsOf).toSet[List[ClassDesc]].toList.map(GenTag.gen),
+      () => getExtensibleTagTypesOf(allTypes).map(GenExtTag.gen),
 
-    val lazyClasses = getLazyTypesOf(allTypes).map(GenLazy.gen).toList
+      // Tuple, struct, record, and lazy classes.
+      () => getTupleTypesOf(allTypes).map(GenTuple.gen),
+      () => root.structs.values.map(TypeDescs.structFields).toSet[List[ClassDesc]].toList.map(GenStruct.gen),
+      () => getRecordExtendsOf(allTypes).map(GenRecordExtend.gen),
+      () => getLazyTypesOf(allTypes).map(GenLazy.gen),
 
-    val anonClasses = GenAnonymousClasses.gen(root.anonClasses.distinctBy(_.sym))
+      // Anonymous classes, effect classes, and resumption wrappers.
+      () => GenAnonymousClasses.gen(root.anonClasses.distinctBy(_.sym)),
+      () => GenEffectClasses.gen(root.effects.values),
+      () => TypeDescs.erasedTypes.map(GenResumptionWrapper.gen),
 
-    val unitClass = List(GenUnit.gen())
+      // The fixed runtime classes. Each is a single class, so they share one thunk.
+      () => List(
+        GenTagged.gen(),
+        GenExtTagged.gen(),
+        GenRecord.gen(),
+        GenRecordEmpty.gen(),
+        GenUnit.gen(),
+        GenFlixError.gen(),
+        GenReifiedSourceLocation.gen(),
+        GenHoleError.gen(),
+        GenMatchError.gen(),
+        GenCastError.gen(),
+        GenUnhandledEffectError.gen(),
+        GenHost.gen(),
+        GenRegion.gen(),
+        GenUncaughtExceptionHandler.gen(),
+        GenResult.gen(),
+        GenValue.gen(),
+        GenFrame.gen(),
+        GenThunk.gen(),
+        GenSuspension.gen(),
+        GenFrames.gen(),
+        GenFramesCons.gen(),
+        GenFramesNil.gen(),
+        GenResumption.gen(),
+        GenResumptionCons.gen(),
+        GenResumptionNil.gen(),
+        GenHandler.gen(),
+        GenEffectCall.gen()
+      )
+    )
+    val otherClasses = ParOps.parMap(families)(family => family()).flatten
 
-    val flixErrorClass = List(GenFlixError.gen())
-    val rslClass = List(GenReifiedSourceLocation.gen())
-    val holeErrorClass = List(GenHoleError.gen())
-    val matchErrorClass = List(GenMatchError.gen())
-    val castErrorClass = List(GenCastError.gen())
-    val unhandledEffectErrorClass = List(GenUnhandledEffectError.gen())
+    val allClasses = functionAndClosureClasses ++ otherClasses
+    val classMap = allClasses.map(clazz => clazz.name -> clazz).toMap
 
-    val hostClass = List(GenHost.gen())
-
-    val regionClass = List(GenRegion.gen())
-
-    val uncaughtExceptionHandlerClass = List(GenUncaughtExceptionHandler.gen())
-
-    // Effect runtime classes.
-    val resultInterface = List(GenResult.gen())
-    val valueClass = List(GenValue.gen())
-    val frameInterface = List(GenFrame.gen())
-    val thunkAbstractClass = List(GenThunk.gen())
-    val suspensionClass = List(GenSuspension.gen())
-    val framesInterface = List(GenFrames.gen())
-    val framesConsClass = List(GenFramesCons.gen())
-    val framesNilClass = List(GenFramesNil.gen())
-    val resumptionInterface = List(GenResumption.gen())
-    val resumptionConsClass = List(GenResumptionCons.gen())
-    val resumptionNilClass = List(GenResumptionNil.gen())
-    val handlerInterface = List(GenHandler.gen())
-    val effectCallClass = List(GenEffectCall.gen())
-    val effectClasses = GenEffectClasses.gen(root.effects.values)
-    val resumptionWrappers = TypeDescs.erasedTypes.map(GenResumptionWrapper.gen)
-
-    val allClasses = List(
-      mainClass,
-      namespaceClasses,
-      functionInterfaces,
-      functionAndClosureClasses,
-      closureAbstractClasses,
-      taggedAbstractClass,
-      nullaryTagClasses,
-      tagClasses,
-      extTaggedAbstractClass,
-      extensibleTagClasses,
-      tupleClasses,
-      structClasses,
-      recordInterfaces,
-      recordEmptyClasses,
-      recordExtendClasses,
-      lazyClasses,
-      anonClasses,
-      unitClass,
-      flixErrorClass,
-      rslClass,
-      holeErrorClass,
-      matchErrorClass,
-      castErrorClass,
-      unhandledEffectErrorClass,
-      hostClass,
-      regionClass,
-      uncaughtExceptionHandlerClass,
-      resultInterface,
-      valueClass,
-      frameInterface,
-      thunkAbstractClass,
-      suspensionClass,
-      framesInterface,
-      framesConsClass,
-      framesNilClass,
-      resumptionInterface,
-      resumptionConsClass,
-      resumptionNilClass,
-      handlerInterface,
-      effectCallClass,
-      effectClasses,
-      resumptionWrappers
-    ).flatten
-
-    // Check for duplicate JVM class names.
-    val duplicates = allClasses.groupBy(_.name).collect { case (name, classes) if classes.length > 1 => name }
-    if (duplicates.nonEmpty) {
+    // Check for duplicate JVM class names. Two classes with the same name collapse into one entry
+    // of the map, so the names are only grouped when the map is smaller than the list.
+    if (classMap.size != allClasses.length) {
+      val duplicates = allClasses.groupBy(_.name).collect { case (name, classes) if classes.length > 1 => name }
       val names = duplicates.map(ClassDescs.internalNameOf).mkString(", ")
       throw InternalCompilerException(s"Duplicate JVM class names: $names", SourceLocation.Unknown)
     }
-
-    val classMap = allClasses.map(clazz => clazz.name -> clazz).toMap
 
     val tests = testDefs.map {
       case defn =>
