@@ -17,6 +17,26 @@ sealed trait TypeConstructor {
 
 object TypeConstructor {
 
+  // Performance: The kind of a type constructor is requested for every type application built from it.
+  // Constructing an arrow kind requires a lookup in the kind cache per arrow, so the constructors with
+  // an arrow kind compute their kind once: the objects keep it in a field and the classes share the
+  // kinds below.
+
+  /**
+    * The kinds of the [[Arrow]] type constructors of small arities, indexed by arity.
+    */
+  private val ArrowKinds: scala.Array[Kind] = scala.Array.tabulate(33)(arity => Kind.Eff ->: Kind.mkArrow(arity))
+
+  /**
+    * The kind of every [[RecordRowExtend]] type constructor.
+    */
+  private val RecordRowExtendKind: Kind = Kind.Star ->: Kind.RecordRow ->: Kind.RecordRow
+
+  /**
+    * The kind of every [[SchemaRowExtend]] type constructor.
+    */
+  private val SchemaRowExtendKind: Kind = Kind.Predicate ->: Kind.SchemaRow ->: Kind.SchemaRow
+
   /**
     * A type constructor that represent the Void type.
     *
@@ -137,7 +157,8 @@ object TypeConstructor {
     */
   @IntroducedBy(Kinder.getClass)
   case class Arrow(arity: Int) extends TypeConstructor {
-    def kind: Kind = Kind.Eff ->: Kind.mkArrow(arity)
+    def kind: Kind =
+      if (0 <= arity && arity < ArrowKinds.length) ArrowKinds(arity) else Kind.Eff ->: Kind.mkArrow(arity)
   }
 
   /**
@@ -164,7 +185,7 @@ object TypeConstructor {
     /**
       * The shape of an extended record is { label = type | rest }
       */
-    def kind: Kind = Kind.Star ->: Kind.RecordRow ->: Kind.RecordRow
+    def kind: Kind = RecordRowExtendKind
   }
 
   /**
@@ -174,7 +195,7 @@ object TypeConstructor {
     /**
       * The shape of a record constructor is Record[row]
       */
-    def kind: Kind = Kind.RecordRow ->: Kind.Star
+    val kind: Kind = Kind.RecordRow ->: Kind.Star
   }
 
   /**
@@ -184,7 +205,7 @@ object TypeConstructor {
     /**
      * The shape of an extensible variant constructor is Extensible[schemaRow]
      */
-    def kind: Kind = Kind.SchemaRow ->: Kind.Star
+    val kind: Kind = Kind.SchemaRow ->: Kind.Star
   }
 
   /**
@@ -201,7 +222,7 @@ object TypeConstructor {
     /**
       * The shape of an extended schema is { name :: type | rest }
       */
-    def kind: Kind = Kind.Predicate ->: Kind.SchemaRow ->: Kind.SchemaRow
+    def kind: Kind = SchemaRowExtendKind
   }
 
   /**
@@ -211,7 +232,7 @@ object TypeConstructor {
     /**
       * The shape of a schema constructor is Schema[row]
       */
-    def kind: Kind = Kind.SchemaRow ->: Kind.Star
+    val kind: Kind = Kind.SchemaRow ->: Kind.Star
   }
 
   /**
@@ -222,7 +243,7 @@ object TypeConstructor {
     /**
       * The shape of a sender is Sender[t].
       */
-    def kind: Kind = Kind.Star ->: Kind.Star
+    val kind: Kind = Kind.Star ->: Kind.Star
   }
 
   /**
@@ -233,7 +254,7 @@ object TypeConstructor {
     /**
       * The shape of a sender is Receiver[t].
       */
-    def kind: Kind = Kind.Star ->: Kind.Star
+    val kind: Kind = Kind.Star ->: Kind.Star
   }
 
   /**
@@ -243,7 +264,7 @@ object TypeConstructor {
     /**
       * The shape of lazy is Lazy[t].
       */
-    def kind: Kind = Kind.Star ->: Kind.Star
+    val kind: Kind = Kind.Star ->: Kind.Star
   }
 
   /**
@@ -321,7 +342,7 @@ object TypeConstructor {
     /**
       * The shape of an array is `Array[t, l]`.
       */
-    def kind: Kind = Kind.Star ->: Kind.Eff ->: Kind.Star
+    val kind: Kind = Kind.Star ->: Kind.Eff ->: Kind.Star
   }
 
   /**
@@ -335,7 +356,7 @@ object TypeConstructor {
     /**
       * The shape of an array is `ArrayWithoutRegion[t]`.
       */
-    def kind: Kind = Kind.Star ->: Kind.Star
+    val kind: Kind = Kind.Star ->: Kind.Star
   }
 
   /**
@@ -345,7 +366,7 @@ object TypeConstructor {
     /**
       * The shape of a vector is `Vector[t]`.
       */
-    def kind: Kind = Kind.Star ->: Kind.Star
+    val kind: Kind = Kind.Star ->: Kind.Star
   }
 
   /**
@@ -390,21 +411,21 @@ object TypeConstructor {
     * A type constructor that represents Boolean negation.
     */
   case object Not extends TypeConstructor {
-    def kind: Kind = Kind.Bool ->: Kind.Bool
+    val kind: Kind = Kind.Bool ->: Kind.Bool
   }
 
   /**
     * A type constructor that represents Boolean conjunction.
     */
   case object And extends TypeConstructor {
-    def kind: Kind = Kind.Bool ->: Kind.Bool ->: Kind.Bool
+    val kind: Kind = Kind.Bool ->: Kind.Bool ->: Kind.Bool
   }
 
   /**
     * A type constructor that represents Boolean disjunction.
     */
   case object Or extends TypeConstructor {
-    def kind: Kind = Kind.Bool ->: Kind.Bool ->: Kind.Bool
+    val kind: Kind = Kind.Bool ->: Kind.Bool ->: Kind.Bool
   }
 
   /**
@@ -425,35 +446,35 @@ object TypeConstructor {
     * A type constructor that represents the complement of an effect set.
     */
   case object Complement extends TypeConstructor {
-    def kind: Kind = Kind.Eff ->: Kind.Eff
+    val kind: Kind = Kind.Eff ->: Kind.Eff
   }
 
   /**
     * A type constructor that represents the union of two effect sets.
     */
   case object Union extends TypeConstructor {
-    def kind: Kind = Kind.Eff ->: Kind.Eff ->: Kind.Eff
+    val kind: Kind = Kind.Eff ->: Kind.Eff ->: Kind.Eff
   }
 
   /**
     * A type constructor that represents the intersection of two effect sets.
     */
   case object Intersection extends TypeConstructor {
-    def kind: Kind = Kind.Eff ->: Kind.Eff ->: Kind.Eff
+    val kind: Kind = Kind.Eff ->: Kind.Eff ->: Kind.Eff
   }
 
   /**
     * A type constructor that represents the difference of two effect sets.
     */
   case object Difference extends TypeConstructor {
-    def kind: Kind = Kind.Eff ->: Kind.Eff ->: Kind.Eff
+    val kind: Kind = Kind.Eff ->: Kind.Eff ->: Kind.Eff
   }
 
   /**
     * A type constructor that represents the exclusive or (symmetric difference) of two effect sets.
     */
   case object SymmetricDiff extends TypeConstructor {
-    def kind: Kind = Kind.Eff ->: Kind.Eff ->: Kind.Eff
+    val kind: Kind = Kind.Eff ->: Kind.Eff ->: Kind.Eff
   }
 
   /**
@@ -511,7 +532,7 @@ object TypeConstructor {
     /**
       * The shape of a star-kind region is Region[l].
       */
-    def kind: Kind = Kind.Eff ->: Kind.Star
+    val kind: Kind = Kind.Eff ->: Kind.Star
   }
 
   /**
