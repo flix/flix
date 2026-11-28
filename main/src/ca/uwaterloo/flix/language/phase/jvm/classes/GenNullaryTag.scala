@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Volatility.NotVolatile
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, StaticConstructorMethod, StaticField}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.mkDesc
-import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, JvmClass, Mangle}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -45,7 +45,7 @@ object GenNullaryTag {
   def desc(sym: Symbol.CaseSym): ClassDesc =
     mkDesc(sym.enumSym.namespace, Mangle.mkClassName("Case", List(sym.enumSym.name, sym.name)))
 
-  def genByteCode(sym: Symbol.CaseSym)(implicit flix: Flix): Array[Byte] = {
+  def gen(sym: Symbol.CaseSym)(implicit flix: Flix): JvmClass = {
     val d = desc(sym)
     val cm = ClassMaker.mkClass(d, IsFinal, superClass = GenTagged.Desc)
 

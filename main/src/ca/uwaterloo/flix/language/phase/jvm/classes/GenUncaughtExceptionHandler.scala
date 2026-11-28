@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Volatility.NotVolatile
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, InstanceField, InstanceMethod, mkClass}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{DevFlixRuntime, mkDesc}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, JvmClass, Mangle}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -29,7 +29,7 @@ object GenUncaughtExceptionHandler {
   /** The JVM class descriptor for the generated `UncaughtExceptionHandler` class. */
   val Desc: ClassDesc = mkDesc(DevFlixRuntime, Mangle.mkClassName("UncaughtExceptionHandler"))
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = mkClass(this.Desc, IsFinal, interfaces = List(JavaClasses.Thread$UncaughtExceptionHandler))
 
     cm.mkField(RegionField, IsPrivate, IsFinal, NotVolatile)

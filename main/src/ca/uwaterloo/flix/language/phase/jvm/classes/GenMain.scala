@@ -16,7 +16,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.StaticMethod
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{RootPackage, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.mkVoidDescriptor
-import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, GenFunAndClosureClasses}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, GenFunAndClosureClasses, JvmClass}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -29,7 +29,7 @@ object GenMain {
   /** The JVM class descriptor for the generated `Main` class. */
   val Desc: ClassDesc = mkDesc(RootPackage, CompilerConstants.EntryPointClassName)
 
-  def genByteCode(sym: Symbol.DefnSym)(implicit flix: Flix): Array[Byte] = {
+  def gen(sym: Symbol.DefnSym)(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(this.Desc, IsFinal)
 
     cm.mkStaticMethod(MainMethod, IsPublic, NotFinal, mainIns(sym)(_))

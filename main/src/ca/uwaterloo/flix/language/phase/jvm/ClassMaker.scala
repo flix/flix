@@ -30,13 +30,16 @@ sealed trait ClassMaker {
   }
 
   /**
-    * Closes the class maker.
+    * Closes the class maker and returns the class it has made.
     * This should be the last function called on the class maker.
     */
-  def closeClassMaker(): Array[Byte] = {
+  def closeClassMaker(): JvmClass = {
     visitor.visitEnd()
-    visitor.toByteArray
+    JvmClass(desc, visitor.toByteArray)
   }
+
+  /** The descriptor of the class (or interface) being made. */
+  protected val desc: ClassDesc
 
   protected val visitor: ClassWriter
 
@@ -84,7 +87,8 @@ object ClassMaker {
   /** The name of the static method for invoking a function if it is control pure. */
   val StaticApplyMethodName: String = "staticApply"
 
-  class InstanceClassMaker(cw: ClassWriter) extends ClassMaker {
+  class InstanceClassMaker(name: ClassDesc, cw: ClassWriter) extends ClassMaker {
+    protected val desc: ClassDesc = name
     protected val visitor: ClassWriter = cw
 
     def mkStaticMethod(m: StaticMethod, v: Visibility, f: Final, ins: MethodVisitor => Unit): Unit = {
@@ -100,7 +104,8 @@ object ClassMaker {
     }
   }
 
-  class AbstractClassMaker(cw: ClassWriter) extends ClassMaker {
+  class AbstractClassMaker(name: ClassDesc, cw: ClassWriter) extends ClassMaker {
+    protected val desc: ClassDesc = name
     protected val visitor: ClassWriter = cw
 
     def mkConstructor(c: ConstructorMethod, v: Visibility, ins: MethodVisitor => Unit): Unit = {
@@ -120,7 +125,8 @@ object ClassMaker {
     }
   }
 
-  class InterfaceMaker(cw: ClassWriter) extends ClassMaker {
+  class InterfaceMaker(name: ClassDesc, cw: ClassWriter) extends ClassMaker {
+    protected val desc: ClassDesc = name
     protected val visitor: ClassWriter = cw
 
     def mkInterfaceMethod(m: InterfaceMethod): Unit = {
@@ -137,15 +143,15 @@ object ClassMaker {
   }
 
   def mkClass(className: ClassDesc, f: Final, superClass: ClassDesc = CD_Object, interfaces: List[ClassDesc] = Nil)(implicit flix: Flix): InstanceClassMaker = {
-    new InstanceClassMaker(mkClassWriter(className, IsPublic, f, NotAbstract, NotInterface, superClass, interfaces))
+    new InstanceClassMaker(className, mkClassWriter(className, IsPublic, f, NotAbstract, NotInterface, superClass, interfaces))
   }
 
   def mkAbstractClass(className: ClassDesc, superClass: ClassDesc = CD_Object, interfaces: List[ClassDesc] = Nil)(implicit flix: Flix): AbstractClassMaker = {
-    new AbstractClassMaker(mkClassWriter(className, IsPublic, NotFinal, IsAbstract, NotInterface, superClass, interfaces))
+    new AbstractClassMaker(className, mkClassWriter(className, IsPublic, NotFinal, IsAbstract, NotInterface, superClass, interfaces))
   }
 
   def mkInterface(interfaceName: ClassDesc, interfaces: List[ClassDesc] = Nil)(implicit flix: Flix): InterfaceMaker = {
-    new InterfaceMaker(mkClassWriter(interfaceName, IsPublic, NotFinal, IsAbstract, IsInterface, CD_Object, interfaces))
+    new InterfaceMaker(interfaceName, mkClassWriter(interfaceName, IsPublic, NotFinal, IsAbstract, IsInterface, CD_Object, interfaces))
   }
 
   /**

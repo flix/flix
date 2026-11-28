@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{InterfaceMethod, StaticI
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{DevFlixRuntime, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.mkDescriptor
-import ca.uwaterloo.flix.language.phase.jvm.Mangle
+import ca.uwaterloo.flix.language.phase.jvm.{JvmClass, Mangle}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -28,7 +28,7 @@ object GenResumption {
   /** The JVM class descriptor for the generated `Resumption` class. */
   val Desc: ClassDesc = mkDesc(DevFlixRuntime, Mangle.mkClassName("Resumption"))
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = mkInterface(this.Desc)
     cm.mkInterfaceMethod(RewindMethod)
     cm.mkStaticInterfaceMethod(StaticRewindMethod, IsPublic, NotFinal, staticRewindIns(_))

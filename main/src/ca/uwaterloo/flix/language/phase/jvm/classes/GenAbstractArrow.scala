@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{AbstractMethod, Construc
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{RootPackage, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.mkDescriptor
-import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, Mangle, TypeDescs}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, JvmClass, Mangle, TypeDescs}
 import ca.uwaterloo.flix.util.InternalCompilerException
 
 import java.lang.constant.ClassDesc
@@ -50,7 +50,7 @@ object GenAbstractArrow {
     case _ => throw InternalCompilerException(s"Unexpected type: '$tpe'.", SourceLocation.Unknown)
   }
 
-  def genByteCode(args: List[ClassDesc], result: ClassDesc)(implicit flix: Flix): Array[Byte] = {
+  def gen(args: List[ClassDesc], result: ClassDesc)(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkAbstractClass(desc(args, result), GenArrow.desc(args, result))
     cm.mkConstructor(Constructor(args, result), IsPublic, nullarySuperConstructor(GenArrow.Constructor(args, result))(_))
 

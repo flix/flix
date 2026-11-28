@@ -12,7 +12,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{InterfaceMethod, mkInter
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{DevFlixRuntime, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.mkDescriptor
-import ca.uwaterloo.flix.language.phase.jvm.Mangle
+import ca.uwaterloo.flix.language.phase.jvm.{JvmClass, Mangle}
 
 import java.lang.constant.ClassDesc
 
@@ -24,7 +24,7 @@ object GenEffectCall {
   /** The JVM class descriptor for the generated `EffectCall` class. */
   val Desc: ClassDesc = mkDesc(DevFlixRuntime, Mangle.mkClassName("EffectCall"))
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = mkInterface(this.Desc)
     cm.mkInterfaceMethod(ApplyMethod)
     cm.closeClassMaker()
