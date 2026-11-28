@@ -56,11 +56,8 @@ object CodeGen {
     // A thunk runs on a worker of the thread pool, so it must not itself use `ParOps`: a worker
     // that waits for other workers takes a thread away from them, and can starve the pool.
     val families: List[() => Iterable[JvmClass]] = List(
-      // Main and namespace classes.
+      // Main class.
       () => root.getMain.map(main => GenMain.gen(main.sym)).toList,
-      () => testDefs.groupBy(_.sym.namespace).map {
-        case (ns, defs) => GenNamespace.gen(ns, defs.map(_.sym))
-      },
 
       // Function interfaces and closure abstract classes.
       () => erasedFunctionTypes.map { case (args, result) => GenArrow.gen(args, result) },
@@ -113,7 +110,17 @@ object CodeGen {
         GenEffectCall.gen()
       )
     )
-    val otherClasses = ParOps.parMap(families)(family => family()).flatten
+
+    // A namespace class has one method per test of its namespace, which makes it far larger than
+    // any of the classes above, so each namespace class gets a thunk of its own. The namespaces
+    // with the most tests come first, so that no large class is left for last.
+    val namespaceFamilies: List[() => Iterable[JvmClass]] = testDefs.groupBy(_.sym.namespace).toList.sortBy {
+      case (_, defs) => -defs.length
+    }.map {
+      case (ns, defs) => () => List(GenNamespace.gen(ns, defs.map(_.sym)))
+    }
+
+    val otherClasses = ParOps.parMap(namespaceFamilies ::: families)(family => family()).flatten
 
     val allClasses = functionAndClosureClasses ++ otherClasses
     val classMap = allClasses.map(clazz => clazz.name -> clazz).toMap
