@@ -66,41 +66,38 @@ object GenFunAndClosureClasses {
   }
 
   /**
-    * Returns a map of function- and closure-classes for the given `defs` and `clos`.
+    * Returns the function- and closure-classes for the given `defs` and `clos`.
     */
-  def gen(defs: Map[Symbol.DefnSym, Def], clos: Map[Symbol.DefnSym, Clo])(implicit root: Root, flix: Flix): Map[ClassDesc, JvmClass] = {
-    val functionClasses = ParOps.parAgg(defs.values, Map.empty[ClassDesc, JvmClass])({
-
-      case (macc, defn) if isControlPure(defn) =>
-        flix.profile(defn.sym, defn.loc) {
-          val functionName = defnDesc(defn.sym)
-          val code = genControlPureFunction(functionName, defn)
-          flix.emitEvent(FlixEvent.EmittedClass(defn.sym, code.length))
-          macc + (functionName -> JvmClass(functionName, code))
-        }
-
-      case (macc, defn) =>
-        flix.profile(defn.sym, defn.loc) {
-          val functionName = defnDesc(defn.sym)
-          val code = genControlImpureFunction(functionName, defn)
-          flix.emitEvent(FlixEvent.EmittedClass(defn.sym, code.length))
-          macc + (functionName -> JvmClass(functionName, code))
-        }
-    }, _ ++ _)
-
-    val closureClasses = ParOps.parAgg(clos.values, Map.empty[ClassDesc, JvmClass])({
-
-      case (macc, clo) =>
-        flix.profile(clo.sym, clo.loc) {
-          val closureName = closureDesc(clo.sym)
-          val code = genClosure(closureName, clo)
-          flix.emitEvent(FlixEvent.EmittedClass(clo.sym, code.length))
-          macc + (closureName -> JvmClass(closureName, code))
-        }
-    }, _ ++ _)
-
-    functionClasses ++ closureClasses
+  def gen(defs: Map[Symbol.DefnSym, Def], clos: Map[Symbol.DefnSym, Clo])(implicit root: Root, flix: Flix): List[JvmClass] = {
+    val functionClasses = ParOps.parMap(defs.values)(genFunctionClass)
+    val closureClasses = ParOps.parMap(clos.values)(genClosureClass)
+    (functionClasses ++ closureClasses).toList
   }
+
+  /**
+    * Returns the function class of `defn`.
+    */
+  private def genFunctionClass(defn: Def)(implicit root: Root, flix: Flix): JvmClass =
+    flix.profile(defn.sym, defn.loc) {
+      val functionName = defnDesc(defn.sym)
+      val code = if (isControlPure(defn))
+        genControlPureFunction(functionName, defn)
+      else
+        genControlImpureFunction(functionName, defn)
+      flix.emitEvent(FlixEvent.EmittedClass(defn.sym, code.length))
+      JvmClass(functionName, code)
+    }
+
+  /**
+    * Returns the closure class of `clo`.
+    */
+  private def genClosureClass(clo: Clo)(implicit root: Root, flix: Flix): JvmClass =
+    flix.profile(clo.sym, clo.loc) {
+      val closureName = closureDesc(clo.sym)
+      val code = genClosure(closureName, clo)
+      flix.emitEvent(FlixEvent.EmittedClass(clo.sym, code.length))
+      JvmClass(closureName, code)
+    }
 
   private def isControlPure(defn: Def): Boolean = Purity.isControlPure(defn.expr.purity)
 
