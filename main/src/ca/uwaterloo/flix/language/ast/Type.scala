@@ -1273,6 +1273,20 @@ object Type {
   }
 
   /**
+    * Returns the effect of reading from the region `r`.
+    *
+    * Returns `r` itself while we transition to a proper `Read` effect.
+    */
+  def mkRead(r: Type, loc: SourceLocation): Type = r
+
+  /**
+    * Returns the effect of writing to the region `r`. Allocating in `r` is a write.
+    *
+    * Returns `r` itself while we transition to a proper `Write` effect.
+    */
+  def mkWrite(r: Type, loc: SourceLocation): Type = r
+
+  /**
     * Replace type aliases with the types they represent.
     * In general, this function should be used in back-end phases
     * to clear all aliases for easier processing.

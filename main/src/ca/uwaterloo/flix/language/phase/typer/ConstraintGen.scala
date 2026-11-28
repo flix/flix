@@ -800,7 +800,7 @@ object ConstraintGen {
       c.unifyAllTypes(tpes, loc)
       val elmTpe = tpes.headOption.getOrElse(freshVar(Kind.Star, loc))
       val resTpe = Type.mkArray(elmTpe, regionVar, loc)
-      val resEff = Type.mkUnion(e.eff, regionVar :: effs, loc)
+      val resEff = Type.mkUnion(e.eff, Type.mkWrite(regionVar, loc) :: effs, loc)
       InferredAst.Expr.ArrayLit(es, e, resTpe, resEff, loc)
 
     case Expr.ArrayNew(exp1, exp2, exp3, loc) =>
@@ -812,7 +812,7 @@ object ConstraintGen {
       c.expectType(expected = regionType, actual = e1.tpe, loc)
       c.expectType(expected = Type.Int32, actual = e3.tpe, exp3.loc)
       val resTpe = Type.mkArray(e2.tpe, regionVar, loc)
-      val resEff = Type.mkUnion(e1.eff, e2.eff, e3.eff, regionVar, loc)
+      val resEff = Type.mkUnion(e1.eff, e2.eff, e3.eff, Type.mkWrite(regionVar, loc), loc)
       InferredAst.Expr.ArrayNew(e1, e2, e3, resTpe, resEff, loc)
 
     case Expr.ArrayLoad(exp1, exp2, loc) =>
@@ -823,7 +823,7 @@ object ConstraintGen {
       c.expectType(expected = Type.mkArray(elmVar, regionVar, loc), actual = e1.tpe, exp1.loc)
       c.expectType(expected = Type.Int32, actual = e2.tpe, exp2.loc)
       val resTpe = elmVar
-      val resEff = Type.mkUnion(regionVar, e1.eff, e2.eff, loc)
+      val resEff = Type.mkUnion(Type.mkRead(regionVar, loc), e1.eff, e2.eff, loc)
       InferredAst.Expr.ArrayLoad(e1, e2, resTpe, resEff, loc)
 
     case Expr.ArrayStore(exp1, exp2, exp3, loc) =>
@@ -836,7 +836,7 @@ object ConstraintGen {
       c.expectType(expected = arrayType, actual = e1.tpe, exp1.loc)
       c.expectType(expected = Type.Int32, actual = e2.tpe, exp2.loc)
       c.expectType(expected = elmVar, actual = e3.tpe, exp3.loc)
-      val resEff = Type.mkUnion(regionVar, e1.eff, e2.eff, e3.eff, loc)
+      val resEff = Type.mkUnion(Type.mkWrite(regionVar, loc), e1.eff, e2.eff, e3.eff, loc)
       InferredAst.Expr.ArrayStore(e1, e2, e3, resEff, loc)
 
     case Expr.ArrayLength(exp, loc) =>
@@ -860,7 +860,7 @@ object ConstraintGen {
       c.expectType(expected = Type.Int32, actual = e3.tpe, exp3.loc)
       c.expectType(expected = Type.Int32, actual = e4.tpe, exp4.loc)
       val resTpe = Type.mkArray(elmVar, dstRegionVar, loc)
-      val resEff = Type.mkUnion(List(srcRegionVar, dstRegionVar, e1.eff, e2.eff, e3.eff, e4.eff), loc)
+      val resEff = Type.mkUnion(List(Type.mkRead(srcRegionVar, loc), Type.mkWrite(dstRegionVar, loc), e1.eff, e2.eff, e3.eff, e4.eff), loc)
       InferredAst.Expr.ArraySlice(e1, e2, e3, e4, resTpe, resEff, loc)
 
     case Expr.StructNew(sym, fields, regionOpt, loc) =>
@@ -882,7 +882,7 @@ object ConstraintGen {
         case Some(region) =>
           val e = visitExp(region)
           c.unifyType(Type.mkRegionToStar(regionVar, loc), e.tpe, region.loc)
-          (Some(e), Type.mkUnion(e.eff, regionVar :: fieldEffs, loc))
+          (Some(e), Type.mkUnion(e.eff, Type.mkWrite(regionVar, loc) :: fieldEffs, loc))
         case None =>
           // There is no region expression, so the effect is unconstrained.
           (None, freshVar(Kind.Eff, loc))
@@ -895,8 +895,8 @@ object ConstraintGen {
       val e = visitExp(exp)
       c.expectType(structTpe, e.tpe, exp.loc)
       val (mutable, fieldTpe) = instantiatedFieldTpes(symUse.sym)
-      // If the field is mutable, then it emits a region effect, otherwise not.
-      val accessEffect = if (mutable) regionVar else Type.mkPure(loc)
+      // If the field is mutable, then it emits a read effect, otherwise not.
+      val accessEffect = if (mutable) Type.mkRead(regionVar, loc) else Type.mkPure(loc)
       val resTpe = fieldTpe
       val resEff = Type.mkUnion(e.eff, accessEffect, loc)
       InferredAst.Expr.StructGet(e, symUse, resTpe, resEff, loc)
@@ -909,7 +909,7 @@ object ConstraintGen {
       val (_, fieldTpe) = instantiatedFieldTpes(symUse.sym)
       c.expectType(fieldTpe, e2.tpe, exp2.loc)
       val resTpe = Type.mkUnit(loc)
-      val resEff = Type.mkUnion(e1.eff, e2.eff, regionVar, loc)
+      val resEff = Type.mkUnion(e1.eff, e2.eff, Type.mkWrite(regionVar, loc), loc)
       InferredAst.Expr.StructPut(e1, symUse, e2, resTpe, resEff, loc)
 
     case Expr.VectorLit(exps, loc) =>
