@@ -231,10 +231,10 @@ object Lexer {
       val (stale, fresh) = changeSet.partition(root.sources, oldTokens)
 
       // Schedule the biggest sources first to increase throughput.
-      def sortBy(src: Source): Int = -src.data.length
+      def priorityOf(src: Source): Int = -src.data.length
 
       // Lex each stale source file in parallel.
-      val (results, errors) = ParOps.parMapWithPriority(stale.keys, sortBy) {
+      val (results, errors) = ParOps.parMapWithPriority(stale.keys, priorityOf) {
         src =>
           val (tokens, errors) = lex(src)
           (src -> tokens, errors)

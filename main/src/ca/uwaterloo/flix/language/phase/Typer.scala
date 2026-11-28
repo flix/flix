@@ -186,9 +186,9 @@ object Typer {
     */
   private def visitDefs(root: KindedAst.Root, oldRoot: TypedAst.Root, changeSet: ChangeSet, traitEnv: TraitEnv, eqEnv: EqualityEnv)(implicit sctx: SharedContext, flix: Flix): Map[Symbol.DefnSym, TypedAst.Def] = {
     // Schedule the biggest defs first to increase throughput.
-    def sortBy(defn: KindedAst.Def): Int = defn.loc.startLine - defn.loc.endLine
+    def priorityOf(defn: KindedAst.Def): Int = defn.loc.startLine - defn.loc.endLine
 
-    changeSet.updateStaleValues(root.defs, oldRoot.defs)(ParOps.parMapValuesWithPriority(_, sortBy) {
+    changeSet.updateStaleValues(root.defs, oldRoot.defs)(ParOps.parMapValuesWithPriority(_, priorityOf) {
       case defn => flix.profile(defn.sym, defn.loc) {
         visitDef(defn, tconstrs0 = Nil, econstrs0 = Nil, RigidityEnv.empty, root, traitEnv, eqEnv)
       }
@@ -257,9 +257,9 @@ object Typer {
       val sigs = staleTraits.values.flatMap(trt => trt.sigs.values.map(sig => (trt, sig)))
 
       // Schedule the biggest signatures first to increase throughput.
-      def sortBy(p: (KindedAst.Trait, KindedAst.Sig)): Int = p._2.loc.startLine - p._2.loc.endLine
+      def priorityOf(p: (KindedAst.Trait, KindedAst.Sig)): Int = p._2.loc.startLine - p._2.loc.endLine
 
-      val typedSigs = ParOps.parMapWithPriority(sigs, sortBy) {
+      val typedSigs = ParOps.parMapWithPriority(sigs, priorityOf) {
         case (trt, sig) => sig.sym -> visitTraitSig(trt, sig, root, traitEnv, eqEnv)
       }.toMap
 
@@ -321,9 +321,9 @@ object Typer {
     val instances0 = root.instances.values
 
     // Schedule the biggest instances first to increase throughput.
-    def sortBy(inst: KindedAst.Instance): Int = inst.loc.startLine - inst.loc.endLine
+    def priorityOf(inst: KindedAst.Instance): Int = inst.loc.startLine - inst.loc.endLine
 
-    val instances = ParOps.parMapWithPriority(instances0, sortBy)(visitInstance(_, root, traitEnv, eqEnv))
+    val instances = ParOps.parMapWithPriority(instances0, priorityOf)(visitInstance(_, root, traitEnv, eqEnv))
     val mapping = instances.map {
       case instance => instance.trt.sym -> instance
     }
