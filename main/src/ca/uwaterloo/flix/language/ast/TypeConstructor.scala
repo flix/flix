@@ -1,5 +1,6 @@
 package ca.uwaterloo.flix.language.ast
 
+import ca.uwaterloo.flix.api.CompilerConstants
 import ca.uwaterloo.flix.language.ast.jvm.{JavaField, JavaMethod, JavaTypeParameter}
 import ca.uwaterloo.flix.language.ast.shared.ScalaAnnotations.{EliminatedBy, IntroducedBy}
 import ca.uwaterloo.flix.language.phase.monomorph.Specialization
@@ -17,15 +18,15 @@ sealed trait TypeConstructor {
 
 object TypeConstructor {
 
-  // Performance: The kind of a type constructor is requested for every type application built from it.
-  // Constructing an arrow kind requires a lookup in the kind cache per arrow, so the constructors with
-  // an arrow kind compute their kind once: the objects keep it in a field and the classes share the
-  // kinds below.
+  // Performance: The kind of a type constructor is requested whenever the kind of a type built from it
+  // is computed. Constructing an arrow kind requires a lookup in the kind cache per arrow, so the
+  // constructors with an arrow kind compute their kind once: the objects keep it in a field and the
+  // classes share the kinds below.
 
   /**
-    * The kinds of the [[Arrow]] type constructors of small arities, indexed by arity.
+    * The kinds of the [[Arrow]] type constructors of the arities up to [[CompilerConstants.MaxCachedArity]], indexed by arity.
     */
-  private val ArrowKinds: scala.Array[Kind] = scala.Array.tabulate(33)(arity => Kind.Eff ->: Kind.mkArrow(arity))
+  private val ArrowKinds: scala.Array[Kind] = scala.Array.tabulate(CompilerConstants.MaxCachedArity + 1)(arity => Kind.Eff ->: Kind.mkArrow(arity))
 
   /**
     * The kind of every [[RecordRowExtend]] type constructor.

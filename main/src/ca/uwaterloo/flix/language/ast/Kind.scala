@@ -7,6 +7,7 @@
 
 package ca.uwaterloo.flix.language.ast
 
+import ca.uwaterloo.flix.api.CompilerConstants
 import ca.uwaterloo.flix.language.fmt.Pretty
 import ca.uwaterloo.flix.util.ConcurrentCache
 
@@ -43,20 +44,15 @@ object Kind {
   private val Cache: ConcurrentCache[Kind] = new ConcurrentCache
 
   /**
-    * The largest arity for which the kind `* -> (* ... -> *)` is precomputed.
-    */
-  private val MaxCachedArity: Int = 32
-
-  /**
-    * The kinds `* -> (* ... -> *)` of the arities up to [[MaxCachedArity]], indexed by arity.
+    * The kinds `* -> (* ... -> *)` of the arities up to [[CompilerConstants.MaxCachedArity]], indexed by arity.
     *
-    * Performance: The kind of a type constructor is requested for every type application built from it.
+    * Performance: The kind of a type constructor is requested whenever the kind of a type built from it is computed.
     * Reading the kind from this table avoids a lookup in [[Cache]] for every arrow of the kind.
     */
   private val StarArrows: Array[Kind] = {
-    val kinds = new Array[Kind](MaxCachedArity + 1)
+    val kinds = new Array[Kind](CompilerConstants.MaxCachedArity + 1)
     kinds(0) = Star
-    for (arity <- 1 to MaxCachedArity) {
+    for (arity <- 1 to CompilerConstants.MaxCachedArity) {
       kinds(arity) = Cache.getCanonicalValue(Arrow(Star, kinds(arity - 1)))
     }
     kinds
@@ -135,7 +131,7 @@ object Kind {
     * Returns the kind: * -> (* ... -> *).
     */
   def mkArrow(numArgs: Int): Kind =
-    if (0 <= numArgs && numArgs <= MaxCachedArity) StarArrows(numArgs) else mkArrowTo(numArgs, Kind.Star)
+    if (0 <= numArgs && numArgs < StarArrows.length) StarArrows(numArgs) else mkArrowTo(numArgs, Kind.Star)
 
   /**
     * Returns the kind * -> (* -> ... ret).
