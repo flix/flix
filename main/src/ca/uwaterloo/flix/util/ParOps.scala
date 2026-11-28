@@ -66,8 +66,7 @@ object ParOps {
     * tasks and thus increase throughput.
     */
   def parMapWithPriority[A: ClassTag, B: ClassTag](xs: Iterable[A], sortBy: A => Int)(f: A => B)(implicit flix: Flix): Iterable[B] = {
-    val arr = xs.toArray
-    arr.sortInPlaceBy(sortBy)
+    val arr = sortByPriority(xs.toArray, sortBy)
     parMap(ArraySeq.unsafeWrapArray(arr))(f)
   }
 
@@ -87,11 +86,39 @@ object ParOps {
     * tasks and thus increase throughput.
     */
   def parMapValuesWithPriority[K, A, B](m: Map[K, A], sortBy: A => Int)(f: A => B)(implicit flix: Flix): Map[K, B] = {
-    val arr = m.toArray
-    arr.sortInPlaceBy { case (_, v) => sortBy(v) }
+    val arr = sortByPriority[(K, A)](m.toArray, kv => sortBy(kv._2))
     parMap(ArraySeq.unsafeWrapArray(arr)) {
       case (k, v) => (k, f(v))
     }.toMap
+  }
+
+  /**
+    * Returns the elements of `arr` in ascending `sortBy` order. The sort is stable.
+    *
+    * Performance: We evaluate `sortBy` once per element and sort the keys as primitives. Sorting the
+    * elements with an ordering derived from `sortBy` evaluates it twice per comparison, and every
+    * evaluation has to follow the references from the element to its key.
+    */
+  private def sortByPriority[A: ClassTag](arr: Array[A], sortBy: A => Int): Array[A] = {
+    val n = arr.length
+
+    // We pack the key into the upper 32 bits and the index into the lower 32 bits.
+    // The index breaks ties between equal keys, so the sort is stable.
+    val keys = new Array[Long](n)
+    var i = 0
+    while (i < n) {
+      keys(i) = (sortBy(arr(i)).toLong << 32) | i.toLong
+      i += 1
+    }
+    java.util.Arrays.sort(keys)
+
+    val result = new Array[A](n)
+    i = 0
+    while (i < n) {
+      result(i) = arr(keys(i).toInt)
+      i += 1
+    }
+    result
   }
 
   /**
