@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Volatility.NotVolatile
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, StaticConstructorMethod, StaticField, StaticMethod}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.{mkDescriptor, mkVoidDescriptor}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, MethodTypeDescs}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, JvmClass, MethodTypeDescs}
 import org.objectweb.asm.{MethodVisitor, Opcodes}
 
 import java.lang.constant.ConstantDescs.{CD_int, CD_long, CD_void}
@@ -33,7 +33,7 @@ object GenHost {
     */
   val Desc: ClassDesc = FlixClasses.Host
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(this.Desc, IsFinal)
 
     cm.mkConstructor(Constructor, IsPublic, nullarySuperConstructor(ClassConstants.Object.Constructor)(_))

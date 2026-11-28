@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{StaticInterfaceMethod, m
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{DevFlixRuntime, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.mkDescriptor
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, JvmClass, Mangle}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -32,7 +32,7 @@ object GenHandler {
   /** The JVM class descriptor for the generated `Handler` class. */
   val Desc: ClassDesc = mkDesc(DevFlixRuntime, Mangle.mkClassName("Handler"))
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = mkInterface(this.Desc)
     cm.mkStaticInterfaceMethod(InstallHandlerMethod, IsPublic, NotFinal, installHandlerIns(_))
     cm.closeClassMaker()

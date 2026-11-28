@@ -17,7 +17,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, Insta
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{RootPackage, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.mkDescriptor
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, JvmClass, Mangle}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -30,7 +30,7 @@ object GenLazy {
     mkDesc(RootPackage, Mangle.mkClassName("Lazy", Mangle.erasedName(tpe)))
 
 
-  def genByteCode(tpe: ClassDesc)(implicit flix: Flix): Array[Byte] = {
+  def gen(tpe: ClassDesc)(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(desc(tpe), IsFinal)
 
     cm.mkConstructor(Constructor(tpe), IsPublic, constructorIns(tpe)(_))

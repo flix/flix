@@ -17,7 +17,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, Insta
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{RootPackage, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.{mkDescriptor, mkVoidDescriptor}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, Mangle, TypeDescs}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, JvmClass, Mangle, TypeDescs}
 import ca.uwaterloo.flix.util.InternalCompilerException
 import org.objectweb.asm.MethodVisitor
 
@@ -294,7 +294,7 @@ object GenArrow {
     }
   }
 
-  def genByteCode(args: List[ClassDesc], result: ClassDesc)(implicit flix: Flix): Array[Byte] = {
+  def gen(args: List[ClassDesc], result: ClassDesc)(implicit flix: Flix): JvmClass = {
     val specializedInterface = specialization(args, result)
     val interfaces = GenThunk.Desc :: specializedInterface.map(_.desc)
 

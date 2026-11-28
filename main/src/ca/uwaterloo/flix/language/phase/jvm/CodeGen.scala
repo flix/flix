@@ -39,75 +39,71 @@ object CodeGen {
     )
     val allTypes = root.types ++ requiredTypes
 
-    val mainClass = root.getMain.map(
-      main => JvmClass(GenMain.Desc, GenMain.genByteCode(main.sym))
-    ).toList
+    val mainClass = root.getMain.map(main => GenMain.gen(main.sym)).toList
 
     // A namespace class holds the shim methods of the namespace's tests, so only namespaces
     // with tests get one.
     val testDefs = root.defs.values.filter(_.ann.isTest).toList
     val namespaceClasses = testDefs.groupBy(_.sym.namespace).map {
-      case (ns, defs) => JvmClass(GenNamespace.desc(ns), GenNamespace.genByteCode(ns, defs.map(_.sym)))
+      case (ns, defs) => GenNamespace.gen(ns, defs.map(_.sym))
     }.toList
 
     // Generate function and closure classes.
     val functionAndClosureClasses = GenFunAndClosureClasses.gen(root.defs, root.clos).values.toList
     val erasedFunctionTypes = getErasedArrowsOf(allTypes)
-    val functionInterfaces = erasedFunctionTypes.map { case (args, result) => JvmClass(GenArrow.desc(args, result), GenArrow.genByteCode(args, result)) }
+    val functionInterfaces = erasedFunctionTypes.map { case (args, result) => GenArrow.gen(args, result) }
     val closureAbstractClasses = erasedFunctionTypes.map {
-      case (args, result) => JvmClass(GenAbstractArrow.desc(args, result), GenAbstractArrow.genByteCode(args, result))
+      case (args, result) => GenAbstractArrow.gen(args, result)
     }.toList
 
-    val taggedAbstractClass = List(JvmClass(GenTagged.Desc, GenTagged.genByteCode()))
-    val nullaryTagClasses = root.enums.values.flatMap(getNullaryTagsOf).toList.map { caze =>
-      JvmClass(GenNullaryTag.desc(caze.sym), GenNullaryTag.genByteCode(caze.sym))
-    }
-    val tagClasses = root.enums.values.flatMap(getTagsOf).toSet[List[ClassDesc]].toList.map(elms => JvmClass(GenTag.desc(elms), GenTag.genByteCode(elms)))
-    val extTaggedAbstractClass = List(JvmClass(GenExtTagged.Desc, GenExtTagged.genByteCode()))
-    val extensibleTagClasses = getExtensibleTagTypesOf(allTypes).map(elms => JvmClass(GenExtTag.desc(elms), GenExtTag.genByteCode(elms))).toList
+    val taggedAbstractClass = List(GenTagged.gen())
+    val nullaryTagClasses = root.enums.values.flatMap(getNullaryTagsOf).toList.map(caze => GenNullaryTag.gen(caze.sym))
+    val tagClasses = root.enums.values.flatMap(getTagsOf).toSet[List[ClassDesc]].toList.map(GenTag.gen)
+    val extTaggedAbstractClass = List(GenExtTagged.gen())
+    val extensibleTagClasses = getExtensibleTagTypesOf(allTypes).map(GenExtTag.gen).toList
 
-    val tupleClasses = getTupleTypesOf(allTypes).map(elms => JvmClass(GenTuple.desc(elms), GenTuple.genByteCode(elms))).toList
-    val structClasses = root.structs.values.map(TypeDescs.structFields).toSet[List[ClassDesc]].toList.map(elms => JvmClass(GenStruct.desc(elms), GenStruct.genByteCode(elms)))
+    val tupleClasses = getTupleTypesOf(allTypes).map(GenTuple.gen).toList
+    val structClasses = root.structs.values.map(TypeDescs.structFields).toSet[List[ClassDesc]].toList.map(GenStruct.gen)
 
-    val recordInterfaces = List(JvmClass(GenRecord.Desc, GenRecord.genByteCode()))
-    val recordEmptyClasses = List(JvmClass(GenRecordEmpty.Desc, GenRecordEmpty.genByteCode()))
-    val recordExtendClasses = getRecordExtendsOf(allTypes).map(value => JvmClass(GenRecordExtend.desc(value), GenRecordExtend.genByteCode(value))).toList
+    val recordInterfaces = List(GenRecord.gen())
+    val recordEmptyClasses = List(GenRecordEmpty.gen())
+    val recordExtendClasses = getRecordExtendsOf(allTypes).map(GenRecordExtend.gen).toList
 
-    val lazyClasses = getLazyTypesOf(allTypes).map(tpe => JvmClass(GenLazy.desc(tpe), GenLazy.genByteCode(tpe))).toList
+    val lazyClasses = getLazyTypesOf(allTypes).map(GenLazy.gen).toList
 
     val anonClasses = GenAnonymousClasses.gen(root.anonClasses.distinctBy(_.sym))
 
-    val unitClass = List(JvmClass(GenUnit.Desc, GenUnit.genByteCode()))
+    val unitClass = List(GenUnit.gen())
 
-    val flixErrorClass = List(JvmClass(GenFlixError.Desc, GenFlixError.genByteCode()))
-    val rslClass = List(JvmClass(GenReifiedSourceLocation.Desc, GenReifiedSourceLocation.genByteCode()))
-    val holeErrorClass = List(JvmClass(GenHoleError.Desc, GenHoleError.genByteCode()))
-    val matchErrorClass = List(JvmClass(GenMatchError.Desc, GenMatchError.genByteCode()))
-    val castErrorClass = List(JvmClass(GenCastError.Desc, GenCastError.genByteCode()))
-    val unhandledEffectErrorClass = List(JvmClass(GenUnhandledEffectError.Desc, GenUnhandledEffectError.genByteCode()))
+    val flixErrorClass = List(GenFlixError.gen())
+    val rslClass = List(GenReifiedSourceLocation.gen())
+    val holeErrorClass = List(GenHoleError.gen())
+    val matchErrorClass = List(GenMatchError.gen())
+    val castErrorClass = List(GenCastError.gen())
+    val unhandledEffectErrorClass = List(GenUnhandledEffectError.gen())
 
-    val hostClass = List(JvmClass(GenHost.Desc, GenHost.genByteCode()))
+    val hostClass = List(GenHost.gen())
 
-    val regionClass = List(JvmClass(GenRegion.Desc, GenRegion.genByteCode()))
+    val regionClass = List(GenRegion.gen())
 
-    val uncaughtExceptionHandlerClass = List(JvmClass(GenUncaughtExceptionHandler.Desc, GenUncaughtExceptionHandler.genByteCode()))
+    val uncaughtExceptionHandlerClass = List(GenUncaughtExceptionHandler.gen())
 
     // Effect runtime classes.
-    val resultInterface = List(JvmClass(GenResult.Desc, GenResult.genByteCode()))
-    val valueClass = List(JvmClass(GenValue.Desc, GenValue.genByteCode()))
-    val frameInterface = List(JvmClass(GenFrame.Desc, GenFrame.genByteCode()))
-    val thunkAbstractClass = List(JvmClass(GenThunk.Desc, GenThunk.genByteCode()))
-    val suspensionClass = List(JvmClass(GenSuspension.Desc, GenSuspension.genByteCode()))
-    val framesInterface = List(JvmClass(GenFrames.Desc, GenFrames.genByteCode()))
-    val framesConsClass = List(JvmClass(GenFramesCons.Desc, GenFramesCons.genByteCode()))
-    val framesNilClass = List(JvmClass(GenFramesNil.Desc, GenFramesNil.genByteCode()))
-    val resumptionInterface = List(JvmClass(GenResumption.Desc, GenResumption.genByteCode()))
-    val resumptionConsClass = List(JvmClass(GenResumptionCons.Desc, GenResumptionCons.genByteCode()))
-    val resumptionNilClass = List(JvmClass(GenResumptionNil.Desc, GenResumptionNil.genByteCode()))
-    val handlerInterface = List(JvmClass(GenHandler.Desc, GenHandler.genByteCode()))
-    val effectCallClass = List(JvmClass(GenEffectCall.Desc, GenEffectCall.genByteCode()))
+    val resultInterface = List(GenResult.gen())
+    val valueClass = List(GenValue.gen())
+    val frameInterface = List(GenFrame.gen())
+    val thunkAbstractClass = List(GenThunk.gen())
+    val suspensionClass = List(GenSuspension.gen())
+    val framesInterface = List(GenFrames.gen())
+    val framesConsClass = List(GenFramesCons.gen())
+    val framesNilClass = List(GenFramesNil.gen())
+    val resumptionInterface = List(GenResumption.gen())
+    val resumptionConsClass = List(GenResumptionCons.gen())
+    val resumptionNilClass = List(GenResumptionNil.gen())
+    val handlerInterface = List(GenHandler.gen())
+    val effectCallClass = List(GenEffectCall.gen())
     val effectClasses = GenEffectClasses.gen(root.effects.values)
-    val resumptionWrappers = TypeDescs.erasedTypes.map(tpe => JvmClass(GenResumptionWrapper.desc(tpe), GenResumptionWrapper.genByteCode(tpe)))
+    val resumptionWrappers = TypeDescs.erasedTypes.map(GenResumptionWrapper.gen)
 
     val allClasses = List(
       mainClass,
