@@ -35,7 +35,7 @@ pub mod Fixpoint3.Phase.Compiler {
     /// This means to compile all rules in stratum 0, then stratum 1 and so on.
     /// A rule belongs to the same stratum as its head predicate.
     ///
-    pub def compile(d: Datalog, db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Static]], strat: Map[PredSym, (Int32, Int32)], withProv: Bool): RamProgram = match d {
+    pub def compile(d: Datalog, db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]], strat: Map[PredSym, (Int32, Int32)], withProv: Bool): RamProgram = match d {
         case Datalog(facts, _) => region rc {
             let predicates = Predicate.initialize(d, db);
             let stmts = MutList.empty(rc);
@@ -98,7 +98,7 @@ pub mod Fixpoint3.Phase.Compiler {
     ///
     /// Insert all facts in `facts` in `db` and return the result.
     ///
-    def compileFacts(facts: Vector[Constraint], db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Static]], predicates: Predicates): (Facts, Facts) \ IO = region rc {
+    def compileFacts(facts: Vector[Constraint], db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]], predicates: Predicates): (Facts, Facts) \ IO = region rc {
         let newFacts = MutMap.empty(rc);
         foreach (Constraint(headAtom, _) <- facts) {
             let HeadAtom(_, den, headTerms) = headAtom;

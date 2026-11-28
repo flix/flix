@@ -505,11 +505,11 @@ class TestTyper extends AnyFunSuite with TestUtils {
     // Regression test. See https://github.com/flix/flix/issues/4062
     val input =
       """
-        |def mkArray(): Array[Int32, Static] \ IO = Array#{} @ Static
+        |def mkArray(): Array[Int32, Global] \ IO = Array#{} @ Static
         |
         |def zero(): Int32 \ {} = %%ARRAY_LENGTH%%(mkArray())
         |pub eff IO
-        |pub type alias Static = IO
+        |pub type alias Global = IO
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[TypeError](result)

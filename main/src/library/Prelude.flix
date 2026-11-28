@@ -3,9 +3,11 @@ import java.lang.IndexOutOfBoundsException
 import java.lang.RuntimeException
 
 ///
-/// Static denotes the region of global lifetime.
+/// The region of global lifetime.
 ///
-pub type alias Static = IO
+/// A type alias for `IO` used while we transition to a proper `Global` region.
+///
+pub type alias Global = IO
 
 ///
 /// The effect of reading from the region `r`.

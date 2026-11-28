@@ -44,23 +44,23 @@ mod Test.DefaultHandler.Simple {
     }
 
     pub eff EArrayChar {
-        def op(): Array[Char, Static]
+        def op(): Array[Char, Global]
     }
 
     pub eff EArrayInt32 {
-        def op(): Array[Int32, Static]
+        def op(): Array[Int32, Global]
     }
 
     pub eff EArrayOption {
-        def op(): Array[Option[Int32], Static]
+        def op(): Array[Option[Int32], Global]
     }
 
     pub eff EArrayList {
-        def op(): Array[List[String], Static]
+        def op(): Array[List[String], Global]
     }
 
     pub eff EArrayResult {
-        def op(): Array[Result[String, Int32], Static]
+        def op(): Array[Result[String, Int32], Global]
     }
 
     pub eff EEnum {

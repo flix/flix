@@ -52,7 +52,7 @@ mod TestChannel {
 
     @Test
     def select03(): Unit \ Assert + IO =
-        let c1: Mpmc[Int32, Static] = newChannel(0);
+        let c1: Mpmc[Int32, Global] = newChannel(0);
         let c2: Mpmc[String, _] = newChannel(10);
 
         put("hey", c2);

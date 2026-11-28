@@ -38,9 +38,9 @@ pub mod Fixpoint3.Ast.Datalog {
     ///
     pub enum Datalog {
         case Datalog(Vector[Constraint], Vector[Constraint])
-        case Model(Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Static]])
+        case Model(Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]])
         case Join(Datalog, Datalog)
-        case Provenance(Vector[Constraint], Map[RelSym, BPlusTree[Vector[Boxed], (Int64, Int32), Static]])
+        case Provenance(Vector[Constraint], Map[RelSym, BPlusTree[Vector[Boxed], (Int64, Int32), Global]])
     }
 
     instance PredSymsOf[Datalog] {

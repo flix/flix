@@ -68,7 +68,7 @@ pub mod Fixpoint3.Phase.ProvenanceAugment {
     /// A fact of the form `[42i64, "someString", Nil]` will be augmented to
     /// `[42i64, "someString", Nil, 0, -1]`.
     ///
-    def augmentFacts(oldTree: BPlusTree[Vector[Boxed], Boxed, Static]): BPlusTree[Vector[Boxed], Boxed, Static] \ IO = {
+    def augmentFacts(oldTree: BPlusTree[Vector[Boxed], Boxed, Global]): BPlusTree[Vector[Boxed], Boxed, Global] \ IO = {
         let newTree = BPlusTree.emptyWithArity(Static, usedArity());
         BPlusTree.forEach(
             tuple -> v ->

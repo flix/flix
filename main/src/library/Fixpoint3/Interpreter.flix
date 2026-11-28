@@ -59,7 +59,7 @@ pub mod Fixpoint3.Interpreter {
     /// The `IDB` or result as it is exposed to the Solver. It maps `RelSym` to an `Index`,
     /// which uses `MutMap` instead of a `BPlusTree`.
     ///
-    pub type alias Database[r: Region] = MutMap[RelSym, BPlusTree[Vector[Boxed], Boxed, Static], r]
+    pub type alias Database[r: Region] = MutMap[RelSym, BPlusTree[Vector[Boxed], Boxed, Global], r]
 
     ///
     /// A `SearchEnv` contains the dynamic information about the state of the Interpreter.
