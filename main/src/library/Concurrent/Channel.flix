@@ -33,7 +33,7 @@ pub mod Concurrent.Channel {
     /// )
     ///
     /// The region type parameter is here to avoid losing type constraints in
-    /// Monomorpher/Lowering. `Mpmc[t, Static]` should always be used.
+    /// Monomorpher/Lowering. `Mpmc[t, Global]` should always be used.
     ///
     /// -- Conditions and Signalling --
     /// When a channel needs to notify threads about available space or elements
@@ -79,12 +79,12 @@ pub mod Concurrent.Channel {
     ///
     pub enum Mpmc[a: Type, _r: Region](
         MpmcAdmin, // admin
-        MutDeque[a, Static] // elementDeque
+        MutDeque[a, Global] // elementDeque
     )
 
     /// Returns the `MpmcAdmin` of `c`.
     @LoweringTargetChannel
-    pub def mpmcAdmin(c: Mpmc[a, Static]): MpmcAdmin = {
+    pub def mpmcAdmin(c: Mpmc[a, Global]): MpmcAdmin = {
         let Mpmc.Mpmc(admin, _) = c;
         admin
     }
@@ -121,8 +121,8 @@ pub mod Concurrent.Channel {
         ReentrantLock, // channelLock
         Bool, // unBuffered
         Int32, // maxSize
-        Ref[Int32, Static], // size
-        MutList[(ReentrantLock, Condition), Static], // waitingGetters
+        Ref[Int32, Global], // size
+        MutList[(ReentrantLock, Condition), Global], // waitingGetters
         CyclicBarrier, // rendezvous
         Condition // waitingPutters
     )
@@ -133,7 +133,7 @@ pub mod Concurrent.Channel {
     /// receiving is syncronized.
     ///
     @LoweringTargetChannel
-    pub def newChannel(bufferSize: Int32): Mpmc[a, Static] \ IO =
+    pub def newChannel(bufferSize: Int32): Mpmc[a, Global] \ IO =
         if (bufferSize < 0)
             bug!("bufferSize < 0")
         else {
@@ -159,7 +159,7 @@ pub mod Concurrent.Channel {
     /// Creates a new channel tuple (sender, receiver)
     ///
     @LoweringTargetChannel
-    pub def newChannelTuple(bufferSize: Int32): (Mpmc[a, Static], Mpmc[a, Static]) \ IO =
+    pub def newChannelTuple(bufferSize: Int32): (Mpmc[a, Global], Mpmc[a, Global]) \ IO =
         let c = newChannel(bufferSize);
         (c, c)
 
@@ -170,7 +170,7 @@ pub mod Concurrent.Channel {
     /// Implements the expression `c <- e`.
     ///
     @LoweringTargetChannel
-    pub def put(e: a, c: Mpmc[a, Static]): Unit \ IO =
+    pub def put(e: a, c: Mpmc[a, Global]): Unit \ IO =
         let Mpmc.Mpmc(admin, elementDeque) = c;
         let MpmcAdmin.MpmcAdmin(_, channelLock, unBuffered, _, size, _, rendezvous, _) = admin;
         lock(channelLock);
@@ -198,7 +198,7 @@ pub mod Concurrent.Channel {
     /// Implements to the expression `<- c`.
     ///
     @LoweringTargetChannel
-    pub def get(c: Mpmc[a, Static]): a \ IO =
+    pub def get(c: Mpmc[a, Global]): a \ IO =
         let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, _, _, _, _) = mpmcAdmin(c);
         lock(channelLock);
 
@@ -211,7 +211,7 @@ pub mod Concurrent.Channel {
     /// Assumes the channel to be non-empty.
     ///
     @LoweringTargetChannel
-    pub def unsafeGetAndUnlock(c: Mpmc[a, Static], locks: List[ReentrantLock]): a \ IO = {
+    pub def unsafeGetAndUnlock(c: Mpmc[a, Global], locks: List[ReentrantLock]): a \ IO = {
         let Mpmc.Mpmc(admin, elementDeque) = c;
         let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, size, _, _, _) = admin;
         lock(channelLock);
@@ -293,7 +293,7 @@ pub mod Concurrent.Channel {
     ///
     /// The channel lock is expected to be held, and will be unlocked on return.
     ///
-    def getHelper(c: Mpmc[a, Static]): a \ IO =
+    def getHelper(c: Mpmc[a, Global]): a \ IO =
         let Mpmc.Mpmc(admin, elementDeque) = c;
         let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, size, waitingGetters, _, _) = admin;
 

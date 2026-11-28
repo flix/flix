@@ -1552,12 +1552,12 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
   test("RedundantUncheckedEffectCast.02") {
     val input =
       raw"""
-           |pub def f(): Array[Int32, Static] \ IO =
+           |pub def f(): Array[Int32, Global] \ IO =
            |  let x = Array#{1, 2, 3} @ Static;
            |  unchecked_cast(x as _ \ {})
            |
            |pub eff IO
-           |pub type alias Static = IO
+           |pub type alias Global = IO
        """.stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[RedundancyError.RedundantUncheckedEffectCast](result)

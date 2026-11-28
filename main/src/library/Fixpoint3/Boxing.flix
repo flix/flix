@@ -90,7 +90,7 @@ pub mod Fixpoint3.Boxing {
         newFacts |> MutMap.toMap
 
     def mapAllFacts(
-        facts: BPlusTree[Vector[Boxed], Boxed, Static],
+        facts: BPlusTree[Vector[Boxed], Boxed, Global],
         boxingInfo: Boxing[r],
         mapping: Vector[Int32],
         newTree: BPlusTree[Vector[Int64], Boxed, r]

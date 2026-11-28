@@ -69,7 +69,7 @@ mod Test.Def.Generalization {
     def testFun04(): String -> String = x -> x
 
     @CompileTest
-    def testFun05(): Array[a, Static] -> Array[a, Static] = x -> x
+    def testFun05(): Array[a, Global] -> Array[a, Global] = x -> x
 
     @CompileTest
     def testFun06(): Option[a] -> Option[a] = x -> x

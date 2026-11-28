@@ -1444,4 +1444,23 @@ mod Test.Exp.Regions {
         }
     }
 
+    @Test
+    def testGlobalRegionType01(): Unit \ Assert + IO = {
+        let r: Ref[Int32, Global] = Ref.fresh(Static, 42);
+        assertEq(expected = 42, Ref.get(r))
+    }
+
+    @Test
+    def testStaticRegionType01(): Unit \ Assert + IO = {
+        let r: Ref[Int32, Static] = Ref.fresh(Static, 42);
+        assertEq(expected = 42, Ref.get(r))
+    }
+
+    @Test
+    def testStaticRegionType02(): Unit \ Assert + IO = {
+        let a: Array[Int32, Static] = Array#{1, 2, 3} @ Static;
+        let b: Array[Int32, Global] = a;
+        assertEq(expected = 3, Array.length(b))
+    }
+
 }

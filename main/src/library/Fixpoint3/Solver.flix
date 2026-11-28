@@ -178,7 +178,7 @@ pub mod Fixpoint3.Solver {
     ///
     /// Returns the given provenance model `model` as a Datalog value.
     ///
-    def provenanceModeltoModel(model: Map[RelSym, BPlusTree[Vector[Boxed], (Int64, Int32), IO]]): Map[RelSym, BPlusTree[Vector[Boxed], Boxed, IO]] = unsafe IO {
+    def provenanceModeltoModel(model: Map[RelSym, BPlusTree[Vector[Boxed], (Int64, Int32), Global]]): Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]] = unsafe IO {
         model
             |> Map.map(
                 old -> {
@@ -841,7 +841,7 @@ pub mod Fixpoint3.Solver {
     ///
     /// Returns the given database `db` augmented with provenance as a Provenance value.
     ///
-    def toProvenance(rules: Vector[Constraint], db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Static]]): Datalog = unsafe IO {
+    def toProvenance(rules: Vector[Constraint], db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]]): Datalog = unsafe IO {
         (Map#{}, db)
             ||> Map.foldLeftWithKey(
                 acc -> relSym -> facts -> {

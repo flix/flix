@@ -490,9 +490,9 @@ private[monomorph2] object ConstraintGen {
 
     case Expr.ParYield(frags, exp, _, _, _) =>
       // Generates, for each non-last fragment (element type `a`):
-      //   Concurrent.Channel.newChannel(bufferSize: Int32): Mpmc[a, Static] \ IO
-      //   Concurrent.Channel.put(e: a, c: Mpmc[a, Static]): Unit \ IO
-      //   Concurrent.Channel.get(c: Mpmc[a, Static]): a \ IO
+      //   Concurrent.Channel.newChannel(bufferSize: Int32): Mpmc[a, Global] \ IO
+      //   Concurrent.Channel.put(e: a, c: Mpmc[a, Global]): Unit \ IO
+      //   Concurrent.Channel.get(c: Mpmc[a, Global]): a \ IO
       for (f <- frags) {
         visitPat(f.pat)
         visitExp(f.exp)
@@ -550,26 +550,26 @@ private[monomorph2] object ConstraintGen {
       }
 
     case Expr.GetChannel(exp, tpe, _, _) =>
-      // Generates: Concurrent.Channel.get(c: Mpmc[a, Static]): a \ IO
+      // Generates: Concurrent.Channel.get(c: Mpmc[a, Global]): a \ IO
       visitExp(exp)
       sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(tpe)))), MonoVar.Def(Defs.Concurrent.Channel.Get)))
 
     case Expr.PutChannel(exp1, exp2, _, _, _) =>
-      // Generates: Concurrent.Channel.put(e: a, c: Mpmc[a, Static]): Unit \ IO
+      // Generates: Concurrent.Channel.put(e: a, c: Mpmc[a, Global]): Unit \ IO
       visitExp(exp1)
       visitExp(exp2)
       sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(exp2.tpe)))), MonoVar.Def(Defs.Concurrent.Channel.Put)))
 
     case Expr.NewChannel(exp, tpe, _, _) =>
-      // Generates: Concurrent.Channel.newChannelTuple(bufferSize: Int32): (Mpmc[a, Static], Mpmc[a, Static]) \ IO
+      // Generates: Concurrent.Channel.newChannelTuple(bufferSize: Int32): (Mpmc[a, Global], Mpmc[a, Global]) \ IO
       val elmType = extractChannelElm(tpe)
       visitExp(exp)
       sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(elmType)))), MonoVar.Def(Defs.Concurrent.Channel.NewChannelTuple)))
 
     case Expr.SelectChannel(rules, default, _, _, _) =>
       // Generates, per rule (element type `a`, not a Channel.get call):
-      //   Concurrent.Channel.unsafeGetAndUnlock(c: Mpmc[a, Static], locks: List[ReentrantLock]): a \ IO
-      //   Concurrent.Channel.mpmcAdmin(c: Mpmc[a, Static]): MpmcAdmin
+      //   Concurrent.Channel.unsafeGetAndUnlock(c: Mpmc[a, Global], locks: List[ReentrantLock]): a \ IO
+      //   Concurrent.Channel.mpmcAdmin(c: Mpmc[a, Global]): MpmcAdmin
       // Plus one fixed `List[MpmcAdmin]` value, built via mkTag/mkList.
       for (rule <- rules) {
         val elmType = rule.chan.tpe match {

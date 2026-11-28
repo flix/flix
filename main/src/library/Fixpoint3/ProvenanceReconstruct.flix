@@ -36,7 +36,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
     /// A `ProvIDB` maps from `RelSym` to a map from the facts of the `RelSym`
     /// to `(depth, ruleUsed)`.
     ///
-    type alias ProvIDB = Map[RelSym, BPlusTree[Vector[Boxed], (Int64, Int32), Static]]
+    type alias ProvIDB = Map[RelSym, BPlusTree[Vector[Boxed], (Int64, Int32), Global]]
 
     ///
     /// A `BPLookup` is a over the facts for a specific `RelSym`.
