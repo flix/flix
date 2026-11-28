@@ -882,7 +882,10 @@ object Parser2 {
   private val NAME_PACKAGE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_FIELD: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
-  private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase)
+  // TODO: Static is used as a type in Prelude.flix. Static is also an expression.
+  //       refactor When Static is used as a region "@ Static" to "@ static" since lowercase is
+  //       a keyword.
+  private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase, TokenKind.KeywordStaticUppercase)
   private val NAME_KIND: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_EFFECT: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_MODULE: Set[TokenKind] = Set(TokenKind.NameUppercase)
@@ -3774,6 +3777,9 @@ object Parser2 {
         case TokenKind.KeywordNot
              | TokenKind.Tilde
              | TokenKind.KeywordRvnot => unaryType()
+        // TODO: Static is used as a type name in Prelude.flix. That requires special handling here.
+        // If this rule is removed, remove KeywordStaticUppercase from FIRST_TYPE too.
+        case TokenKind.KeywordStaticUppercase => nameUnqualified(Set(TokenKind.KeywordStaticUppercase))
         case t =>
           val mark = open()
           val error = UnexpectedToken(expected = NamedTokenSet.Type, actual = Some(t), loc = currentSourceLocation())

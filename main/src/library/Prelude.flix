@@ -10,6 +10,11 @@ import java.lang.RuntimeException
 pub type alias Global = IO
 
 ///
+/// Static is the former name of the `Global` region.
+///
+pub type alias Static = Global
+
+///
 /// The effect of reading from the region `r`.
 ///
 /// A type alias for `r` used while we transition to a proper `Read` effect.
