@@ -26,6 +26,11 @@ object CompilerConstants {
   val BackendPhaseCount: Int = 13
 
   /**
+    * The directory where the compiler profile is written (see `--top --json`).
+    */
+  val CompilerTopDirectory: Path = Path.of("./build/top/")
+
+  /**
     * The directory where the recorded type constraint graphs are written.
     */
   val ConstraintGraphDirectory: Path = Path.of("./build/constraint-graphs/")

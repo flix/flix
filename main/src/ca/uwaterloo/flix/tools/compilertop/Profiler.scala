@@ -175,6 +175,9 @@ object Profiler {
 
 final class Profiler(phaseProvider: () => Option[String]) extends FlixListener {
 
+  /** The time (`System.nanoTime`) at which profiling started. Wall time is measured from here. */
+  val startNanos: Long = System.nanoTime()
+
   /** Per-source-`DefnSym` accumulators, keyed by [[Profiler.DefnSymWithLoc]] so that defs at distinct locations don't aggregate. */
   private val stats = new ConcurrentHashMap[Profiler.DefnSymWithLoc, Profiler.Counters]()
 
