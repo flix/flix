@@ -51,6 +51,13 @@ object CompilerConstants {
   val JvmTargetVersion: Int = org.objectweb.asm.Opcodes.V21
 
   /**
+    * The largest arity for which the kind of a type constructor is precomputed.
+    *
+    * A type constructor of a larger arity still gets its kind; the kind is then constructed on every request.
+    */
+  val MaxCachedArity: Int = 32
+
+  /**
     * The maximum number of variables an equation may contain before it is
     * considered too complex for set unification.
     */
