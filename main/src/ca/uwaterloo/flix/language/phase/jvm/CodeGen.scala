@@ -49,7 +49,7 @@ object CodeGen {
     }.toList
 
     // Generate function and closure classes.
-    val functionAndClosureClasses = GenFunAndClosureClasses.gen(root.defs, root.clos).values.toList
+    val functionAndClosureClasses = GenFunAndClosureClasses.gen(root.defs, root.clos)
     val erasedFunctionTypes = getErasedArrowsOf(allTypes)
     val functionInterfaces = erasedFunctionTypes.map { case (args, result) => GenArrow.gen(args, result) }
     val closureAbstractClasses = erasedFunctionTypes.map {
