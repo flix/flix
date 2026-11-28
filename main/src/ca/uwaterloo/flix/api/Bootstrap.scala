@@ -1497,6 +1497,7 @@ class Bootstrap(val projectPath: Path, token: Option[String]) {
     */
   private def typeCheck(flix: Flix): Result[TypedAst.Root, BootstrapError] = {
     val (optRoot, errors) = flix.check()
+    flix.finish()
     if (errors.isEmpty) {
       Ok(optRoot.get)
     } else {
