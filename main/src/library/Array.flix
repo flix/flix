@@ -1396,15 +1396,18 @@ pub mod Array {
     /// Update the mutable array `a` with the elements starting at index `i` replaced by `sub`.
     ///
     pub def updateSequence(i: Int32, sub: Array[a, r1], a: Array[a, r2]): Unit \ { r1, r2 } =
-        let end = i + length(sub);
-        let f = {
-            (ix, _) ->
-                if (ix >= i and ix < end)
-                    Array.put(get(ix - i, sub), ix, a)
-                else
-                    ()
+        // The indices of `a` that `sub` covers. The elements of `a` are written, but never read.
+        let begin = Int32.max(i, 0);
+        let end = Int32.min(i + length(sub), length(a));
+        def loop(ix) = {
+            if (ix >= end)
+                ()
+            else {
+                Array.put(get(ix - i, sub), ix, a);
+                loop(ix + 1)
+            }
         };
-        forEachWithIndex(f, a)
+        loop(begin)
 
     ///
     /// Returns the concatenation of the string representation
