@@ -143,8 +143,8 @@ pub mod Array {
     ///
     /// Returns a fresh array with the elements from the array `a` from index `start` (inclusive) until index `end` (exclusive).
     ///
-    pub def slice(rc1: Region[r2], start: {start = Int32}, end: {end = Int32}, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
-        copyOfRange(rc1, start#start, end#end, a)
+    pub def slice(rc: Region[r2], start: {start = Int32}, end: {end = Int32}, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
+        copyOfRange(rc, start#start, end#end, a)
 
     ///
     /// Returns the array `a` as a list.
@@ -438,9 +438,9 @@ pub mod Array {
     ///
     /// Returns the result of applying `f` to every element in `a`.
     ///
-    pub def map(rc1: Region[r2], f: a -> b \ ef, a: Array[a, r1]): Array[b, r2] \ { ef, Read[r1], Write[r2] } =
+    pub def map(rc: Region[r2], f: a -> b \ ef, a: Array[a, r1]): Array[b, r2] \ { ef, Read[r1], Write[r2] } =
         let len = length(a);
-        init(rc1, i -> f(get(i, a)), len)
+        init(rc, i -> f(get(i, a)), len)
 
     ///
     /// Apply `f` to every element in array `arr`. Array `arr` is mutated.
@@ -462,9 +462,9 @@ pub mod Array {
     ///
     /// That is, the result is of the form: `[ f(0, a[0]), f(1, a[1]), ... ]`.
     ///
-    pub def mapWithIndex(rc1: Region[r2], f: (Int32, a) -> b \ ef, a: Array[a, r1]): Array[b, r2] \ { ef, Read[r1], Write[r2] } =
+    pub def mapWithIndex(rc: Region[r2], f: (Int32, a) -> b \ ef, a: Array[a, r1]): Array[b, r2] \ { ef, Read[r1], Write[r2] } =
         let len = length(a);
-        init(rc1, i -> f(i, get(i, a)), len)
+        init(rc, i -> f(i, get(i, a)), len)
 
     ///
     /// Apply `f` to every element in array `a` along with that element's index. Array `a` is mutated.
@@ -484,9 +484,9 @@ pub mod Array {
     ///
     /// Returns the result of applying `f` to every element in `a` and concatenating the results.
     ///
-    pub def flatMap(rc1: Region[r2], f: a -> Array[b, r2] \ ef, a: Array[a, r1]): Array[b, r2] \ { ef, Read[r1], Read[r2], Write[r2] } =
+    pub def flatMap(rc: Region[r2], f: a -> Array[b, r2] \ ef, a: Array[a, r1]): Array[b, r2] \ { ef, Read[r1], Read[r2], Write[r2] } =
         let len = length(a);
-        init(rc1, i -> f(get(i, a)), len) |> flatten(rc1)
+        init(rc, i -> f(get(i, a)), len) |> flatten(rc)
 
     ///
     /// Reverse the array `arr`, mutating it in place.
@@ -561,10 +561,10 @@ pub mod Array {
     ///
     /// Returns a shallow copy of `a` if `i < 0` or `i > length(xs)-1`.
     ///
-    pub def update(rc1: Region[r2], i: Int32, x: a, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
+    pub def update(rc: Region[r2], i: Int32, x: a, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         let len = length(a);
         let f = ix -> if (ix == i) x else get(ix, a);
-        init(rc1, f, len)
+        init(rc, f, len)
 
     ///
     /// Replace every occurrence of `src` by `dst` in the array `a`, mutating it in place.
@@ -589,13 +589,13 @@ pub mod Array {
     ///
     /// Returns `a` with `x` inserted between every two adjacent elements.
     ///
-    pub def intersperse(rc1: Region[r2], x: a, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
+    pub def intersperse(rc: Region[r2], x: a, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         let len1 = length(a);
         let len2 = len1 + len1 - 1;
         if (len2 <= 0)
-            Array#{} @ rc1
+            Array#{} @ rc
         else {
-            let b = repeat(rc1, len2, x);
+            let b = repeat(rc, len2, x);
             let f = { (i, v) -> let j = i + i; Array.put(v, j, b) };
             forEachWithIndex(f, a);
             b
@@ -604,15 +604,15 @@ pub mod Array {
     ///
     /// Returns the concatenation of the elements in `arrs` with the elements of `sep` inserted between every two adjacent elements.
     ///
-    pub def intercalate(rc1: Region[r2], sep: Array[a, r1], arrs: Array[Array[a, r1], r1]): Array[a, r2] \ { Read[r1], Read[r2], Write[r2] } =
+    pub def intercalate(rc: Region[r2], sep: Array[a, r1], arrs: Array[Array[a, r1], r1]): Array[a, r2] \ { Read[r1], Read[r2], Write[r2] } =
         let count = length(arrs);
         let sepLength = length(sep);
         let sepCount = if (count < 2) 0 else count - 1;
         let len = sumLengths(arrs) + (sepCount * sepLength);
         match headArrays(arrs) {
-            case None => Array#{} @ rc1
+            case None => Array#{} @ rc
             case Some(x) =>
-                let out = repeat(rc1, len, x);
+                let out = repeat(rc, len, x);
                 let overwrite = {
                     (st, a) ->
                         let (pos, i) = st;
@@ -865,12 +865,12 @@ pub mod Array {
     ///
     /// Returns the concatenation of the arrays of in the array `arrs`.
     ///
-    pub def flatten(rc1: Region[r2], arrs: Array[Array[a, r1], r1]): Array[a, r2] \ { Read[r1], Read[r2], Write[r2] } =
+    pub def flatten(rc: Region[r2], arrs: Array[Array[a, r1], r1]): Array[a, r2] \ { Read[r1], Read[r2], Write[r2] } =
         let len = sumLengths(arrs);
         match headArrays(arrs) {
-            case None => Array#{} @ rc1
+            case None => Array#{} @ rc
             case Some(x) => {
-                let out = repeat(rc1, len, x);
+                let out = repeat(rc, len, x);
                 discard foldLeft((pos, a) -> arrayWrites(pos, a, out), 0, arrs);
                 out
             }
@@ -913,12 +913,12 @@ pub mod Array {
     ///
     /// Returns an array of every element in `arr` that satisfies the predicate `f`.
     ///
-    pub def filter(rc1: Region[r2], f: a -> Bool \ ef, arr: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Read[r2], Write[r2] } =
+    pub def filter(rc: Region[r2], f: a -> Bool \ ef, arr: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Read[r2], Write[r2] } =
         let len = length(arr);
         if (len < 1) {
-            Array#{} @ rc1
+            Array#{} @ rc
         } else {
-            let out = empty(rc1, len);
+            let out = empty(rc, len);
             def loop(i, j) = {
                 if (i >= len)
                     j
@@ -933,7 +933,7 @@ pub mod Array {
                 }
             };
             let endPos = loop(0, 0);
-            copyOfRange(rc1, 0, endPos, out)
+            copyOfRange(rc, 0, endPos, out)
         }
 
     ///
@@ -942,13 +942,13 @@ pub mod Array {
     /// `a1` contains all elements of `a` that satisfy the predicate `f`.
     /// `a2` contains all elements of `a` that do not satisfy the predicate `f`.
     ///
-    pub def partition(rc1: Region[r2], rc2: Region[r3], f: a -> Bool \ ef, a: Array[a, r1]): (Array[a, r2], Array[a, r3]) \ { ef, Read[r1], Write[r2], Write[r3] } =
+    pub def partition(rc2: Region[r2], rc3: Region[r3], f: a -> Bool \ ef, a: Array[a, r1]): (Array[a, r2], Array[a, r3]) \ { ef, Read[r1], Write[r2], Write[r3] } =
         let step = {
             x -> match (a1, a2) ->
                 if (f(x)) (x :: a1, a2) else (a1, x :: a2)
         };
         let (xs, ys) = foldRight(step, (Nil, Nil), a);
-        (List.toArray(rc1, xs), List.toArray(rc2, ys))
+        (List.toArray(rc2, xs), List.toArray(rc3, ys))
 
     ///
     /// Returns a pair of arrays `(a1, a2)`.
@@ -956,30 +956,30 @@ pub mod Array {
     /// `a1` is the longest prefix of `a` that satisfies the predicate `f`.
     /// `a2` is the remainder of `a`.
     ///
-    pub def span(rc1: Region[r2], rc2: Region[r3], f: a -> Bool \ ef, a: Array[a, r1]): (Array[a, r2], Array[a, r3]) \ { ef, Read[r1], Write[r2], Write[r3] } =
+    pub def span(rc2: Region[r2], rc3: Region[r3], f: a -> Bool \ ef, a: Array[a, r1]): (Array[a, r2], Array[a, r3]) \ { ef, Read[r1], Write[r2], Write[r3] } =
         match findIndexOfLeft(x -> not (f(x)), a) {
-            case None    => (takeLeft(rc1, length(a), a), Array#{} @ rc2)
-            case Some(i) => (takeLeft(rc1, i, a), dropLeft(rc2, i, a))
+            case None    => (takeLeft(rc2, length(a), a), Array#{} @ rc3)
+            case Some(i) => (takeLeft(rc2, i, a), dropLeft(rc3, i, a))
         }
 
     ///
     /// Alias for `dropLeft`.
     ///
-    pub def drop(rc1: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
-        dropLeft(rc1, n, a)
+    pub def drop(rc: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
+        dropLeft(rc, n, a)
 
     ///
     /// Returns a copy of array `a`, dropping the first `n` elements.
     ///
     /// Returns `[]` if `n > length(a)`.
     ///
-    pub def dropLeft(rc1: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
+    pub def dropLeft(rc: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         let len = length(a);
         if (n > len)
-            Array#{} @ rc1
+            Array#{} @ rc
         else {
             let start = if (n < 0) 0 else n;
-            copyOfRange(rc1, start, len, a)
+            copyOfRange(rc, start, len, a)
         }
 
     ///
@@ -987,57 +987,57 @@ pub mod Array {
     ///
     /// Returns `[]` if `n > length(a)`.
     ///
-    pub def dropRight(rc1: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
+    pub def dropRight(rc: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         let len = length(a);
         if (n >= len)
-            Array#{} @ rc1
+            Array#{} @ rc
         else {
             let end = if (n < 0) len else len - n;
-            copyOfRange(rc1, 0, end, a)
+            copyOfRange(rc, 0, end, a)
         }
 
     ///
     /// Alias for `dropWhileLeft`.
     ///
-    pub def dropWhile(rc1: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
-        dropWhileLeft(rc1, f, a)
+    pub def dropWhile(rc: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
+        dropWhileLeft(rc, f, a)
 
     ///
     /// Returns copy of array `a` without the longest prefix that satisfies the predicate `f`.
     ///
-    pub def dropWhileLeft(rc1: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
+    pub def dropWhileLeft(rc: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
         match findIndexOfLeft(x -> not (f(x)), a) {
-            case None    => Array#{} @ rc1
-            case Some(i) => dropLeft(rc1, i, a)
+            case None    => Array#{} @ rc
+            case Some(i) => dropLeft(rc, i, a)
         }
 
     ///
     /// Returns copy of array `a` without the longest suffix that satisfies the predicate `f`.
     ///
-    pub def dropWhileRight(rc1: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
+    pub def dropWhileRight(rc: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
         match findIndexOfRight(x -> not (f(x)), a) {
-            case None    => Array#{} @ rc1
-            case Some(i) => copyOfRange(rc1, 0, i + 1, a)
+            case None    => Array#{} @ rc
+            case Some(i) => copyOfRange(rc, 0, i + 1, a)
         }
 
     ///
     /// Alias for `takeLeft`.
     ///
-    pub def take(rc1: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
-        takeLeft(rc1, n, a)
+    pub def take(rc: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
+        takeLeft(rc, n, a)
 
     ///
     /// Returns a fresh array taking first `n` elements of `a`.
     ///
     /// Returns `a` if `n > length(xs)`.
     ///
-    pub def takeLeft(rc1: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
+    pub def takeLeft(rc: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         if (n <= 0)
-            Array#{} @ rc1
+            Array#{} @ rc
         else {
             let len = length(a);
             let end = if (n > len) len else n;
-            copyOfRange(rc1, 0, end, a)
+            copyOfRange(rc, 0, end, a)
         }
 
     ///
@@ -1045,37 +1045,37 @@ pub mod Array {
     ///
     /// Returns `a` if `n > length(xs)`.
     ///
-    pub def takeRight(rc1: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
+    pub def takeRight(rc: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         if (n <= 0)
-            Array#{} @ rc1
+            Array#{} @ rc
         else {
             let len = length(a);
             let start = if (n > len) 0 else len - n;
-            copyOfRange(rc1, start, len, a)
+            copyOfRange(rc, start, len, a)
         }
 
     ///
     /// Alias for `takeWhileLeft`.
     ///
-    pub def takeWhile(rc1: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
-        takeWhileLeft(rc1, f, a)
+    pub def takeWhile(rc: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
+        takeWhileLeft(rc, f, a)
 
     ///
     /// Returns the longest prefix of `a` that satisfies the predicate `f`.
     ///
-    pub def takeWhileLeft(rc1: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
+    pub def takeWhileLeft(rc: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
         match findIndexOfLeft(x -> not (f(x)), a) {
-            case None    => copyOfRange(rc1, 0, length(a), a)
-            case Some(i) => takeLeft(rc1, i, a)
+            case None    => copyOfRange(rc, 0, length(a), a)
+            case Some(i) => takeLeft(rc, i, a)
         }
 
     ///
     /// Returns the longest suffix of `a` that satisfies the predicate `f`.
     ///
-    pub def takeWhileRight(rc1: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
+    pub def takeWhileRight(rc: Region[r2], f: a -> Bool \ ef, a: Array[a, r1]): Array[a, r2] \ { ef, Read[r1], Write[r2] } =
         match findIndexOfRight(x -> not (f(x)), a) {
-            case None    => copyOfRange(rc1, 0, length(a), a)
-            case Some(i) => copyOfRange(rc1, i + 1, length(a), a)
+            case None    => copyOfRange(rc, 0, length(a), a)
+            case Some(i) => copyOfRange(rc, i + 1, length(a), a)
         }
 
     ///
@@ -1209,7 +1209,7 @@ pub mod Array {
     ///
     /// Collects the results of applying the partial function `f` to every element in `a`.
     ///
-    pub def filterMap(rc1: Region[r2], f: a -> Option[b] \ ef, a: Array[a, r1]): Array[b, r2] \ { ef, Read[r1], Write[r2] } =
+    pub def filterMap(rc: Region[r2], f: a -> Option[b] \ ef, a: Array[a, r1]): Array[b, r2] \ { ef, Read[r1], Write[r2] } =
         foldRight(
             (x, xs) -> match f(x) {
                 case None    => xs
@@ -1218,7 +1218,7 @@ pub mod Array {
             Nil,
             a
         )
-            |> List.toArray(rc1)
+            |> List.toArray(rc)
 
     ///
     /// Returns the first non-None result of applying the partial function `f` to each element of `xs`.

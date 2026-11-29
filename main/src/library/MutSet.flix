@@ -242,8 +242,8 @@ pub mod MutSet {
     ///
     /// Returns a shallow copy of the mutable set `s`.
     ///
-    pub def copy(rc1: Region[r2], s: MutSet[a, r1]): MutSet[a, r2] \ { Read[r1], Write[r2] } =
-        new MutSet @ rc1 {rc = rc1, inner = s->inner}
+    pub def copy(rc: Region[r2], s: MutSet[a, r1]): MutSet[a, r2] \ { Read[r1], Write[r2] } =
+        new MutSet @ rc {rc = rc, inner = s->inner}
 
     ///
     /// Returns the mutable set `s` as an immutable set.

@@ -368,8 +368,8 @@ pub mod MutMap {
     ///
     /// Purity reflective: Runs in parallel when given a pure function `f`.
     ///
-    pub def map(rc1: Region[r2], f: v1 -> v2 \ ef, m: MutMap[k, v1, r1]): MutMap[k, v2, r2] \ { ef, Read[r1], Write[r2] } =
-        mapWithKey(rc1, _ -> f, m)
+    pub def map(rc: Region[r2], f: v1 -> v2 \ ef, m: MutMap[k, v1, r1]): MutMap[k, v2, r2] \ { ef, Read[r1], Write[r2] } =
+        mapWithKey(rc, _ -> f, m)
 
     ///
     /// Returns a map with mappings `k => f(k, v)` for every `k => v` in `m`.
@@ -508,8 +508,8 @@ pub mod MutMap {
     ///
     /// Returns the mutable map `m` as an array of key-value pairs.
     ///
-    pub def toArray(rc1: Region[r2], m: MutMap[k, v, r1]): Array[(k, v), r2] \ { Read[r1], Write[r2] } =
-        Map.toArray(rc1, m->inner)
+    pub def toArray(rc: Region[r2], m: MutMap[k, v, r1]): Array[(k, v), r2] \ { Read[r1], Write[r2] } =
+        Map.toArray(rc, m->inner)
 
     ///
     /// Returns the mutable map `m` as a set of key-value pairs.
