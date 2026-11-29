@@ -138,7 +138,7 @@ pub mod Net.HttpLayer {
                     url     = response.uri().toString(),
                     status  = response.statusCode(),
                     headers = responseHeaders,
-                    body    = Body.Bytes(Array.toVector(bytes))
+                    body    = Body.Bytes(unsafe Read[Global] as IO { Array.toVector(bytes) })
                 })
             )
         } catch {

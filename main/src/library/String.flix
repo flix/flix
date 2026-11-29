@@ -99,7 +99,7 @@ pub mod String {
     /// Splits the string `s` around matches of the regular expression `regex`.
     ///
     pub def split(regex: {regex = String}, s: String): List[String] =
-        unsafe IO { Array.toList(s.split(regex#regex)) }
+        unsafe { Read[Global], IO } { Array.toList(s.split(regex#regex)) }
 
     ///
     /// Returns the lower case version of the string `s`.
@@ -149,7 +149,7 @@ pub mod String {
     /// Returns the given string `s` as a vector of UTF-8 bytes.
     ///
     pub def toBytes(s: String): Vector[Int8] =
-        unsafe IO { Array.toVector(s.getBytes(StandardCharsets.UTF_8)) }
+        unsafe { Read[Global], IO } { Array.toVector(s.getBytes(StandardCharsets.UTF_8)) }
 
     ///
     /// Returns a string from the given vector of UTF-8 bytes `v`.

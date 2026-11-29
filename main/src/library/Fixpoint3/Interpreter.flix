@@ -205,14 +205,14 @@ pub mod Fixpoint3.Interpreter {
     ): Database[r] \ { Read[r], Write[r], IO } =
         let res = MutMap.empty(rc);
         foreach (relSym <- allFullRelSyms(predTrack)) {
-            let innerMap = BPlusTree.empty(Static);
+            let innerMap = unsafe Write[Global] as IO { BPlusTree.empty(Static) };
             let curBoxingInfo = getTypeOf(toId(relSym), typeInfo);
             Array.get(getOrCrash(Map.get((relSym, 0), indexPos)), db)
                 |> BPlusTree.forEach(
                     vec -> latticeElem -> {
                         let boxedVec = vec
                             |> Vector.mapWithIndex(i -> value -> boxWith(value, Vector.get(i, curBoxingInfo), boxing));
-                        BPlusTree.put(boxedVec, latticeElem, innerMap)
+                        unsafe { Read[Global], Write[Global] } as IO { BPlusTree.put(boxedVec, latticeElem, innerMap) }
                     }
                 );
             MutMap.put(relSym, innerMap, res)

@@ -217,7 +217,7 @@ pub mod Regex {
     /// Splits the string `s` around matches of the Regex `rgx`.
     ///
     pub def split(rgx: Regex, s: String): List[String] =
-        unsafe IO { Array.toList(rgx.split(s)) }
+        unsafe { Read[Global], IO } { Array.toList(rgx.split(s)) }
 
     ///
     /// Returns string `s` with every match of the Regex `src` replaced by the string `dst`.

@@ -87,11 +87,13 @@ pub mod Fixpoint3.ProvenanceReconstruct {
                         let extractSearchPart = k -> Vector.init(i -> Vector.get(Vector.get(i, search), k), Vector.length(search));
                         let nonSearch = Vector.range(0, arity) |> Vector.filter(v -> not Vector.memberOf(v, search));
                         let extractNonSearchPart = k -> Vector.init(i -> Vector.get(Vector.get(i, nonSearch), k), Vector.length(nonSearch));
-                        foreach ((k, (depth, rule)) <- fullTree) {
-                            let searchPart = extractSearchPart(k);
-                            let nonSearchPart = extractNonSearchPart(k);
-                            let newVal = (nonSearchPart, depth, rule);
-                            BPlusTree.putWith(_ -> old -> newVal :: old, searchPart, newVal :: Nil, tree)
+                        unsafe Read[Global] as IO {
+                            foreach ((k, (depth, rule)) <- fullTree) {
+                                let searchPart = extractSearchPart(k);
+                                let nonSearchPart = extractNonSearchPart(k);
+                                let newVal = (nonSearchPart, depth, rule);
+                                BPlusTree.putWith(_ -> old -> newVal :: old, searchPart, newVal :: Nil, tree)
+                            }
                         };
                         BPlusTree.put(search, tree, innerMap);
                         BPlusTree.get(reorderedVals, tree)
@@ -165,7 +167,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
         case Provenance(rules, provIdb) => region rc {
             let annotation = match Map.get(makeFakeRelSym(predSym), provIdb) {
                 case None => None
-                case Some(v) => match BPlusTree.get(fact, v) {
+                case Some(v) => match unsafe { Read[Global], Write[Global] } as IO { BPlusTree.get(fact, v) } {
                     case None              => None
                     case Some(annotations) => Some(annotations)
                 }
@@ -345,7 +347,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
                         let tuple = evalOrCrash(expected, varSymToVal);
                         let isMatch = match Map.get(makeFakeRelSym(pred), provIdb) {
                             case None        => false
-                            case Some(facts) => BPlusTree.memberOf(tuple, facts)
+                            case Some(facts) => unsafe { Read[Global], Write[Global] } as IO { BPlusTree.memberOf(tuple, facts) }
                         };
                         if (isMatch)
                             false

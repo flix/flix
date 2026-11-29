@@ -102,7 +102,7 @@ pub mod EncodingWriter {
                 dest
             }
         };
-        checked_ecast(unsafe IO { do() })
+        checked_ecast(unsafe { Read[Global], IO } { do() })
 
     ///
     /// Writes all bytes from `dest` into `byteWriter`.

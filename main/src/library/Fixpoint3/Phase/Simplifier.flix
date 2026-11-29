@@ -31,7 +31,7 @@ pub mod Fixpoint3.Phase.Simplifier {
     ///
     /// The returned RAM program is always the same size or smaller.
     ///
-    pub def simplifyProgram(program: RamProgram): RamProgram = unsafe IO {
+    pub def simplifyProgram(program: RamProgram): RamProgram = unsafe { Read[Global], Write[Global], IO } {
         match program {
             case RamProgram.Program(stmt, facts, predicates, index, typeInfo) =>
                 // Compute the a set of all relations which are initialized with facts, i.e. have some EDB facts.
