@@ -145,7 +145,7 @@ class TestHashType extends AnyFunSuite with TestUtils {
         |pub def f16(): { b = Int32 } = ???
         |pub def f17(): { a = Int32, b = Int32 } = ???
         |pub def f18(): { a = Int32 | r } = ???
-        |pub def f19(_x: Array[Int32, r]): Int32 \ r = ???
+        |pub def f19(_x: Array[Int32, r]): Int32 = ???
         |pub def f20(_x: Vector[Int32]): Int32 = ???
         |pub def f21(x: a): a = x
         |pub def f22(x: a, y: b): (a, b) = (x, y)

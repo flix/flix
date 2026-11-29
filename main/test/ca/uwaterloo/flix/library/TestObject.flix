@@ -48,7 +48,7 @@ mod TestObject {
     def isNullString02(): Unit \ Assert = assertTrue(Object.isNull((checked_cast(null): String)))
 
     @Test
-    def isNullArray01(): Unit \ {Assert, IO} = assertFalse(Object.isNull(Array#{} @ Static))
+    def isNullArray01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertFalse(Object.isNull(Array#{} @ Static)) }
 
     @Test
     def isNullArray02(): Unit \ Assert = region rc {

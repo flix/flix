@@ -148,13 +148,13 @@ mod Test.Eff.SubEffecting {
     @Test
     def testNonPureBody02(): Unit \ Assert + IO =
         // The body has effect IO; the lambda is widened to IO + Log.
-        let cell = Ref.fresh(Static, 0);
+        let cell = unsafe Write[Global] as IO { Ref.fresh(Static, 0) };
         let r = run {
-            requiresIOLog(x -> { Ref.put(x, cell); x + 1 })
+            requiresIOLog(x -> { unsafe Write[Global] as IO { Ref.put(x, cell) }; x + 1 })
         } with handler Log {
             def log(_, k) = k()
         };
-        assertEq(expected = (2, 1), (r, Ref.get(cell)))
+        assertEq(expected = (2, 1), (r, unsafe Read[Global] as IO { Ref.get(cell) }))
 
     @Test
     def testNonPureBody03(): Unit \ Assert =
@@ -265,23 +265,25 @@ mod Test.Eff.SubEffecting {
     /////////////////////////////////////////////////////////////////////////////
 
     @Test
-    def testMixedEffects01(): Unit \ Assert + IO =
+    def testMixedEffects01(): Unit \ Assert + IO = unsafe { Read[Global], Write[Global] } as IO {
         // The branches of an if-then-else: a pure lambda and an IO lambda.
         let cell = Ref.fresh(Static, 0);
         let f = x -> x + 1;
         let g = x -> { Ref.put(x, cell); x };
         let h = if (Ref.get(cell) == 0) f else g;
         assertEq(expected = 2, h(1))
+    }
 
     @Test
-    def testMixedEffects02(): Unit \ Assert + IO =
+    def testMixedEffects02(): Unit \ Assert + IO = unsafe Write[Global] as IO {
         // The elements of a list.
         let cell = Ref.fresh(Static, 0);
         let fs = (x -> x + 1) :: (x -> { Ref.put(x, cell); x }) :: Nil;
         assertEq(expected = 3, List.foldLeft((acc, k) -> acc + k(1), 0, fs))
+    }
 
     @Test
-    def testMixedEffects03(): Unit \ Assert + IO =
+    def testMixedEffects03(): Unit \ Assert + IO = unsafe { Read[Global], Write[Global] } as IO {
         // The arms of a match.
         let cell = Ref.fresh(Static, 0);
         let h = match Ref.get(cell) {
@@ -289,6 +291,7 @@ mod Test.Eff.SubEffecting {
             case _ => x -> { Ref.put(x, cell); x }
         };
         assertEq(expected = 2, h(1))
+    }
 
     @Test
     def testMixedEffects04(): Unit \ Assert = region rc {

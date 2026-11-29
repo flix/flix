@@ -1878,7 +1878,8 @@ mod TestArray {
 
     @Test
     def transpose01(): Unit \ Assert = region rc {
-        let a = Array.transpose(rc, Array#{} @ rc);
+        // The region of the inner arrays must be given: the outer array is empty, so nothing determines it.
+        let a = Array.transpose(rc, (Array#{} @ rc: Array[Array[Unit, rc], rc]));
         let b = Array.toList(a) |> List.map(Array.toList);
         assertEq(expected = Nil, (b: List[List[Unit]]))
     }

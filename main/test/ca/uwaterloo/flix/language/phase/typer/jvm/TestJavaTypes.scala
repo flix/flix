@@ -32,7 +32,7 @@ class TestJavaTypes extends AnyFunSuite {
       assert(JavaTypes.flixTypeOf(JavaType.Wildcard(Nil, Nil, CD_Object), subst, loc)(obj) == obj)
       // A wildcard bounded by a variable and a generic array resolve through the variable.
       assert(JavaTypes.flixTypeOf(JavaType.Wildcard(List(JavaType.Variable(variable, CD_Object)), Nil, CD_Object), subst, loc)(obj) == Type.Str)
-      assert(JavaTypes.flixTypeOf(JavaType.GenericArray(JavaType.Variable(variable, CD_Object), CD_Object.arrayType()), subst, loc)(obj) == Type.mkArray(Type.Str, Type.IO, loc))
+      assert(JavaTypes.flixTypeOf(JavaType.GenericArray(JavaType.Variable(variable, CD_Object), CD_Object.arrayType()), subst, loc)(obj) == Type.mkArray(Type.Str, Type.Global, loc))
       // Non-generic and parameterized types map to their Flix counterparts.
       assert(JavaTypes.flixTypeOf(JavaType.NonGeneric(CD_String), subst, loc)(obj) == Type.Str)
       assert(JavaTypes.flixTypeOf(JavaType.NonGeneric(CD_int), subst, loc)(obj) == Type.Int32)
@@ -69,7 +69,7 @@ class TestJavaTypes extends AnyFunSuite {
     assert(JavaTypes.flixTypeOf(list, { evaluated = true; 1 }) == Type.mkNative(list, 1, loc))
     assert(evaluated)
     // An array of a generic class carries the arity of its element class.
-    assert(JavaTypes.flixTypeOf(list.arrayType(), 1) == Type.mkArray(Type.mkNative(list, 1, loc), Type.IO, loc))
+    assert(JavaTypes.flixTypeOf(list.arrayType(), 1) == Type.mkArray(Type.mkNative(list, 1, loc), Type.Global, loc))
   }
 
   test("descriptorOf") {
@@ -79,7 +79,7 @@ class TestJavaTypes extends AnyFunSuite {
     assert(JavaTypes.descriptorOf(Type.mkNative(list, 1, loc)) == Some(list))
     assert(JavaTypes.descriptorOf(Type.mkApply(Type.mkNative(list, 1, loc), List(Type.Str), loc)) == Some(list))
     assert(JavaTypes.descriptorOf(Type.Unit) == None)
-    assert(JavaTypes.descriptorOf(Type.mkArray(Type.Int32, Type.IO, loc)) == None)
+    assert(JavaTypes.descriptorOf(Type.mkArray(Type.Int32, Type.Global, loc)) == None)
   }
 
   test("formatType") {
@@ -87,7 +87,7 @@ class TestJavaTypes extends AnyFunSuite {
     assert(JavaTypes.formatType(CD_String) == "String")
     assert(JavaTypes.formatType(JavaClasses.BigInteger) == "BigInt")
     assert(JavaTypes.formatType(ClassDesc.of("java.util.Map$Entry")) == "java.util.Map.Entry")
-    assert(JavaTypes.formatType(CD_int.arrayType()) == Type.mkArray(Type.Int32, Type.IO, loc).toString)
+    assert(JavaTypes.formatType(CD_int.arrayType()) == Type.mkArray(Type.Int32, Type.Global, loc).toString)
   }
 
 }

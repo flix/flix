@@ -93,17 +93,17 @@ mod Test.Exp.Tag.Simple {
     def testStringTag02(): A = Test.Exp.Tag.Simple.A.OfString("Hello World!")
 
     @CompileTest
-    def testArrayOfIntTag01(): A \ IO = A.OfArrayOfInt(Array#{1, 2, 3} @ Static)
+    def testArrayOfIntTag01(): A \ IO = unsafe Write[Global] as IO { A.OfArrayOfInt(Array#{1, 2, 3} @ Static) }
 
     @CompileTest
-    def testArrayOfIntTag02(): A \ IO = Test.Exp.Tag.Simple.A.OfArrayOfInt(Array#{1, 2, 3} @ Static)
+    def testArrayOfIntTag02(): A \ IO = unsafe Write[Global] as IO { Test.Exp.Tag.Simple.A.OfArrayOfInt(Array#{1, 2, 3} @ Static) }
 
 
     @CompileTest
-    def testArrayOfStringTag01(): A \ IO = A.OfArrayOfString(Array#{"a", "b", "c"} @ Static)
+    def testArrayOfStringTag01(): A \ IO = unsafe Write[Global] as IO { A.OfArrayOfString(Array#{"a", "b", "c"} @ Static) }
 
     @CompileTest
-    def testArrayOfStringTag02(): A \ IO = Test.Exp.Tag.Simple.A.OfArrayOfString(Array#{"a", "b", "c"} @ Static)
+    def testArrayOfStringTag02(): A \ IO = unsafe Write[Global] as IO { Test.Exp.Tag.Simple.A.OfArrayOfString(Array#{"a", "b", "c"} @ Static) }
 
     @CompileTest
     def testTupleTag01(): A = A.OfTuple(true, 'a', "Hello World!")

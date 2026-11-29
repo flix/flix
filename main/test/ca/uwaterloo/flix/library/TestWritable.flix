@@ -3,7 +3,7 @@ mod TestWritable {
 
     use Assert.{assertEq, assertTrue}
 
-    pub enum TestWriter[r: Eff](Region[r], MutList[Char, r])
+    pub enum TestWriter[r: Region](Region[r], MutList[Char, r])
 
     instance Writable[TestWriter[rw]] {
         type Elm = Char
