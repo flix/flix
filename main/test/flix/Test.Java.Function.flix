@@ -35,7 +35,7 @@ mod Test.Java.Function {
         let st = Ref.fresh(Static, "<none>");
         let stream = Stream.of("8");
         stream.forEach(new Consumer[String] {
-            def accept(_this: Consumer[String], s: String): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO { Ref.put(s, st) }
+            def accept(_this: Consumer[String], s: String): Unit \ IO = unsafe Write[Global] as IO { Ref.put(s, st) }
         });
         assertEq(expected = "8", Ref.get(st))
     }

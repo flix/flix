@@ -260,7 +260,7 @@ mod Test.Exp.Jvm.NewObject.Simple {
     @Test
     def testVarargsInterface01(): Unit \ Assert + IO =
         let anon = new TestVarargsInterface {
-            def testMethod(_this: TestVarargsInterface, xs: Array[Int32, Global]): Int32 \ IO = unsafe { Read[Global], Write[Global] } as IO {
+            def testMethod(_this: TestVarargsInterface, xs: Array[Int32, Global]): Int32 \ IO = unsafe Read[Global] as IO {
                 xs |> Array.sum
             }
         };
