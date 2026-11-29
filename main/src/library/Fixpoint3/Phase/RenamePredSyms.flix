@@ -123,21 +123,21 @@ pub mod Fixpoint3.Phase.RenamePredSyms {
     ///
     /// Maps `PredSym`s of `constraints` according to `transformer`.
     ///
-    def remapConstraints(constraints: Vector[Constraint], transformer: PredSym -> PredSym \ r): Vector[Constraint] \ r = {
+    def remapConstraints(constraints: Vector[Constraint], transformer: PredSym -> PredSym \ ef): Vector[Constraint] \ ef = {
         Vector.map(match Constraint(head, body) -> Constraint(remapHead(transformer, head), Vector.map(remapBody(transformer), body)), constraints)
     }
 
     ///
     /// Maps `PredSym`s of `head` according to `transformer`.
     ///
-    def remapHead(transformer: PredSym -> PredSym \ r, head: HeadPredicate): HeadPredicate \ r = match head {
+    def remapHead(transformer: PredSym -> PredSym \ ef, head: HeadPredicate): HeadPredicate \ ef = match head {
         case HeadAtom(pred, den, terms) => HeadAtom(transformer(pred), den, terms)
     }
 
     ///
     /// Maps `PredSym`s of `body` according to `transformer`.
     ///
-    def remapBody(transformer: PredSym -> PredSym \ r, body: BodyPredicate): BodyPredicate \ r = match body {
+    def remapBody(transformer: PredSym -> PredSym \ ef, body: BodyPredicate): BodyPredicate \ ef = match body {
         case BodyAtom(pred, den, pol, fixed, terms) => BodyAtom(transformer(pred), den, pol, fixed, terms)
         case _                                      => body
     }

@@ -627,7 +627,7 @@ pub mod Fixpoint3.Phase.Lowering {
     ///
     /// Returns a list of pairs `(RowVar, RelSym)` in `stmt`.
     ///
-    def rowVarRelSymOfStmt(stmt: Ram.RamStmt): List[(RowVar, RelSym)] \ r = match stmt {
+    def rowVarRelSymOfStmt(stmt: Ram.RamStmt): List[(RowVar, RelSym)] = match stmt {
         case Ram.RamStmt.Insert(op)      => rowVarRelSymOfOp(op)
         case Ram.RamStmt.MergeInto(_, _) => Nil
         case Ram.RamStmt.Swap(_, _)      => Nil
@@ -641,7 +641,7 @@ pub mod Fixpoint3.Phase.Lowering {
     ///
     /// Returns a list of pairs `(RowVar, RelSym)` in `op` in the order of nesting.
     ///
-    def rowVarRelSymOfOp(op: Ram.RelOp): List[(RowVar, RelSym)] \ r = match op {
+    def rowVarRelSymOfOp(op: Ram.RelOp): List[(RowVar, RelSym)] = match op {
         case Ram.RelOp.Search(rv, relSym, _, rest)      => (rv, relSym) :: rowVarRelSymOfOp(rest)
         case Ram.RelOp.Query(rv, relSym, _, _, _, rest) => (rv, relSym) :: rowVarRelSymOfOp(rest)
         case Ram.RelOp.Functional(_, _, _, rest, _, _)  => rowVarRelSymOfOp(rest)
