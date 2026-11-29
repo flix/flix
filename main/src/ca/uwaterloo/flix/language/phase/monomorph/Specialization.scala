@@ -92,6 +92,9 @@ object Specialization {
   private val RegionInstantiation: TypeConstructor.Effect =
     TypeConstructor.Effect(Symbol.IO, Kind.Eff)
 
+  /** The effect that all heap effects, i.e. `Read[r]` and `Write[r]`, are instantiated to. */
+  private val HeapEffInstantiation: Symbol.EffSym = Symbol.IO
+
   /** Companion object for [[StrictSubstitution]]. */
   private object StrictSubstitution {
 
@@ -311,7 +314,8 @@ object Specialization {
 
   /** Performs monomorphization of the given AST `root`. */
   def run(root: TypedAst.Root)(implicit flix: Flix): MonoAst.Root = flix.phase("Monomorpher") {
-    implicit val r: TypedAst.Root = root
+    // The heap effects are `IO` from here on, including those in the definitions of associated effects.
+    implicit val r: TypedAst.Root = root.copy(eqEnv = root.eqEnv.mapDefs(Type.eraseHeapEffects))
     implicit val is: Map[(Symbol.TraitSym, TypeConstructor), Instance] = mkInstanceMap(root.instances)
     implicit val ctx: Context = new Context()
 
@@ -1301,7 +1305,7 @@ object Specialization {
     val trt = root.traits(sym.trt)
 
     // Find out what instance to use by unifying with the sig type.
-    val subst = ConstraintSolver2.fullyUnify(sig.spec.declaredScheme.base, tpe, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix).get
+    val subst = ConstraintSolver2.fullyUnify(Type.eraseHeapEffects(sig.spec.declaredScheme.base), tpe, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix).get
     val traitType = subst.m(trt.tparam.sym)
     val tyCon = traitType.typeConstructor.get
 
@@ -1385,9 +1389,13 @@ object Specialization {
     (TypedAst.FormalParam(Binder(freshSym, subst0(bnd.tpe)), subst0(tpe), src, decreasing, loc), Map(bnd.sym -> freshSym))
   }
 
-  /** Unifies `tpe1` and `tpe2` which must be unifiable. */
+  /**
+    * Unifies `tpe1` and `tpe2` which must be unifiable.
+    *
+    * The heap effects of the declared type `tpe1` are erased to match the normalized type `tpe2`.
+    */
   private def infallibleUnify(tpe1: Type, tpe2: Type, sym: Symbol.DefnSym)(implicit root: TypedAst.Root, flix: Flix): StrictSubstitution = {
-    ConstraintSolver2.fullyUnify(tpe1, tpe2, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix) match {
+    ConstraintSolver2.fullyUnify(Type.eraseHeapEffects(tpe1), tpe2, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix) match {
       case Some(subst) =>
         StrictSubstitution.mk(subst)
       case None =>
@@ -1489,7 +1497,7 @@ object Specialization {
     case Type.Univ => CofiniteSet.universe
     case Type.Pure => CofiniteSet.empty
     case Type.Cst(TypeConstructor.Effect(sym, _), _) =>
-      CofiniteSet.mkSet(sym)
+      if (Symbol.isHeapEff(sym)) CofiniteSet.mkSet(HeapEffInstantiation) else CofiniteSet.mkSet(sym)
     case Type.Cst(TypeConstructor.Region(_), _) =>
       CofiniteSet.mkSet(RegionInstantiation.sym)
     case Type.Apply(Type.Cst(TypeConstructor.Complement, _), y, _) =>
@@ -1526,6 +1534,7 @@ object Specialization {
     case Kind.WildCaseSet => Type.mkAnyType(tpe0.loc)
     case Kind.Star => Type.mkAnyType(tpe0.loc)
     case Kind.Eff => Type.Pure
+    case Kind.Region => Type.Global
     // Design choice: free/unconstrained bool type variables are monomorphized to `False`.
     // `Bool` is a phantom kind that is erased to `Unit` in the backend, so any choice yields a
     // well-typed program with identical runtime behavior; we fix on `False` for determinism.

@@ -282,7 +282,7 @@ object Safety {
 
     case Expr.Handler(symUse, rules, _, _, _, _, _) =>
       // Check for [[PrimitiveEffectInRunWith]]
-      if (Symbol.isPrimitiveEff(symUse.sym)) {
+      if (Symbol.isPrimitiveEff(symUse.sym) || Symbol.isHeapEff(symUse.sym)) {
         sctx.errors.add(PrimitiveEffectInRunWith(symUse.sym, symUse.qname.loc))
       }
       rules.foreach(rule => visitExp(rule.exp))
@@ -895,7 +895,7 @@ object Safety {
   /** Returns `true` if `eff` includes control effects (e.g. Console). */
   private def hasControlEffects(eff: Type): Boolean = {
     // TODO: This is unsound and incomplete because it ignores type variables, associated types, etc.
-    !eff.effects.forall(Symbol.isPrimitiveEff)
+    !eff.effects.forall(sym => Symbol.isPrimitiveEff(sym) || Symbol.isHeapEff(sym))
   }
 
   /** Companion object for [[SharedContext]] */

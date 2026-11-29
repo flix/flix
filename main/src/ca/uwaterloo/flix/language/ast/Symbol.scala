@@ -54,6 +54,27 @@ object Symbol {
   }
 
   /**
+    * The effect of reading from a region. Defined in the Prelude as `Read[r: Region]`.
+    */
+  val Read: EffSym = mkEffSym(Name.RootNS, Ident("Read", SourceLocation.Unknown))
+
+  /**
+    * The effect of writing to a region. Defined in the Prelude as `Write[r: Region]`.
+    */
+  val Write: EffSym = mkEffSym(Name.RootNS, Ident("Write", SourceLocation.Unknown))
+
+  /**
+    * Returns `true` if the given effect symbol is a heap effect, i.e. `Read` or `Write`.
+    *
+    * A heap effect is the only kind of effect with a `Region` parameter. Like a primitive effect it cannot be handled.
+    */
+  def isHeapEff(sym: EffSym): Boolean = sym match {
+    case Read => true
+    case Write => true
+    case _ => false
+  }
+
+  /**
     * Parses the given String `s` into an effect symbol.
     *
     * The String must be a valid name of a primitive effect.

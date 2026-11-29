@@ -178,7 +178,7 @@ private[monomorph2] object Specialize {
                             (implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): (TypedAst.Def, Symbol.DefnSym) = {
     val sig = root.sigs(sym)
     val trt = root.traits(sym.trt)
-    val subst = ConstraintSolver2.fullyUnify(sig.spec.declaredScheme.base, groundArrowTpe, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix).get
+    val subst = ConstraintSolver2.fullyUnify(Type.eraseHeapEffects(sig.spec.declaredScheme.base), groundArrowTpe, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix).get
     val traitType = subst.m(trt.tparam.sym)
     // traitType is ground (groundArrowTpe has no free vars), so it always has a type constructor.
     val tyCon = traitType.typeConstructor.get

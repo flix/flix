@@ -434,6 +434,7 @@ object Simplifier {
             SimpleType.ExtensibleExtend(pred, consTypes.map(visitType), visitType(rest))
 
           case TypeConstructor.Region(_) => SimpleType.Unit
+          case TypeConstructor.Global => SimpleType.Unit
 
           case TypeConstructor.True => SimpleType.Unit
           case TypeConstructor.False => SimpleType.Unit
@@ -597,6 +598,7 @@ object Simplifier {
             Type.Apply(Type.Cst(TypeConstructor.Extensible, loc), visitPolyType(elm), loc)
 
           case TypeConstructor.Region(_) => Type.mkUnit(loc)
+          case TypeConstructor.Global => Type.mkUnit(loc)
 
           case TypeConstructor.True => Type.mkUnit(loc)
           case TypeConstructor.False => Type.mkUnit(loc)

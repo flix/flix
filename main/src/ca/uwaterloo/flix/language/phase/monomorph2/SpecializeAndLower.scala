@@ -977,7 +977,7 @@ private[monomorph2] object SpecializeAndLower {
         )
       val handlerArrowType = Type.mkArrowWithEffect(innerLambda.tpe, eff, spec0.retTpe, expLoc)
       val handlerDef = root.defs(defaultHandler.handlerSym)
-      val handlerSubst = ConstraintSolver2.fullyUnify(handlerDef.spec.declaredScheme.base, handlerArrowType, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix)
+      val handlerSubst = ConstraintSolver2.fullyUnify(Type.eraseHeapEffects(handlerDef.spec.declaredScheme.base), handlerArrowType, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix)
         .getOrElse(throw InternalCompilerException(s"Could not unify default handler '${defaultHandler.handlerSym}' against its call site.", expLoc))
       val handlerTypeArgs = handlerDef.spec.tparams.map(tparam => handlerSubst(Type.Var(tparam.sym, expLoc)))
       // Left unresolved: visitExp's ApplyDef case resolves it later, like any other call site —
@@ -1067,7 +1067,7 @@ private[monomorph2] object SpecializeAndLower {
     * The type of a channel which can transmit variables of type `tpe`.
     */
   private def mkChannelTpe(tpe: Type, loc: SourceLocation): Type = {
-    Type.Apply(Type.Apply(Types.Concurrent.Channel.Mpmc, tpe, loc), Type.IO, loc)
+    Type.Apply(Type.Apply(Types.Concurrent.Channel.Mpmc, tpe, loc), Type.Global, loc)
   }
 
   /**
@@ -1682,7 +1682,7 @@ private[monomorph2] object SpecializeAndLower {
         val loc = e.loc.asSynthetic
         val e1 = mkChannelExp(sym, rawTpe, loc) // The channel `ch`
         val e2 = mkPutChannel(e1, e, mkChannelTpe(rawTpe, loc), rawTpe, Type.IO, loc) // The put exp: `ch <- exp0`.
-        val e3 = MonoAst.Expr.Cst(Constant.Static, Type.mkRegionToStar(Type.IO, loc), loc)
+        val e3 = MonoAst.Expr.Cst(Constant.Static, Type.mkRegionToStar(Type.Global, loc), loc)
         val e4 = MonoAst.Expr.ApplyAtomic(AtomicOp.Spawn, List(e2, e3), Type.Unit, Type.IO, loc) // Spawn the put expression from above i.e. `spawn ch <- exp0`.
         MonoAst.Expr.Stm(List(e4), acc, acc.tpe, Type.mkUnion(e4.eff, acc.eff, loc), loc) // Return a statement expression containing the other spawn expressions along with this one.
     }

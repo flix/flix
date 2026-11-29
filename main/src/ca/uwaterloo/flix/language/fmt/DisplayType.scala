@@ -97,6 +97,8 @@ object DisplayType {
 
   case object RegionToStar extends DisplayType
 
+  case object Global extends DisplayType
+
   case object RegionWithoutRegion extends DisplayType
 
   //////////
@@ -736,6 +738,7 @@ object DisplayType {
         case TypeConstructor.Effect(sym, _) => mkApply(DisplayType.Effect(sym), t.typeArguments.map(visit))
         case TypeConstructor.Region(sym) => mkApply(DisplayType.Region(sym), t.typeArguments.map(visit))
         case TypeConstructor.RegionToStar => mkApply(RegionToStar, t.typeArguments.map(visit))
+        case TypeConstructor.Global => mkApply(Global, t.typeArguments.map(visit))
         case TypeConstructor.RegionWithoutRegion => mkApply(RegionWithoutRegion, t.typeArguments.map(visit))
 
         // NB: An error type can have any kind, so its arguments say nothing and are not shown.

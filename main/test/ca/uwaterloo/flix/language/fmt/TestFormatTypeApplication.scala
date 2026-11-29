@@ -769,6 +769,11 @@ class TestFormatTypeApplication extends AnyFunSuite {
     2 -> "Region[a, b]",
   )
 
+  check(TypeConstructor.Global)(
+    0 -> "Global",
+    1 -> "Global[a]",
+  )
+
   check(TypeConstructor.RegionWithoutRegion)(
     0 -> "RegionWithoutRegion",
     1 -> "RegionWithoutRegion[a]",
