@@ -21,7 +21,7 @@ pub mod MutSet {
     instance Iterable[MutSet[a, r]] {
         type Elm = a
         type Aef = Read[r]
-        pub def iterator(rc: Region[r1], s: MutSet[a, r]): Iterator[a, r + r1, r1] \ (r + r1) = MutSet.iterator(rc, s)
+        pub def iterator(rc: Region[r1], s: MutSet[a, r]): Iterator[a, Read[r] + Read[r1] + Write[r1], r1] \ (Read[r] + Write[r1]) = MutSet.iterator(rc, s)
     }
 
     instance ForEach[MutSet[a, r]] {
@@ -295,7 +295,7 @@ pub mod MutSet {
     ///
     /// Returns an iterator over `s`.
     ///
-    pub def iterator(rc: Region[r1], s: MutSet[a, r2]): Iterator[a, r1 + r2, r1] \ { r1, r2 } =
+    pub def iterator(rc: Region[r1], s: MutSet[a, r2]): Iterator[a, Read[r1] + Write[r1] + Read[r2], r1] \ { Write[r1], Read[r2] } =
         Set.iterator(rc, s->inner) |> Iterator.map(x -> x)
 
     ///
