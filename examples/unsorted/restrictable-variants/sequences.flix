@@ -711,7 +711,7 @@ mod Seq {
     ///
     /// Returns `l` as a MutDeque.
     ///
-    pub def toMutDeque(rc: Region[r], l: Seq[s][a]): MutDeque[a, r] \ r =
+    pub def toMutDeque(rc: Region[r], l: Seq[s][a]): MutDeque[a, r] \ { Read[r], Write[r] } =
         let d = MutDeque.empty(rc);
         forEach(x -> MutDeque.pushBack(x, d), l);
         d
@@ -759,7 +759,7 @@ mod Seq {
     ///
     /// Returns the list `l` as an array.
     ///
-    pub def toArray(rc: Region[r], l: Seq[s][a]): Array[a, r] \ r = {
+    pub def toArray(rc: Region[r], l: Seq[s][a]): Array[a, r] \ Write[r] = {
         let a = Array.empty(rc, length(l));
         forEach(match (i, b) -> Array.put(b, i, a), zipWithIndex(l));
         a
@@ -806,7 +806,7 @@ mod Seq {
     ///
     /// Returns an iterator over `l`.
     ///
-    pub def iterator(rc: Region[r], xs: Seq[s][a]): Iterator[a, r, r] \ r =
+    pub def iterator(rc: Region[r], xs: Seq[s][a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let ls = Ref.fresh(rc, open_variant_as Seq xs);
         let next = () -> {
             choose (Ref.get(ls)) {
@@ -861,7 +861,7 @@ instance Foldable[Seq.Seq[s]] {
 
 instance Iterable[Seq.Seq[s][a]] {
     type Elm = a
-    pub def iterator(rc: Region[r], l: Seq.Seq[s][a]): Iterator[a, r, r] \ r = Seq.iterator(rc, l)
+    pub def iterator(rc: Region[r], l: Seq.Seq[s][a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] = Seq.iterator(rc, l)
 }
 
 instance ForEach[Seq.Seq[s][a]] {
