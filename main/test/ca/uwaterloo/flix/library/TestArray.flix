@@ -4726,6 +4726,34 @@ mod TestArray {
         assertTrue(Array.sameElements(a, Array#{-2, -3, -4, -5, -6, -7, -8} @ rc))
     }
 
+    @Test
+    def updateSequence29(): Unit \ Assert = region rc {
+        let a = Array#{1, 2, 3} @ rc;
+        Array.updateSequence(3, Array#{4, 5} @ rc, a);
+        assertTrue(Array.sameElements(a, Array#{1, 2, 3} @ rc))
+    }
+
+    @Test
+    def updateSequence30(): Unit \ Assert = region rc {
+        let a = Array#{1, 2, 3} @ rc;
+        Array.updateSequence(7, Array#{4, 5} @ rc, a);
+        assertTrue(Array.sameElements(a, Array#{1, 2, 3} @ rc))
+    }
+
+    @Test
+    def updateSequence31(): Unit \ Assert = region rc {
+        let a = Array#{1, 2, 3} @ rc;
+        Array.updateSequence(-2, Array#{4, 5} @ rc, a);
+        assertTrue(Array.sameElements(a, Array#{1, 2, 3} @ rc))
+    }
+
+    @Test
+    def updateSequence32(): Unit \ Assert = region rc {
+        let a = Array#{1, 2, 3} @ rc;
+        Array.updateSequence(-7, Array#{4, 5} @ rc, a);
+        assertTrue(Array.sameElements(a, Array#{1, 2, 3} @ rc))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // sortWith                                                                //
     /////////////////////////////////////////////////////////////////////////////
