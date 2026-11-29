@@ -44,27 +44,27 @@ pub mod BufReader {
 
         type Elm = a
 
-        type Aef = rr + Readable.Aef[t]
+        type Aef = Read[rr] + Write[rr] + Readable.Aef[t]
 
-        pub def read(buffer: Array[a, rb], bufReader: BufReader[a, t, rr]): Result[IoError, Int32] \ rb + rr + Readable.Aef[t] =
+        pub def read(buffer: Array[a, rb], bufReader: BufReader[a, t, rr]): Result[IoError, Int32] \ Write[rb] + Read[rr] + Write[rr] + Readable.Aef[t] =
             BufReader.read(buffer, bufReader)
 
     }
 
     instance Peekable[BufReader[a, t, r]] with Readable[t] where Readable.Elm[t] ~ a {
 
-        pub def peek(bufReader: BufReader[a, t, r]): Result[IoError, Option[Readable.Elm[t]]] \ Readable.Aef[t] + r = BufReader.peek(bufReader)
+        pub def peek(bufReader: BufReader[a, t, r]): Result[IoError, Option[Readable.Elm[t]]] \ Readable.Aef[t] + Read[r] + Write[r] = BufReader.peek(bufReader)
 
-        pub def skip(n: Int32, bufReader: BufReader[a, t, r]): Result[IoError, Int32] \ Readable.Aef[t] + r = BufReader.skip(n, bufReader)
+        pub def skip(n: Int32, bufReader: BufReader[a, t, r]): Result[IoError, Int32] \ Readable.Aef[t] + Read[r] + Write[r] = BufReader.skip(n, bufReader)
 
-        pub def readWhile(p: Readable.Elm[t] -> Bool, bufReader: BufReader[a, t, r]): Result[IoError, Vector[Readable.Elm[t]]] \ Readable.Aef[t] + r = BufReader.readWhile(p, bufReader)
+        pub def readWhile(p: Readable.Elm[t] -> Bool, bufReader: BufReader[a, t, r]): Result[IoError, Vector[Readable.Elm[t]]] \ Readable.Aef[t] + Read[r] + Write[r] = BufReader.readWhile(p, bufReader)
 
     }
 
     ///
     /// Constructs a `BufReader` wrapping `reader` with a default capacity of 4096 items.
     ///
-    pub def withDefaultCapacity(rc: Region[r], reader: t): BufReader[a, t, r] \ r with Readable[t] =
+    pub def withDefaultCapacity(rc: Region[r], reader: t): BufReader[a, t, r] \ Write[r] with Readable[t] =
         withCapacity(rc, defaultBufferCapacity(), reader)
 
     ///
@@ -72,7 +72,7 @@ pub mod BufReader {
     ///
     /// If `capacity <= 0`, the `BufReader` will delegate directly to `reader` without buffering.
     ///
-    pub def withCapacity(rc: Region[r], capacity: Int32, reader: t): BufReader[a, t, r] \ r with Readable[t] =
+    pub def withCapacity(rc: Region[r], capacity: Int32, reader: t): BufReader[a, t, r] \ Write[r] with Readable[t] =
         new BufReader @ rc {
             buffer = Array.empty(rc, capacity),
             cursor = 0,
@@ -90,7 +90,7 @@ pub mod BufReader {
     ///
     /// Returns `Err(e)` if some underlying error occurs.
     ///
-    pub def read(dest: Array[Readable.Elm[t], rb], bufReader: BufReader[a, t, rr]): Result[IoError, Int32] \ rb + rr + Readable.Aef[t] with Readable[t] where Readable.Elm[t] ~ a =
+    pub def read(dest: Array[Readable.Elm[t], rb], bufReader: BufReader[a, t, rr]): Result[IoError, Int32] \ Write[rb] + Read[rr] + Write[rr] + Readable.Aef[t] with Readable[t] where Readable.Elm[t] ~ a =
         if (Array.size(bufReader->buffer) > 0) {
             readFromCursor(0, dest, bufReader)
         } else {
@@ -103,7 +103,7 @@ pub mod BufReader {
     ///
     /// Returns `Err(err)` if there is an IO error.
     ///
-    pub def peek(bufReader: BufReader[a, t, r]): Result[IoError, Option[Readable.Elm[t]]] \ Readable.Aef[t] + r with Readable[t] where Readable.Elm[t] ~ a =
+    pub def peek(bufReader: BufReader[a, t, r]): Result[IoError, Option[Readable.Elm[t]]] \ Readable.Aef[t] + Read[r] + Write[r] with Readable[t] where Readable.Elm[t] ~ a =
         if (bufReader->size != 0) {
             Ok(Some(Array.get(bufReader->cursor, bufReader->buffer)))
         } else {
@@ -127,7 +127,7 @@ pub mod BufReader {
     ///
     /// Returns `Err(err)` if there is an IO error.
     ///
-    pub def skip(n: Int32, bufReader: BufReader[a, t, r]): Result[IoError, Int32] \ Readable.Aef[t] + r with Readable[t] where Readable.Elm[t] ~ a =
+    pub def skip(n: Int32, bufReader: BufReader[a, t, r]): Result[IoError, Int32] \ Readable.Aef[t] + Read[r] + Write[r] with Readable[t] where Readable.Elm[t] ~ a =
         if (n <= 0) {
             // Done
             Ok(0)
@@ -162,7 +162,7 @@ pub mod BufReader {
     ///
     /// Assumes `n > 0`.
     ///
-    def skipFromBuffer(n: Int32, bufReader: BufReader[a, t, r]): Int32 \ r with Readable[t] where Readable.Elm[t] ~ a =
+    def skipFromBuffer(n: Int32, bufReader: BufReader[a, t, r]): Int32 \ Read[r] + Write[r] with Readable[t] where Readable.Elm[t] ~ a =
         let itemsToSkip = Int32.min(n, bufReader->size);
         bufReader->cursor = bufReader->cursor + itemsToSkip;
         bufReader->size = bufReader->size - itemsToSkip;
@@ -178,7 +178,7 @@ pub mod BufReader {
     ///
     /// Returns `Err(err)` if there is an IO error.
     ///
-    pub def readWhile(p: a -> Bool, bufReader: BufReader[a, t, r]): Result[IoError, Vector[a]] \ Readable.Aef[t] + r with Readable[t] where Readable.Elm[t] ~ a =
+    pub def readWhile(p: a -> Bool, bufReader: BufReader[a, t, r]): Result[IoError, Vector[a]] \ Readable.Aef[t] + Read[r] + Write[r] with Readable[t] where Readable.Elm[t] ~ a =
         region rc {
             let mutList = MutList.empty(rc);
             forM (
@@ -189,7 +189,7 @@ pub mod BufReader {
     ///
     /// Like `readWhile`, but appends results into `results` and returns `Ok(())` on success.
     ///
-    def readWhileInto(rc: Region[rl], p: a -> Bool, results: MutList[a, rl], bufReader: BufReader[a, t, rb]): Result[IoError, Unit] \ Readable.Aef[t] + rb + rl with Readable[t] where Readable.Elm[t] ~ a =
+    def readWhileInto(rc: Region[rl], p: a -> Bool, results: MutList[a, rl], bufReader: BufReader[a, t, rb]): Result[IoError, Unit] \ Readable.Aef[t] + Read[rb] + Write[rb] + Read[rl] + Write[rl] with Readable[t] where Readable.Elm[t] ~ a =
         if (bufReader->size != 0) {
             // Finds the index of the first element in the buffer that does not match predicate `p`.
             // If all elements in the buffer match, returns `i + 1` where `i = bufReader->cursor + bufReader->size`
@@ -232,7 +232,7 @@ pub mod BufReader {
     ///
     /// Assumes that `cursor <= length(dest)`.
     ///
-    def readFromCursor(cursor: Int32, dest: Array[a, rb], bufReader: BufReader[a, t, rr]): Result[IoError, Int32] \ rb + rr + Readable.Aef[t] with Readable[t] where Readable.Elm[t] ~ a =
+    def readFromCursor(cursor: Int32, dest: Array[a, rb], bufReader: BufReader[a, t, rr]): Result[IoError, Int32] \ Write[rb] + Read[rr] + Write[rr] + Readable.Aef[t] with Readable[t] where Readable.Elm[t] ~ a =
         if (cursor == Array.length(dest)) {
             Ok(cursor)
         } else if (bufReader->size != 0) {
@@ -258,7 +258,7 @@ pub mod BufReader {
     ///
     /// Assumes that `cursor < length(dest)`.
     ///
-    def copyFromBuffer(cursor: Int32, dest: Array[a, rb], bufReader: BufReader[a, t, rr]): Int32 \ rb + rr with Readable[t] =
+    def copyFromBuffer(cursor: Int32, dest: Array[a, rb], bufReader: BufReader[a, t, rr]): Int32 \ Write[rb] + Read[rr] + Write[rr] with Readable[t] =
         let itemsToRead = Int32.min(Array.length(dest) - cursor, bufReader->size);
         def copy(i) = {
             if (i >= itemsToRead) {
@@ -282,7 +282,7 @@ pub mod BufReader {
     ///
     /// Assumes that `bufReader->size == 0`.
     ///
-    def fillBuffer(bufReader: BufReader[a, t, rr]): Result[IoError, Int32] \ rr + Readable.Aef[t] with Readable[t] where Readable.Elm[t] ~ a =
+    def fillBuffer(bufReader: BufReader[a, t, rr]): Result[IoError, Int32] \ Write[rr] + Readable.Aef[t] with Readable[t] where Readable.Elm[t] ~ a =
         forM (
             itemsRead <- Readable.read(bufReader->buffer, bufReader->reader)
         ) yield {

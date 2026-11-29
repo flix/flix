@@ -840,7 +840,7 @@ mod Fs.FsLayer {
         file: String,
         snapshots: MutMap[String, Int64, r],
         getModTime: String -> Result[IoError, Int64] \ ef
-    ): Unit \ { ef, r } =
+    ): Unit \ { ef, Read[r], Write[r] } =
         match getModTime(file) {
             case Ok(t) => MutMap.put(file, t, snapshots)
             case _     => ()
@@ -859,7 +859,7 @@ mod Fs.FsLayer {
         file: String,
         snapshots: MutMap[String, Int64, r],
         getModTime: String -> Result[IoError, Int64] \ ef
-    ): Result[IoError, Unit] \ { ef, r } =
+    ): Result[IoError, Unit] \ { ef, Read[r] } =
         match MutMap.get(file, snapshots) {
             case None => Ok(())
             case Some(oldTime) =>

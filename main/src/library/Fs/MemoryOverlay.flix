@@ -35,7 +35,7 @@ mod Fs.MemoryOverlay {
     }
 
     /// Creates a fresh, empty overlay in region `rc`.
-    pub def fresh(rc: Region[r]): Fs.MemoryOverlay[r] \ r =
+    pub def fresh(rc: Region[r]): Fs.MemoryOverlay[r] \ Write[r] =
         new Fs.MemoryOverlay @ rc {files = Map.empty(), dirs = Set.empty(), whiteouts = Set.empty(), counter = 0}
 
     // ─── Path helpers (private) ───────────────────────────────────────
@@ -60,22 +60,22 @@ mod Fs.MemoryOverlay {
 
     // ─── Low-level state queries (private) ────────────────────────────
 
-    def hasFile(path: String, o: Fs.MemoryOverlay[r]): Bool \ r =
+    def hasFile(path: String, o: Fs.MemoryOverlay[r]): Bool \ Read[r] =
         Map.memberOf(normalize(path), o->files)
 
-    def hasDir(path: String, o: Fs.MemoryOverlay[r]): Bool \ r =
+    def hasDir(path: String, o: Fs.MemoryOverlay[r]): Bool \ Read[r] =
         Set.memberOf(normalize(path), o->dirs)
 
-    def hasEntry(path: String, o: Fs.MemoryOverlay[r]): Bool \ r =
+    def hasEntry(path: String, o: Fs.MemoryOverlay[r]): Bool \ Read[r] =
         hasFile(path, o) or hasDir(path, o)
 
-    def isWhiteout(path: String, o: Fs.MemoryOverlay[r]): Bool \ r =
+    def isWhiteout(path: String, o: Fs.MemoryOverlay[r]): Bool \ Read[r] =
         Set.memberOf(normalize(path), o->whiteouts)
 
     // ─── Handler-level methods — reads return Option[Result] ──────────
 
     /// Overlay-aware exists check.
-    pub def tryExists(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ r =
+    pub def tryExists(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ Read[r] =
         if (hasEntry(path, o))
             Some(Ok(true))
         else if (isWhiteout(path, o))
@@ -84,7 +84,7 @@ mod Fs.MemoryOverlay {
             None
 
     /// Overlay-aware isDirectory check.
-    pub def tryIsDirectory(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ r =
+    pub def tryIsDirectory(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ Read[r] =
         if (hasDir(path, o))
             Some(Ok(true))
         else if (hasFile(path, o))
@@ -95,7 +95,7 @@ mod Fs.MemoryOverlay {
             None
 
     /// Overlay-aware isRegularFile check.
-    pub def tryIsRegularFile(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ r =
+    pub def tryIsRegularFile(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ Read[r] =
         if (hasFile(path, o))
             Some(Ok(true))
         else if (hasDir(path, o))
@@ -106,7 +106,7 @@ mod Fs.MemoryOverlay {
             None
 
     /// Overlay-aware isSymbolicLink check. In-memory entries are never symlinks.
-    pub def tryIsSymbolicLink(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ r =
+    pub def tryIsSymbolicLink(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ Read[r] =
         if (hasEntry(path, o))
             Some(Ok(false))
         else if (isWhiteout(path, o))
@@ -115,7 +115,7 @@ mod Fs.MemoryOverlay {
             None
 
     /// Overlay-aware isReadable. In-memory entries are always readable.
-    pub def tryIsReadable(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ r =
+    pub def tryIsReadable(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ Read[r] =
         if (hasEntry(path, o))
             Some(Ok(true))
         else if (isWhiteout(path, o))
@@ -124,7 +124,7 @@ mod Fs.MemoryOverlay {
             None
 
     /// Overlay-aware isWritable. In-memory entries are always writable.
-    pub def tryIsWritable(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ r =
+    pub def tryIsWritable(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ Read[r] =
         if (hasEntry(path, o))
             Some(Ok(true))
         else if (isWhiteout(path, o))
@@ -133,7 +133,7 @@ mod Fs.MemoryOverlay {
             None
 
     /// Overlay-aware isExecutable. In-memory entries are never executable.
-    pub def tryIsExecutable(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ r =
+    pub def tryIsExecutable(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Bool]] \ Read[r] =
         if (hasEntry(path, o))
             Some(Ok(false))
         else if (isWhiteout(path, o))
@@ -142,7 +142,7 @@ mod Fs.MemoryOverlay {
             None
 
     /// Overlay-aware time query. In-memory entries return 0.
-    pub def tryTime(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Int64]] \ r =
+    pub def tryTime(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Int64]] \ Read[r] =
         if (hasEntry(path, o))
             Some(Ok(0i64))
         else if (isWhiteout(path, o))
@@ -151,7 +151,7 @@ mod Fs.MemoryOverlay {
             None
 
     /// Overlay-aware size query. Computes from content length.
-    pub def trySize(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Fs.Size]] \ r =
+    pub def trySize(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Fs.Size]] \ Read[r] =
         use Fs.Size.bytes;
         let norm = normalize(path);
         match Map.get(norm, o->files) {
@@ -165,7 +165,7 @@ mod Fs.MemoryOverlay {
         }
 
     /// Overlay-aware read (text).
-    pub def tryRead(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, String]] \ r =
+    pub def tryRead(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, String]] \ Read[r] =
         let norm = normalize(path);
         match Map.get(norm, o->files) {
             case Some(OverlayEntry.TextEntry(s)) => Some(Ok(s))
@@ -178,7 +178,7 @@ mod Fs.MemoryOverlay {
         }
 
     /// Overlay-aware readLines.
-    pub def tryReadLines(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, List[String]]] \ r =
+    pub def tryReadLines(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, List[String]]] \ Read[r] =
         match tryRead(path, o) {
             case Some(Ok(s))  => Some(Ok(String.lines(s)))
             case Some(Err(e)) => Some(Err(e))
@@ -186,7 +186,7 @@ mod Fs.MemoryOverlay {
         }
 
     /// Overlay-aware readBytes.
-    pub def tryReadBytes(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Vector[Int8]]] \ r =
+    pub def tryReadBytes(path: String, o: Fs.MemoryOverlay[r]): Option[Result[IoError, Vector[Int8]]] \ Read[r] =
         let norm = normalize(path);
         match Map.get(norm, o->files) {
             case Some(OverlayEntry.BinaryEntry(b)) => Some(Ok(b))
@@ -201,25 +201,25 @@ mod Fs.MemoryOverlay {
     // ─── Handler-level methods — writes return Result directly ────────
 
     /// Stores text content.
-    pub def write(path: String, data: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def write(path: String, data: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let norm = normalize(path);
         o->files = Map.insert(norm, OverlayEntry.TextEntry(data), o->files);
         o->whiteouts = Set.remove(norm, o->whiteouts);
         Ok(())
 
     /// Stores lines as text content.
-    pub def writeLines(path: String, lines: List[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def writeLines(path: String, lines: List[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         write(path, String.intercalate(String.lineSeparator(), lines), o)
 
     /// Stores byte content.
-    pub def writeBytes(path: String, data: Vector[Int8], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def writeBytes(path: String, data: Vector[Int8], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let norm = normalize(path);
         o->files = Map.insert(norm, OverlayEntry.BinaryEntry(data), o->files);
         o->whiteouts = Set.remove(norm, o->whiteouts);
         Ok(())
 
     /// Appends text. `lower` is the current content from the lower layer (if not in overlay/whiteout).
-    pub def append(path: String, data: String, lower: Option[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def append(path: String, data: String, lower: Option[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let norm = normalize(path);
         let current = match Map.get(norm, o->files) {
             case Some(OverlayEntry.TextEntry(s))   => s
@@ -229,12 +229,12 @@ mod Fs.MemoryOverlay {
         write(path, current + data, o)
 
     /// Appends lines. `lower` is the current content from the lower layer.
-    pub def appendLines(path: String, lines: List[String], lower: Option[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def appendLines(path: String, lines: List[String], lower: Option[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let suffix = String.intercalate(String.lineSeparator(), lines);
         append(path, suffix, lower, o)
 
     /// Appends bytes. `lower` is the current content from the lower layer.
-    pub def appendBytes(path: String, data: Vector[Int8], lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def appendBytes(path: String, data: Vector[Int8], lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let norm = normalize(path);
         let current = match Map.get(norm, o->files) {
             case Some(OverlayEntry.BinaryEntry(b)) => b
@@ -244,11 +244,11 @@ mod Fs.MemoryOverlay {
         writeBytes(path, Vector.append(current, data), o)
 
     /// Truncates a file (stores empty content).
-    pub def truncate(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def truncate(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         write(path, "", o)
 
     /// Moves an entry. `lower` is the source bytes from the lower layer if not in overlay.
-    pub def move(src: String, dst: String, lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def move(src: String, dst: String, lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let normSrc = normalize(src);
         let entry = match Map.get(normSrc, o->files) {
             case Some(e) => Some(e)
@@ -267,7 +267,7 @@ mod Fs.MemoryOverlay {
         }
 
     /// Copies an entry. `lower` is the source bytes from the lower layer if not in overlay.
-    pub def copy(src: String, dst: String, lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def copy(src: String, dst: String, lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let normSrc = normalize(src);
         let entry = match Map.get(normSrc, o->files) {
             case Some(e) => Some(e)
@@ -283,7 +283,7 @@ mod Fs.MemoryOverlay {
         }
 
     /// Deletes an entry (adds whiteout).
-    pub def delete(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def delete(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let norm = normalize(path);
         o->files = Map.remove(norm, o->files);
         o->dirs = Set.remove(norm, o->dirs);
@@ -291,14 +291,14 @@ mod Fs.MemoryOverlay {
         Ok(())
 
     /// Creates a directory.
-    pub def mkDir(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def mkDir(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let norm = normalize(path);
         o->dirs = Set.insert(norm, o->dirs);
         o->whiteouts = Set.remove(norm, o->whiteouts);
         Ok(())
 
     /// Creates a directory and all parents.
-    pub def mkDirs(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ r =
+    pub def mkDirs(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
         let norm = normalize(path);
         o->dirs = Set.insert(norm, o->dirs);
         o->whiteouts = Set.remove(norm, o->whiteouts);
@@ -309,7 +309,7 @@ mod Fs.MemoryOverlay {
         }
 
     /// Generates a unique temp directory and registers it.
-    pub def mkTempDir(prefix: String, o: Fs.MemoryOverlay[r]): Result[IoError, String] \ r =
+    pub def mkTempDir(prefix: String, o: Fs.MemoryOverlay[r]): Result[IoError, String] \ Read[r] + Write[r] =
         let n = o->counter;
         o->counter = n + 1;
         let name = "${prefix}overlay-${n}";
@@ -318,7 +318,7 @@ mod Fs.MemoryOverlay {
 
     /// Merges overlay listing with lower-layer listing.
     /// `lower` is the result of listing from the real filesystem.
-    pub def list(dir: String, lower: Result[IoError, List[String]], o: Fs.MemoryOverlay[r]): Result[IoError, List[String]] \ r =
+    pub def list(dir: String, lower: Result[IoError, List[String]], o: Fs.MemoryOverlay[r]): Result[IoError, List[String]] \ Read[r] =
         let norm = normalize(dir);
         if (isWhiteout(dir, o))
             notFound(dir)
@@ -343,7 +343,7 @@ mod Fs.MemoryOverlay {
 
     /// Merges overlay entries with lower-layer glob results.
     /// `lower` is the result of globbing from the real filesystem.
-    pub def glob(base: String, pattern: String, lower: Result[IoError, List[String]], o: Fs.MemoryOverlay[r]): Result[IoError, List[String]] \ r =
+    pub def glob(base: String, pattern: String, lower: Result[IoError, List[String]], o: Fs.MemoryOverlay[r]): Result[IoError, List[String]] \ Read[r] =
         if (isWhiteout(base, o))
             notFound(base)
         else
@@ -375,7 +375,7 @@ mod Fs.MemoryOverlay {
     // ─── Helper for handler ───────────────────────────────────────────
 
     /// Returns true if the path needs lower-layer content (not in overlay, not whiteout'd).
-    pub def needsLower(path: String, o: Fs.MemoryOverlay[r]): Bool \ r =
+    pub def needsLower(path: String, o: Fs.MemoryOverlay[r]): Bool \ Read[r] =
         let norm = normalize(path);
         not Map.memberOf(norm, o->files) and not Set.memberOf(norm, o->whiteouts)
 

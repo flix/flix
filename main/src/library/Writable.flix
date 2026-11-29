@@ -41,7 +41,7 @@ pub mod Writable {
         ///
         /// Returns `Err(e)` if some underlying I/O error occurs.
         ///
-        pub def write(buffer: Array[Writable.Elm[t], r], writer: t): Result[IoError, Int32] \ r + Writable.Aef[t]
+        pub def write(buffer: Array[Writable.Elm[t], r], writer: t): Result[IoError, Int32] \ Read[r] + Writable.Aef[t]
 
     }
 
@@ -51,7 +51,7 @@ pub mod Writable {
 
         type Aef = IO
 
-        pub def write(b: Array[Int8, r], r: OutputStream): Result[IoError, Int32] \ r + IO =
+        pub def write(b: Array[Int8, r], r: OutputStream): Result[IoError, Int32] \ Read[r] + IO =
             try {
                 r.write(b);
                 checked_ecast(Ok(Array.length(b)))
