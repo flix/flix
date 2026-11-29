@@ -346,7 +346,9 @@ object ConstraintGen {
         val handledEffectConstructor = Type.Cst(TypeConstructor.Effect(symUse.sym, effectKind), symUse.qname.loc)
         val handledEffect = Type.mkApply(handledEffectConstructor, effectArgs, symUse.qname.loc)
         // Subtract the effect from the body effect and add the handler effects.
-        val continuationEffect = Type.mkUnion(Type.mkDifference(evar1, handledEffect, symUse.qname.loc), effs, loc)
+        // A heap effect cannot be handled, which Safety reports. To report nothing else, such a handler is typed as if it handles every effect.
+        val unhandledEffect = if (Symbol.isHeapEff(symUse.sym)) Type.Pure else Type.mkDifference(evar1, handledEffect, symUse.qname.loc)
+        val continuationEffect = Type.mkUnion(unhandledEffect, effs, loc)
         c.unifyType(evar2, continuationEffect, loc)
         val resultTpe = Type.mkArrowWithEffect(Type.mkArrowWithEffect(Type.Unit, evar1, tvar, loc), evar2, tvar, loc)
         InferredAst.Expr.Handler(symUse, rs, tvar, evar1, evar2, resultTpe, loc)

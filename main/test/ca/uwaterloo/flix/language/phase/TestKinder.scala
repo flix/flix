@@ -1928,7 +1928,9 @@ class TestKinder extends AnyFunSuite with TestUtils {
         |def f(a: Array[Int32, r]): Int32 \ r = ???
         |""".stripMargin
     val result = check(input, Options.TestWithLibMin)
-    expectError[KindError](result)
+    expectError[KindError.RegionAsEffect](result)
+    // The region variable is reported once.
+    assert(result._2.count(_.isInstanceOf[KindError]) == 1)
   }
 
   test("KindError.RegionAsEffect.02") {
@@ -1938,17 +1940,17 @@ class TestKinder extends AnyFunSuite with TestUtils {
         |def f(): Int32 \ Global = ???
         |""".stripMargin
     val result = check(input, Options.TestWithLibMin)
-    expectError[KindError](result)
+    expectError[KindError.RegionAsEffect](result)
   }
 
-  test("KindError.RegionAsEffect.03") {
+  test("KindError.EffectAsRegion.01") {
     // An effect is not a region.
     val input =
       """
         |def f(a: Array[Int32, IO]): Int32 = ???
         |""".stripMargin
     val result = check(input, Options.TestWithLibMin)
-    expectError[KindError](result)
+    expectError[KindError.EffectAsRegion](result)
   }
 
 }

@@ -18,6 +18,11 @@ object EffSymOrRigidVar {
     def name: String = symbol.name
   }
 
+  /** A heap effect of a region, e.g. `Read[r]`. */
+  case class HeapEff(symbol: Symbol.EffSym, region: String) extends EffSymOrRigidVar {
+    def name: String = s"${symbol.name}[$region]"
+  }
+
   case class RigidVar(symbol: Symbol.KindedTypeVarSym) extends EffSymOrRigidVar {
     def name: String = symbol.text match {
       case VarText.Absent => "???"
