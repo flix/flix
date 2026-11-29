@@ -47,7 +47,7 @@ pub mod Fixpoint3.Phase.IndexSelection.AutomaticIndexSelection {
     def maximumMatching(us: List[Vertex], vs: List[Vertex], adjList: AdjacencyList): Matching = region rc {
         let matching = Array.repeat(rc, List.length(vs), -1);
         let matchingRev = Array.empty(rc, List.length(us));
-        def getMatching(u: Vertex, seen: Array[Bool, rc]): Bool \ Read[rc] + Write[rc] = {
+        def getMatching(u: Vertex, seen: Array[Bool, rc]): Bool \ { Read[rc], Write[rc] } = {
             let cond = v ->
                 if (not Array.get(v, seen)) {
                     Array.put(true, v, seen);
@@ -70,7 +70,7 @@ pub mod Fixpoint3.Phase.IndexSelection.AutomaticIndexSelection {
     ///
     def maximalPath(from_: Vertex, matching: Matching): List[Edge] = region rc {
         let allPaths = MutMap.empty(rc);
-        def f(u: Vertex): Unit \ Read[rc] + Write[rc] = match MutMap.get(u, allPaths) {
+        def f(u: Vertex): Unit \ { Read[rc], Write[rc] } = match MutMap.get(u, allPaths) {
             case None => Map.rangeQueryWith(
                 edge -> fst(edge) <=> u,
                 edge -> _ -> {

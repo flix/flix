@@ -66,7 +66,7 @@ pub mod Adaptor {
     ///
     /// Returns a Flix Iterator of the elements in the given Java List.
     ///
-    pub def fromListToIterator(rc: Region[r], l: JList[a]): Iterator[a, Read[r] + Write[r], r] \ Write[r] =
+    pub def fromListToIterator(rc: Region[r], l: JList[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         def iterator(x) = unsafe IO as Write[r] { x.iterator() };
         iterator(l) |> fromIterator(rc, (Proxy.Proxy: Proxy[a]))
 
@@ -83,7 +83,7 @@ pub mod Adaptor {
     ///
     /// Returns a Flix Iterator of the elements in the given Java Set.
     ///
-    pub def fromSetToIterator(rc: Region[r], s: JSet[a]): Iterator[a, Read[r] + Write[r], r] \ Write[r] =
+    pub def fromSetToIterator(rc: Region[r], s: JSet[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         def iterator(x) = unsafe IO as Write[r] { x.iterator() };
         iterator(s) |> fromIterator(rc, (Proxy.Proxy: Proxy[a]))
 
@@ -103,7 +103,7 @@ pub mod Adaptor {
     ///
     /// Returns a Flix Iterator of the key-value pairs in the given Java Map.
     ///
-    pub def fromMapToIterator(rc: Region[r], m: JMap[k, v]): Iterator[(k, v), Read[r] + Write[r], r] \ Write[r] =
+    pub def fromMapToIterator(rc: Region[r], m: JMap[k, v]): Iterator[(k, v), { Read[r], Write[r] }, r] \ Write[r] =
         def entrySet(x) = unsafe IO as Write[r] { x.entrySet() };
         def iterator(x) = unsafe IO as Write[r] { x.iterator() };
         def hasNext(x) = unsafe IO as Read[r] { x.hasNext() };
@@ -123,7 +123,7 @@ pub mod Adaptor {
     ///
     /// Returns a fresh Flix `Iterator` from the Java iterator `iter`.
     ///
-    pub def fromIterator(rc: Region[r], _: Proxy[a], iter: JIterator[a]): Iterator[a, Read[r] + Write[r], r] =
+    pub def fromIterator(rc: Region[r], _: Proxy[a], iter: JIterator[a]): Iterator[a, { Read[r], Write[r] }, r] =
         def hasNext(x) = unsafe IO as Read[r] { x.hasNext() };
         def next(x) = unsafe IO as { Read[r], Write[r] } { x.next() };
         let step = () -> {
@@ -138,7 +138,7 @@ pub mod Adaptor {
     ///
     /// Returns a Flix Iterator of the elements in the given Java Stream.
     ///
-    pub def fromStreamToIterator(rc: Region[r], strm: Stream[a]): Iterator[a, Read[r] + Write[r], r] \ Write[r] =
+    pub def fromStreamToIterator(rc: Region[r], strm: Stream[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let baseStream: BaseStream[a, Stream[a]] = checked_cast(strm);
         let iter = unsafe IO as Write[r] { baseStream.iterator() };
         Adaptor.fromIterator(rc, (Proxy.Proxy: Proxy[a]), iter)
@@ -146,7 +146,7 @@ pub mod Adaptor {
     ///
     /// Returns a Flix Iterator of the elements in the given Java Collection.
     ///
-    pub def fromCollectionToIterator(rc: Region[r], col: Collection[a]): Iterator[a, Read[r] + Write[r], r] \ Write[r] =
+    pub def fromCollectionToIterator(rc: Region[r], col: Collection[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let iter = unsafe IO as Write[r] { col.iterator() };
         Adaptor.fromIterator(rc, (Proxy.Proxy: Proxy[a]), iter)
 

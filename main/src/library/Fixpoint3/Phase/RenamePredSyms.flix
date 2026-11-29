@@ -39,7 +39,7 @@ pub mod Fixpoint3.Phase.RenamePredSyms {
     /// This function expects `PredSym`s to be defined by their `(name, id)`, while afterwards they
     /// will be uniquely defined by their `id`.
     ///
-    pub def assignUniqueIdentifiersToPredSyms(rc: Region[r], d: Datalog): (Datalog, FixInformation) \ Read[r] + Write[r] =
+    pub def assignUniqueIdentifiersToPredSyms(rc: Region[r], d: Datalog): (Datalog, FixInformation) \ { Read[r], Write[r] } =
         let mapping = UniqueInts.empty(rc);
         let fixed = fixPredSymsInternal(d, mapping);
         (fixed, UniqueInts.reverse(mapping))
@@ -47,7 +47,7 @@ pub mod Fixpoint3.Phase.RenamePredSyms {
     ///
     /// Recursively applies `mapping` to the different Datalog enums to make `PredSym`s unique.
     ///
-    def fixPredSymsInternal(d: Datalog, mapping: UniqueInts[PredSym, r]): Datalog \ Read[r] + Write[r] = match d {
+    def fixPredSymsInternal(d: Datalog, mapping: UniqueInts[PredSym, r]): Datalog \ { Read[r], Write[r] } = match d {
         case Datalog(facts, rules) =>
             let transformer = mapForward(mapping);
             Datalog(remapConstraints(facts, transformer), remapConstraints(rules, transformer))
@@ -115,7 +115,7 @@ pub mod Fixpoint3.Phase.RenamePredSyms {
     ///
     /// Maps `pred` back to its new `PredSym` according to `state`.
     ///
-    def mapForward(state: UniqueInts[PredSym, r], pred: PredSym): PredSym \ Read[r] + Write[r] =
+    def mapForward(state: UniqueInts[PredSym, r], pred: PredSym): PredSym \ { Read[r], Write[r] } =
         let PredSym(name, _) = pred;
         let index = UniqueInts.createIndex(pred, state);
         PredSym(name, Int32.toInt64(index))

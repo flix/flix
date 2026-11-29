@@ -26,7 +26,7 @@ pub mod Range {
 
     instance Iterable[Range[t]] with Discrete[t] {
         type Elm = t
-        pub def iterator(rc: Region[r], rng: Range[t]): Iterator[t, Read[r] + Write[r], r] \ Write[r] = Range.iterator(rc, rng)
+        pub def iterator(rc: Region[r], rng: Range[t]): Iterator[t, { Read[r], Write[r] }, r] \ Write[r] = Range.iterator(rc, rng)
     }
 
     ///
@@ -73,7 +73,7 @@ pub mod Range {
     ///
     /// Returns an iterator over the elements of `r`.
     ///
-    pub def iterator(rc: Region[r], rng: Range[t]): Iterator[t, Read[r] + Write[r], r] \ Write[r] with Discrete[t] =
+    pub def iterator(rc: Region[r], rng: Range[t]): Iterator[t, { Read[r], Write[r] }, r] \ Write[r] with Discrete[t] =
         let Range(b, e) = rng;
         Iterator.unfold(rc, i -> if (i < e) Some((i, Discrete.succ(i))) else None, b)
 

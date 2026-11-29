@@ -27,23 +27,23 @@ pub mod MutHashMap {
     instance Iterable[MutHashMap[k, v, r1]] {
         type Elm = (k, v)
         type Aef = Read[r1]
-        pub def iterator(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[(k, v), Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) =
+        pub def iterator(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[(k, v), { Read[r1], Read[r2], Write[r2] }, r2] \ { Read[r1], Write[r2] } =
             MutHashMap.iterator(rc, m)
     }
 
     instance ForEach[MutHashMap[k, v, r]] {
         type Elm = (k, v)
         type Aef = Read[r]
-        pub def forEach(f: ((k, v)) -> Unit \ ef, m: MutHashMap[k, v, r]): Unit \ ef + Read[r] =
+        pub def forEach(f: ((k, v)) -> Unit \ ef, m: MutHashMap[k, v, r]): Unit \ { ef, Read[r] } =
             MutHashMap.forEach((k, v) -> f((k, v)), m)
     }
 
     instance Indexable[MutHashMap[k, v, r]] with Eq[k], Hash[k] {
         type Elm = v
         type Idx = k
-        type Aef = Read[r] + KeyNotFound
+        type Aef = { Read[r], KeyNotFound }
 
-        pub def get(t: MutHashMap[k, v, r], i: k): v \ Read[r] + KeyNotFound = {
+        pub def get(t: MutHashMap[k, v, r], i: k): v \ { Read[r], KeyNotFound } = {
             match MutHashMap.get(i, t) {
                 case Some(v) => v
                 case None    => KeyNotFound.keyNotFound("key not found")
@@ -52,15 +52,15 @@ pub mod MutHashMap {
     }
 
     instance IndexableMut[MutHashMap[k, v, r]] with Eq[k], Hash[k] {
-        type Aef = Read[r] + Write[r]
+        type Aef = { Read[r], Write[r] }
 
-        pub def put(t: MutHashMap[k, v, r], i: k, v: v): Unit \ Read[r] + Write[r] = MutHashMap.put(i, v, t)
+        pub def put(t: MutHashMap[k, v, r], i: k, v: v): Unit \ { Read[r], Write[r] } = MutHashMap.put(i, v, t)
     }
 
     instance Formattable[MutHashMap[k, v, r]] with Formattable[k], Formattable[v] {
-        type Aef = Formattable.Aef[k] + Formattable.Aef[v] + Read[r]
+        type Aef = { Formattable.Aef[k], Formattable.Aef[v], Read[r] }
 
-        pub def format(x: MutHashMap[k, v, r]): RichString \ (Formattable.Aef[k] + Formattable.Aef[v] + Read[r]) =
+        pub def format(x: MutHashMap[k, v, r]): RichString \ { Formattable.Aef[k], Formattable.Aef[v], Read[r] } =
             use RichString.{fromString, joinWith};
             let kvs = MutHashMap.toList(x) |> List.map(match (k, v) -> Formattable.format(k) + fromString(" => ") + Formattable.format(v));
             fromString("MutHashMap#{") + joinWith(identity, fromString(", "), kvs) + fromString("}")
@@ -165,7 +165,7 @@ pub mod MutHashMap {
     ///
     /// Returns a mutable hash map with a single key-value pair `k => v`.
     ///
-    pub def singleton(rc: Region[r], k: k, v: v): MutHashMap[k, v, r] \ Read[r] + Write[r] with Eq[k], Hash[k] =
+    pub def singleton(rc: Region[r], k: k, v: v): MutHashMap[k, v, r] \ { Read[r], Write[r] } with Eq[k], Hash[k] =
         let m = empty(rc);
         put(k, v, m);
         m
@@ -198,7 +198,7 @@ pub mod MutHashMap {
     ///
     /// If `k` does not exist, inserts `k` with value `default` and returns `default`.
     ///
-    pub def getOrElsePut(k: k, default: v, m: MutHashMap[k, v, r]): v \ Read[r] + Write[r] with Eq[k], Hash[k] =
+    pub def getOrElsePut(k: k, default: v, m: MutHashMap[k, v, r]): v \ { Read[r], Write[r] } with Eq[k], Hash[k] =
         match get(k, m) {
             case Some(v) => v
             case None =>
@@ -217,7 +217,7 @@ pub mod MutHashMap {
     ///
     /// Aborts if the key is not present.
     ///
-    pub def getOrAbort(k: k, m: MutHashMap[k, v, r]): v \ (Abort + Read[r]) with Eq[k], Hash[k] =
+    pub def getOrAbort(k: k, m: MutHashMap[k, v, r]): v \ { Read[r], Abort } with Eq[k], Hash[k] =
         match MutHashMap.get(k, m) {
             case None    => Abort.abortWithTrace("MutHashMap.getOrAbort(): key not found")
             case Some(v) => v
@@ -314,13 +314,13 @@ pub mod MutHashMap {
     ///
     /// If the key already exists, updates its value (does not change insertion order).
     ///
-    pub def put(k: k, v: v, m: MutHashMap[k, v, r]): Unit \ Read[r] + Write[r] with Eq[k], Hash[k] =
+    pub def put(k: k, v: v, m: MutHashMap[k, v, r]): Unit \ { Read[r], Write[r] } with Eq[k], Hash[k] =
         putWithKey((_, newV, _) -> newV, k, v, m)
 
     ///
     /// Adds all key-value pairs in the collection `kvs` to the mutable map `m`.
     ///
-    pub def putAll(kvs: f[(k, v)], m: MutHashMap[k, v, r]): Unit \ (Read[r] + Write[r] + Foldable.Aef[f]) with Eq[k], Hash[k], Foldable[f] =
+    pub def putAll(kvs: f[(k, v)], m: MutHashMap[k, v, r]): Unit \ { Foldable.Aef[f], Read[r], Write[r] } with Eq[k], Hash[k], Foldable[f] =
         Foldable.forEach(match (k, v) -> put(k, v, m), kvs)
 
     ///
@@ -430,7 +430,7 @@ pub mod MutHashMap {
     ///
     /// Removes key `k` from `m`.
     ///
-    pub def remove(k: k, m: MutHashMap[k, v, r]): Unit \ Read[r] + Write[r] with Eq[k], Hash[k] =
+    pub def remove(k: k, m: MutHashMap[k, v, r]): Unit \ { Read[r], Write[r] } with Eq[k], Hash[k] =
         // Removal is a two-phase process:
         // 1. Remove the entry from its bucket chain (hash table structure)
         // 2. Remove the entry from the insertion order chain (doubly-linked list)
@@ -495,7 +495,7 @@ pub mod MutHashMap {
     ///
     /// Removes all entries from `m`.
     ///
-    pub def clear(m: MutHashMap[k, v, r]): Unit \ Read[r] + Write[r] =
+    pub def clear(m: MutHashMap[k, v, r]): Unit \ { Read[r], Write[r] } =
         let numBuckets = Array.length(m->buckets);
         Array.updateSequence(0, Array.repeat(m->rc, numBuckets, None), m->buckets);
         m->head = None;
@@ -511,7 +511,7 @@ pub mod MutHashMap {
     ///
     /// Doubles the bucket array size if load factor >= maxLoadFactor.
     ///
-    def expand(m: MutHashMap[k, v, r]): Unit \ Read[r] + Write[r] =
+    def expand(m: MutHashMap[k, v, r]): Unit \ { Read[r], Write[r] } =
         if (loadFactor(m) >= maxLoadFactor())
             resize(m, Array.length(m->buckets) * 2)
         else
@@ -520,7 +520,7 @@ pub mod MutHashMap {
     ///
     /// Halves the bucket array size if load factor <= minLoadFactor.
     ///
-    def shrink(m: MutHashMap[k, v, r]): Unit \ Read[r] + Write[r] =
+    def shrink(m: MutHashMap[k, v, r]): Unit \ { Read[r], Write[r] } =
         let currentCapacity = Array.length(m->buckets);
         let newCapacity = currentCapacity / 2;
         if (loadFactor(m) <= minLoadFactor() and newCapacity >= minCapacity())
@@ -531,7 +531,7 @@ pub mod MutHashMap {
     ///
     /// Resizes the bucket array to `newCapacity` and rehashes all entries.
     ///
-    def resize(m: MutHashMap[k, v, r], newCapacity: Int32): Unit \ Read[r] + Write[r] =
+    def resize(m: MutHashMap[k, v, r], newCapacity: Int32): Unit \ { Read[r], Write[r] } =
         // Create new bucket array
         let newBuckets = Array.repeat(m->rc, newCapacity, None);
 
@@ -584,7 +584,7 @@ pub mod MutHashMap {
     ///
     /// Returns an iterator over key-value pairs in `m` in insertion order.
     ///
-    pub def iterator(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[(k, v), Read[r2] + Write[r2] + Read[r1], r2] \ { Read[r1], Write[r2] } =
+    pub def iterator(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[(k, v), { Read[r1], Read[r2], Write[r2] }, r2] \ { Read[r1], Write[r2] } =
         let curr = Ref.fresh(rc, m->head);
         def next() = match Ref.get(curr) {
             case None => None
@@ -597,13 +597,13 @@ pub mod MutHashMap {
     ///
     /// Returns an iterator over keys in `m` in insertion order.
     ///
-    pub def iteratorKeys(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[k, Read[r2] + Write[r2] + Read[r1], r2] \ { Read[r1], Write[r2] } =
+    pub def iteratorKeys(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[k, { Read[r1], Read[r2], Write[r2] }, r2] \ { Read[r1], Write[r2] } =
         iterator(rc, m) |> Iterator.map(fst)
 
     ///
     /// Returns an iterator over values in `m` in insertion order.
     ///
-    pub def iteratorValues(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[v, Read[r2] + Write[r2] + Read[r1], r2] \ { Read[r1], Write[r2] } =
+    pub def iteratorValues(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[v, { Read[r1], Read[r2], Write[r2] }, r2] \ { Read[r1], Write[r2] } =
         iterator(rc, m) |> Iterator.map(snd)
 
     ///
@@ -845,7 +845,7 @@ pub mod MutHashMap {
     /// Returns a new mutable hash map containing all key-value pairs from list `l`.
     /// If the list contains duplicate keys, the last occurrence wins.
     ///
-    pub def fromList(rc: Region[r], l: List[(k, v)]): MutHashMap[k, v, r] \ Read[r] + Write[r] with Eq[k], Hash[k] =
+    pub def fromList(rc: Region[r], l: List[(k, v)]): MutHashMap[k, v, r] \ { Read[r], Write[r] } with Eq[k], Hash[k] =
         let result = empty(rc);
         List.forEach(match (k, v) -> put(k, v, result), l);
         result
@@ -853,7 +853,7 @@ pub mod MutHashMap {
     ///
     /// Returns a new mutable hash map containing all key-value pairs from immutable map `m`.
     ///
-    pub def fromMap(rc: Region[r], m: Map[k, v]): MutHashMap[k, v, r] \ Read[r] + Write[r] with Order[k], Hash[k] =
+    pub def fromMap(rc: Region[r], m: Map[k, v]): MutHashMap[k, v, r] \ { Read[r], Write[r] } with Order[k], Hash[k] =
         let result = empty(rc);
         Map.forEach((k, v) -> put(k, v, result), m);
         result

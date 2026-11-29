@@ -39,7 +39,7 @@ pub mod MutDisjointSets {
         pub def rank(n: Node[t, r]): Int32 \ Read[r] = n->rank
 
         /// Increments the rank of the node `n` by one.
-        pub def incrementRank(n: Node[t, r]): Unit \ Read[r] + Write[r] = n->rank = n->rank + 1
+        pub def incrementRank(n: Node[t, r]): Unit \ { Read[r], Write[r] } = n->rank = n->rank + 1
 
         /// Sets the parent of the node `n` to `newParent`.
         pub def setParent(newParent: Option[Node[t, r]], n: Node[t, r]): Unit \ Write[r] = n->parent = newParent
@@ -58,7 +58,7 @@ pub mod MutDisjointSets {
     /// Updates `s` with a new disjoint set containing `x`
     /// if `x` is not already in `s`.
     ///
-    pub def makeSet(x: t, s: MutDisjointSets[t, r]): Unit \ Read[r] + Write[r] with Order[t] = {
+    pub def makeSet(x: t, s: MutDisjointSets[t, r]): Unit \ { Read[r], Write[r] } with Order[t] = {
         def singleton(rc, y) = {
             new MutDisjointSets.Node @ rc {rc = rc, value = y, parent = None, rank = 0}
         };
@@ -73,7 +73,7 @@ pub mod MutDisjointSets {
     ///
     /// Updates `s` with the elements of the iterable `m`.
     ///
-    pub def makeSets(m: m, s: MutDisjointSets[elt, r]): Unit \ (Read[r] + Write[r] + Iterable.Aef[m]) with Iterable[m], Order[elt] where Iterable.Elm[m] ~ elt = region rc {
+    pub def makeSets(m: m, s: MutDisjointSets[elt, r]): Unit \ { Iterable.Aef[m], Read[r], Write[r] } with Iterable[m], Order[elt] where Iterable.Elm[m] ~ elt = region rc {
         Iterable.iterator(rc, m) |> Iterator.forEach(x -> makeSet(x, s))
     }
 
@@ -87,13 +87,13 @@ pub mod MutDisjointSets {
     ///
     /// Returns the representative / root of the set that contains `x`.
     ///
-    pub def find(x: t, s: MutDisjointSets[t, r]): Option[t] \ Read[r] + Write[r] with Order[t] =
+    pub def find(x: t, s: MutDisjointSets[t, r]): Option[t] \ { Read[r], Write[r] } with Order[t] =
         findSet(x, s) |> Option.map(Node.value)
 
     ///
     /// Returns the representative / root `Node` of the set that contains `x`.
     ///
-    def findSet(x: t, s: MutDisjointSets[t, r]): Option[Node[t, r]] \ Read[r] + Write[r] with Order[t] = {
+    def findSet(x: t, s: MutDisjointSets[t, r]): Option[Node[t, r]] \ { Read[r], Write[r] } with Order[t] = {
         def findRoot(updateAtRoot, y) = {
             let parent = Node.parent(y);
             match parent {
@@ -121,7 +121,7 @@ pub mod MutDisjointSets {
     /// Further reading:
     /// https://en.wikipedia.org/wiki/Disjoint-set_data_structure
     ///
-    pub def union(x: t, y: t, s: MutDisjointSets[t, r]): Unit \ Read[r] + Write[r] with Order[t] =
+    pub def union(x: t, y: t, s: MutDisjointSets[t, r]): Unit \ { Read[r], Write[r] } with Order[t] =
         def link(x1, y1) = {
             if (not equal(x1, y1)) {
                 let xRank = Node.rank(x1);
@@ -162,7 +162,7 @@ pub mod MutDisjointSets {
     /// This is equivalent to having the same representative / root.
     /// Returns false if either `x` or `y` is not in `s`.
     ///
-    pub def equivalent(x: t, y: t, s: MutDisjointSets[t, r]): Bool \ Read[r] + Write[r] with Order[t] =
+    pub def equivalent(x: t, y: t, s: MutDisjointSets[t, r]): Bool \ { Read[r], Write[r] } with Order[t] =
         match (findSet(x, s), findSet(y, s)) {
             case (Some(xn), Some(yn)) => equal(xn, yn)
             case _                    => false

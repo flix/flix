@@ -682,10 +682,10 @@ class TestFormatTypeApplication extends AnyFunSuite {
   )
 
   check(TypeConstructor.Union)(
-    0 -> "? + ?",
-    1 -> "a + ?",
-    2 -> "a + b",
-    3 -> "(a + b)[c]",
+    0 -> "{ ?, ? }",
+    1 -> "{ a, ? }",
+    2 -> "{ a, b }",
+    3 -> "{ a, b }[c]",
   )
 
   check(TypeConstructor.Intersection)(

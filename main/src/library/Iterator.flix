@@ -58,7 +58,7 @@ pub mod Iterator {
     ///
     /// `f` should return `None` to signal the end of the iterator.
     ///
-    pub def unfold(rc: Region[r], f: s -> Option[(a, s)] \ ef, st: s): Iterator[a, ef + Read[r] + Write[r], r] \ Write[r] =
+    pub def unfold(rc: Region[r], f: s -> Option[(a, s)] \ ef, st: s): Iterator[a, { ef, Read[r], Write[r] }, r] \ Write[r] =
         let state = Ref.fresh(rc, st);
         let f1 = () -> match f(Ref.get(state)) {
             case None           => Done
@@ -74,7 +74,7 @@ pub mod Iterator {
     ///
     /// `f` should return `None` to signal the end of the iterator.
     ///
-    pub def iterate(rc: Region[r], f: a -> Option[a] \ ef, x: a): Iterator[a, ef + Read[r] + Write[r], r] \ Write[r] =
+    pub def iterate(rc: Region[r], f: a -> Option[a] \ ef, x: a): Iterator[a, { ef, Read[r], Write[r] }, r] \ Write[r] =
         let state = Ref.fresh(rc, x);
         let f1 = () -> match f(Ref.get(state)) {
             case None     => Done
@@ -86,14 +86,14 @@ pub mod Iterator {
     ///
     /// Returns an empty iterator.
     ///
-    pub def empty(rc: Region[r]): Iterator[a, Read[r] + Write[r], r] =
+    pub def empty(rc: Region[r]): Iterator[a, { Read[r], Write[r] }, r] =
         let f = _ -> Done;
         Iterator(rc, f)
 
     ///
     /// Returns an iterator containing only a single element, `x`.
     ///
-    pub def singleton(rc: Region[r], x: a): Iterator[a, Read[r] + Write[r], r] \ Write[r] =
+    pub def singleton(rc: Region[r], x: a): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         repeat(rc, 1, x)
 
     ///
@@ -115,7 +115,7 @@ pub mod Iterator {
     ///
     /// Returns an empty iterator if `b >= e`.
     ///
-    pub def range(rc: Region[r], b: Int32, e: Int32): Iterator[Int32, Read[r] + Write[r], r] \ Write[r] =
+    pub def range(rc: Region[r], b: Int32, e: Int32): Iterator[Int32, { Read[r], Write[r] }, r] \ Write[r] =
         let pos = Ref.fresh(rc, b);
         if (e <= b)
             empty(rc)
@@ -132,7 +132,7 @@ pub mod Iterator {
     ///
     /// Returns an empty iterator if `n < 0`.
     ///
-    pub def repeat(rc: Region[r], n: Int32, x: a): Iterator[a, Read[r] + Write[r], r] \ Write[r] =
+    pub def repeat(rc: Region[r], n: Int32, x: a): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let ix = Ref.fresh(rc, n);
         let iterF = () -> {
             let i = Ref.get(ix);
@@ -352,7 +352,7 @@ pub mod Iterator {
     ///
     /// An iterator should *never* be zipped with itself.
     ///
-    pub def zip(iterA: Iterator[a, ef1, r1], iterB: Iterator[b, ef2, r2]): Iterator[(a, b), Read[r2] + Write[r2] + ef1 + ef2, r1] =
+    pub def zip(iterA: Iterator[a, ef1, r1], iterB: Iterator[b, ef2, r2]): Iterator[(a, b), { ef1, ef2, Read[r2], Write[r2] }, r1] =
         zipWith((a, b) -> (a, b), iterA, iterB)
 
     ///
@@ -367,7 +367,7 @@ pub mod Iterator {
     ///
     /// An iterator should *never* be zipped with itself.
     ///
-    pub def zipWith(f: (a, b) -> c \ ef3, iterA: Iterator[a, ef1, r1], iterB: Iterator[b, ef2, r2]): Iterator[c, Read[r2] + Write[r2] + ef1 + ef2 + ef3, r1] =
+    pub def zipWith(f: (a, b) -> c \ ef3, iterA: Iterator[a, ef1, r1], iterB: Iterator[b, ef2, r2]): Iterator[c, { ef1, ef2, ef3, Read[r2], Write[r2] }, r1] =
         let Iterator(rc, iter1F) = iterA;
         let Iterator(_, iter2F) = iterB;
         let step = (l, r) -> match (l, r) {
@@ -406,7 +406,7 @@ pub mod Iterator {
     ///
     /// The original iterator `iter` should *not* be reused.
     ///
-    pub def zipWithIndex(iter: Iterator[a, ef, r]): Iterator[(Int32, a), ef + Read[r] + Write[r], r] \ Write[r] =
+    pub def zipWithIndex(iter: Iterator[a, ef, r]): Iterator[(Int32, a), { ef, Read[r], Write[r] }, r] \ Write[r] =
         let Iterator(rc, _) = iter;
         let ix = Ref.fresh(rc, 0);
         map(x -> { let i = Ref.get(ix); Ref.put(i + 1, ix); (i, x) }, iter)
@@ -485,7 +485,7 @@ pub mod Iterator {
     ///
     /// The original iterator `iter` should *not* be reused.
     ///
-    pub def drop(n: Int32, iter: Iterator[a, ef, r]): Iterator[a, ef + Read[r] + Write[r], r] \ Write[r] =
+    pub def drop(n: Int32, iter: Iterator[a, ef, r]): Iterator[a, { ef, Read[r], Write[r] }, r] \ Write[r] =
         let Iterator(rc, iterF) = iter;
         let ix = Ref.fresh(rc, n);
         def loop() = {
@@ -510,7 +510,7 @@ pub mod Iterator {
     ///
     /// The original iterator `iter` should *not* be reused.
     ///
-    pub def take(n: Int32, iter: Iterator[a, ef, r]): Iterator[a, ef + Read[r] + Write[r], r] \ Write[r] =
+    pub def take(n: Int32, iter: Iterator[a, ef, r]): Iterator[a, { ef, Read[r], Write[r] }, r] \ Write[r] =
         let Iterator(rc, iterF) = iter;
         let ix = Ref.fresh(rc, n);
         def loop() = {
@@ -551,7 +551,7 @@ pub mod Iterator {
     ///
     /// The original iterator `iter` should *not* be reused.
     ///
-    pub def dropWhile(f: a -> Bool \ ef2, iter: Iterator[a, ef1, r]): Iterator[a, Read[r] + Write[r] + ef1 + ef2, r] \ Write[r] =
+    pub def dropWhile(f: a -> Bool \ ef2, iter: Iterator[a, ef1, r]): Iterator[a, { ef1, ef2, Read[r], Write[r] }, r] \ Write[r] =
         let Iterator(rc, iterF) = iter;
         let start = Ref.fresh(rc, true);
         def loop() = match iterF() {
@@ -574,7 +574,7 @@ pub mod Iterator {
     ///
     /// Currently `f` has to generate an iterator with region `r`.
     ///
-    pub def flatMap(f: a -> Iterator[b, ef2, r] \ ef3, ma: Iterator[a, ef1, r]): Iterator[b, Read[r] + Write[r] + ef1 + ef2 + ef3, r] \ Write[r] =
+    pub def flatMap(f: a -> Iterator[b, ef2, r] \ ef3, ma: Iterator[a, ef1, r]): Iterator[b, { ef1, ef2, ef3, Read[r], Write[r] }, r] \ Write[r] =
         let Iterator(rc, iterF) = ma;
         let innerIter = Ref.fresh(rc, polymorphicEmpty(rc));
         let inside = Ref.fresh(rc, false);
@@ -622,7 +622,7 @@ pub mod Iterator {
     ///
     /// Does *not* consume any elements from the iterator.
     ///
-    pub def intersperse(sep: a, iter: Iterator[a, ef, r]): Iterator[a, ef + Read[r] + Write[r], r] \ Write[r] =
+    pub def intersperse(sep: a, iter: Iterator[a, ef, r]): Iterator[a, { ef, Read[r], Write[r] }, r] \ Write[r] =
         let Iterator(rc, _) = iter;
         let start = Ref.fresh(rc, true);
         let step = x ->
@@ -643,7 +643,7 @@ pub mod Iterator {
     ///
     /// The original iterators `sep` and `iter` should not be reused.
     ///
-    pub def intercalate(sep: t[a], iter: Iterator[Iterator[a, ef, r], ef, r]): Iterator[a, ef + Read[r] + Write[r], r] \ (Write[r] + Foldable.Aef[t]) with Foldable[t] =
+    pub def intercalate(sep: t[a], iter: Iterator[Iterator[a, ef, r], ef, r]): Iterator[a, { ef, Read[r], Write[r] }, r] \ { Foldable.Aef[t], Write[r] } with Foldable[t] =
         let Iterator(rc, _) = iter;
         let start = Ref.fresh(rc, true);
         let sepL = Foldable.toList(sep);
@@ -749,7 +749,7 @@ pub mod Iterator {
     ///
     /// The original iterator `iter` should *not* be reused.
     ///
-    pub def flatten(iter: Iterator[Iterator[a, ef1, r], ef2, r]): Iterator[a, Read[r] + Write[r] + ef1 + ef2, r] \ Write[r] =
+    pub def flatten(iter: Iterator[Iterator[a, ef1, r], ef2, r]): Iterator[a, { ef1, ef2, Read[r], Write[r] }, r] \ Write[r] =
         flatMap(identity, iter)
 
 }

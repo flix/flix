@@ -42,7 +42,7 @@ pub mod Fixpoint3.Phase.Stratifier {
     /// Given `d` with dependency graph `graph`, constructs a map from `PredSym`s in `d`
     /// to their stratum index within their pseudostrata.
     ///
-    def mkStratificationMap(rc: Region[r], d: Datalog, graph: MutGraph[r]): Map[PredSym, (Int32, Int32)] \ Read[r] + Write[r] =
+    def mkStratificationMap(rc: Region[r], d: Datalog, graph: MutGraph[r]): Map[PredSym, (Int32, Int32)] \ { Read[r], Write[r] } =
         let pseudoStrata = getPseudoStrata(graph);
         let numberOfPredSyms = MutGraph.numberOfVertices(graph);
         let predSyms = Array.empty(rc, numberOfPredSyms);
@@ -62,7 +62,7 @@ pub mod Fixpoint3.Phase.Stratifier {
     /// Insert edges into `graph` for the dependencies in the Datalog program `d`.
     /// `A(x) :- B(x), A(x), -C(x).` inserts the edges `B -> A` and `C -> A` in `graph`.
     ///
-    def addDepEdges(graph: MutGraph[r], d: Datalog): Unit \ Read[r] + Write[r] = match d {
+    def addDepEdges(graph: MutGraph[r], d: Datalog): Unit \ { Read[r], Write[r] } = match d {
         case Datalog(_, rules) => Vector.forEach(precedenceHelper(graph), rules)
         case Model(_) => ()
         case Join(d1, d2) =>
@@ -76,7 +76,7 @@ pub mod Fixpoint3.Phase.Stratifier {
     ///
     /// See `addDepEdges`.
     ///
-    def precedenceHelper(graph: MutGraph[r], cnst: Constraint): Unit \ Read[r] + Write[r] = match cnst {
+    def precedenceHelper(graph: MutGraph[r], cnst: Constraint): Unit \ { Read[r], Write[r] } = match cnst {
         case Constraint(head, body) => Vector.forEach(addDepEdge(graph, head), body)
     }
 
@@ -86,7 +86,7 @@ pub mod Fixpoint3.Phase.Stratifier {
     ///
     /// See `addDepEdges`.
     ///
-    def addDepEdge(graph: MutGraph[r], dst: HeadPredicate, src: BodyPredicate): Unit \ Read[r] + Write[r] = match (dst, src) {
+    def addDepEdge(graph: MutGraph[r], dst: HeadPredicate, src: BodyPredicate): Unit \ { Read[r], Write[r] } = match (dst, src) {
         case (HeadAtom(PredSym.PredSym(_, dstId), _, _), BodyAtom(PredSym.PredSym(_, srcId), _, _, _, _)) => {
             if (dstId != srcId) {
                 MutGraph.addEdge(toInt32(srcId), toInt32(dstId), graph)

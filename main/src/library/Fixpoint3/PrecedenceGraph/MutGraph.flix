@@ -72,7 +72,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     ///
     /// The vertices `u` and `v` are automatically added to `g`.
     ///
-    pub def addEdge(u: Vertex, v: Vertex, g: MutGraph[r]): Unit \ Read[r] + Write[r] = {
+    pub def addEdge(u: Vertex, v: Vertex, g: MutGraph[r]): Unit \ { Read[r], Write[r] } = {
         MutSet.add(v, g->vertices);
         MutSet.add(u, g->vertices);
         let neighbors = MutMap.getWithDefault(u, Set.empty(), g->adjList);
@@ -85,7 +85,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     ///
     /// Adds the edge `(u, v)` to `g`.
     ///
-    pub def addVertex(v: Vertex, g: MutGraph[r]): Unit \ Read[r] + Write[r] = MutSet.add(v, g->vertices)
+    pub def addVertex(v: Vertex, g: MutGraph[r]): Unit \ { Read[r], Write[r] } = MutSet.add(v, g->vertices)
 
     ///
     /// Returns a string representation of `g`.
@@ -161,7 +161,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
         colors: Array[Color, r0],
         sorted: MutList[Vertex, r0],
         u: Vertex
-    ): Unit \ Read[r0] + Write[r0] + Read[r1] = {
+    ): Unit \ { Read[r0], Write[r0], Read[r1] } = {
         Array.put(Color.Gray, u, colors);
         foreach (v <- getNeighbors(u, g)) {
             if (Array.get(v, colors) == Color.White) {
@@ -225,7 +225,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
         time: Counter[r0],
         g: MutGraph[r1],
         u: Vertex
-    ): Unit \ Read[r0] + Write[r0] + Read[r1] = {
+    ): Unit \ { Read[r0], Write[r0], Read[r1] } = {
         Array.put(Counter.get(time), u, disc);
         Array.put(Counter.get(time), u, low);
         Counter.increment(time);

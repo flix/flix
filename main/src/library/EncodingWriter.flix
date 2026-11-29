@@ -31,7 +31,7 @@ pub mod EncodingWriter {
 
         type Aef = Writable.Aef[t]
 
-        pub def write(buffer: Array[Char, r], writer: EncodingWriter[t]): Result[IoError, Int32] \ Read[r] + Writable.Aef[t] = EncodingWriter.write(buffer, writer)
+        pub def write(buffer: Array[Char, r], writer: EncodingWriter[t]): Result[IoError, Int32] \ { Writable.Aef[t], Read[r] } = EncodingWriter.write(buffer, writer)
 
     }
 
@@ -54,7 +54,7 @@ pub mod EncodingWriter {
     ///
     /// Returns `Err(e)` if some underlying I/O error occurs.
     ///
-    pub def write(src: Array[Char, r], writer: EncodingWriter[t]): Result[IoError, Int32] \ Read[r] + Writable.Aef[t] with Writable[t] where Writable.Elm[t] ~ Int8 =
+    pub def write(src: Array[Char, r], writer: EncodingWriter[t]): Result[IoError, Int32] \ { Writable.Aef[t], Read[r] } with Writable[t] where Writable.Elm[t] ~ Int8 =
         let EncodingWriter.EncodingWriter({encoder, byteWriter}) = writer;
         region rc {
             let dest = encoder |> encode(rc, src);
@@ -70,7 +70,7 @@ pub mod EncodingWriter {
     ///
     /// Returns an array of the encoded bytes whose size is the number of bytes encoded.
     ///
-    def encode(rc: Region[r2], src: Array[Char, r1], encoder: CharsetEncoder): Array[Int8, r2] \ Read[r2] + Write[r2] + Read[r1] =
+    def encode(rc: Region[r2], src: Array[Char, r1], encoder: CharsetEncoder): Array[Int8, r2] \ { Read[r1], Read[r2], Write[r2] } =
         // Encoding is effectively a pure operation, so IO is casted away
         def do() = {
             let numChars = Array.length(src);
@@ -87,7 +87,7 @@ pub mod EncodingWriter {
     ///
     /// Returns an array of the encoded bytes whose size is the number of bytes encoded.
     ///
-    def encodeBuffered(rc: Region[r], charBuffer: CharBuffer, byteBuffer: ByteBuffer, encoder: CharsetEncoder): Array[Int8, r] \ Read[r] + Write[r] =
+    def encodeBuffered(rc: Region[r], charBuffer: CharBuffer, byteBuffer: ByteBuffer, encoder: CharsetEncoder): Array[Int8, r] \ { Read[r], Write[r] } =
         // Encoding is effectively a pure operation, so IO is casted away
         def do() = {
             let result = encoder.encode(charBuffer, byteBuffer, false);
@@ -107,7 +107,7 @@ pub mod EncodingWriter {
     ///
     /// Writes all bytes from `dest` into `byteWriter`.
     ///
-    def writeBytes(rc: Region[r], dest: Array[Int8, r], byteWriter: t): Result[IoError, Unit] \ Read[r] + Write[r] + Writable.Aef[t] with Writable[t] where Writable.Elm[t] ~ Int8 =
+    def writeBytes(rc: Region[r], dest: Array[Int8, r], byteWriter: t): Result[IoError, Unit] \ { Writable.Aef[t], Read[r], Write[r] } with Writable[t] where Writable.Elm[t] ~ Int8 =
         def loop(arr) = {
             if (Array.isEmpty(arr)) {
                 Ok(())

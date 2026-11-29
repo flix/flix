@@ -1416,7 +1416,7 @@ pub mod String {
     ///
     /// Returns an iterator over `s`.
     ///
-    pub def iterator(rc: Region[r], s: String): Iterator[Char, Read[r] + Write[r], r] \ Write[r] =
+    pub def iterator(rc: Region[r], s: String): Iterator[Char, { Read[r], Write[r] }, r] \ Write[r] =
         Iterator.range(rc, 0, length(s)) |> Iterator.map(i -> charAt(i, s))
 
 }

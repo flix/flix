@@ -9,9 +9,9 @@
 instance Indexable[Array[a, r]] {
     type Idx = Int32
     type Elm = a
-    type Aef = Read[r] + OutOfBounds
+    type Aef = { Read[r], OutOfBounds }
 
-    pub def get(t: Array[a, r], i: Int32): a \ Read[r] + OutOfBounds = {
+    pub def get(t: Array[a, r], i: Int32): a \ { Read[r], OutOfBounds } = {
         if (0 <= i and i < Array.length(t))
             Array.get(i, t)
         else
@@ -22,9 +22,9 @@ instance Indexable[Array[a, r]] {
 }
 
 instance IndexableMut[Array[a, r]] {
-    type Aef = Write[r] + OutOfBounds
+    type Aef = { Write[r], OutOfBounds }
 
-    pub def put(t: Array[a, r], i: Int32, v: a): Unit \ Write[r] + OutOfBounds = {
+    pub def put(t: Array[a, r], i: Int32, v: a): Unit \ { Write[r], OutOfBounds } = {
         if (0 <= i and i < Array.length(t))
             Array.put(v, i, t)
         else
@@ -38,20 +38,20 @@ instance Iterable[Array[a, r1]] {
     type Elm = a
     type Aef = Read[r1]
 
-    pub def iterator(rc: Region[r2], a: Array[a, r1]): Iterator[a, Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) =
+    pub def iterator(rc: Region[r2], a: Array[a, r1]): Iterator[a, { Read[r1], Read[r2], Write[r2] }, r2] \ { Read[r1], Write[r2] } =
         checked_ecast(Array.iterator(rc, a))
 }
 
 instance ForEach[Array[a, r]] {
     type Elm = a
     type Aef = Read[r]
-    pub def forEach(f: a -> Unit \ ef, a: Array[a, r]): Unit \ ef + Read[r] = Array.forEach(f, a)
+    pub def forEach(f: a -> Unit \ ef, a: Array[a, r]): Unit \ { ef, Read[r] } = Array.forEach(f, a)
 }
 
 instance Formattable[Array[a, r]] with Formattable[a] {
-    type Aef = Formattable.Aef[a] + Read[r]
+    type Aef = { Formattable.Aef[a], Read[r] }
 
-    pub def format(x: Array[a, r]): RichString \ (Formattable.Aef[a] + Read[r]) =
+    pub def format(x: Array[a, r]): RichString \ { Formattable.Aef[a], Read[r] } =
         use RichString.{fromString, joinWith};
         fromString("Array#{") + joinWith(Formattable.format, fromString(", "), Array.toList(x)) + fromString("}")
 }
@@ -491,7 +491,7 @@ pub mod Array {
     ///
     /// Reverse the array `arr`, mutating it in place.
     ///
-    pub def reverse(arr: Array[a, r]): Unit \ Read[r] + Write[r] =
+    pub def reverse(arr: Array[a, r]): Unit \ { Read[r], Write[r] } =
         let len = length(arr);
         let halflen = len / 2;
         def loop(i, j) = {
@@ -569,7 +569,7 @@ pub mod Array {
     ///
     /// Replace every occurrence of `src` by `dst` in the array `a`, mutating it in place.
     ///
-    pub def replace(src: {src = a}, dst: {dst = a}, a: Array[a, r]): Unit \ Read[r] + Write[r] with Eq[a] =
+    pub def replace(src: {src = a}, dst: {dst = a}, a: Array[a, r]): Unit \ { Read[r], Write[r] } with Eq[a] =
         transform(e -> if (e == src#src) dst#dst else e, a)
 
     ///
@@ -1359,7 +1359,7 @@ pub mod Array {
     ///
     /// Modifying `a` while using an iterator has undefined behavior and is dangerous.
     ///
-    pub def iterator(rc: Region[r1], a: Array[a, r2]): Iterator[a, Read[r1] + Write[r1] + Read[r2], r1] \ Write[r1] =
+    pub def iterator(rc: Region[r1], a: Array[a, r2]): Iterator[a, { Read[r1], Write[r1], Read[r2] }, r1] \ Write[r1] =
         Iterator.range(rc, 0, length(a)) |> Iterator.map(i -> Array.get(i, a))
 
     ///
@@ -1436,7 +1436,7 @@ pub mod Array {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sort(a: Array[a, r]): Unit \ Read[r] + Write[r] with Order[a] =
+    pub def sort(a: Array[a, r]): Unit \ { Read[r], Write[r] } with Order[a] =
         sortWith(Order.compare, a)
 
     ///
@@ -1447,7 +1447,7 @@ pub mod Array {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sortBy(f: a -> b, a: Array[a, r]): Unit \ Read[r] + Write[r] with Order[b] =
+    pub def sortBy(f: a -> b, a: Array[a, r]): Unit \ { Read[r], Write[r] } with Order[b] =
         sortWith(Order.compare `on` f, a)
 
     ///
@@ -1458,7 +1458,7 @@ pub mod Array {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sortWith(cmp: (a, a) -> Comparison, a: Array[a, r]): Unit \ Read[r] + Write[r] =
+    pub def sortWith(cmp: (a, a) -> Comparison, a: Array[a, r]): Unit \ { Read[r], Write[r] } =
         sortWithin(cmp, 0, length(a) - 1, a)
 
     ///
@@ -1470,7 +1470,7 @@ pub mod Array {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sortWithin(cmp: (a, a) -> Comparison, lo: Int32, hi: Int32, a: Array[a, r]): Unit \ Read[r] + Write[r] =
+    pub def sortWithin(cmp: (a, a) -> Comparison, lo: Int32, hi: Int32, a: Array[a, r]): Unit \ { Read[r], Write[r] } =
         if (lo >= hi)
             ()
         else {
@@ -1484,7 +1484,7 @@ pub mod Array {
     ///
     /// Precondition: `i` and `j` are within bounds.
     ///
-    pub def swap(i: Int32, j: Int32, a: Array[a, r]): Unit \ Read[r] + Write[r] =
+    pub def swap(i: Int32, j: Int32, a: Array[a, r]): Unit \ { Read[r], Write[r] } =
         let x = get(i, a);
         let y = get(j, a);
         Array.put(y, i, a);
@@ -1493,7 +1493,7 @@ pub mod Array {
     ///
     /// Partition step of the Quicksort algorithm.
     ///
-    def quicksortPartition(cmp: (a, a) -> Comparison, a: Array[a, r], lo: Int32, hi: Int32): Int32 \ Read[r] + Write[r] =
+    def quicksortPartition(cmp: (a, a) -> Comparison, a: Array[a, r], lo: Int32, hi: Int32): Int32 \ { Read[r], Write[r] } =
         let pivot = get(hi, a);
         let i = forWithAccum(
             lo,

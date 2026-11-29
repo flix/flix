@@ -90,7 +90,7 @@ mod BPlusTree.Node {
         n1: Node[k, v, r1],
         i2: Int32,
         n2: Node[k, v, r2]
-    ): Bool \ Read[r1] + Read[r2] with Order[k], Eq[v] = match (seek(i1, n1), seek(i2, n2)) {
+    ): Bool \ { Read[r1], Read[r2] } with Order[k], Eq[v] = match (seek(i1, n1), seek(i2, n2)) {
         case (None, None) => true
         case (Some((j1, m1)), Some((j2, m2))) =>
             let (k1, v1) = getKeyAndValueAt(j1, m1);
@@ -113,7 +113,7 @@ mod BPlusTree.Node {
         f: k -> v -> v \ ef,
         i: Int32,
         n: Node[k, v, r]
-    ): Unit \ Read[r] + Write[r] + ef with Order[k] = match seek(i, n) {
+    ): Unit \ { ef, Read[r], Write[r] } with Order[k] = match seek(i, n) {
         case None => ()
         case Some((index, node)) => {
             let v1 = getKeyAndValueAt(index, node) ||> f;
@@ -134,7 +134,7 @@ mod BPlusTree.Node {
         acc: b,
         index: Int32,
         node: Node[k, v, r]
-    ): b \ ef + Read[r] = match seek(index, node) {
+    ): b \ { ef, Read[r] } = match seek(index, node) {
         case None => acc
         case Some((i, n)) => {
             let (k, v) = getKeyAndValueAt(i, n);
@@ -155,7 +155,7 @@ mod BPlusTree.Node {
         value: v,
         insertionPoint: Int32,
         node: Node[k, v, r]
-    ): Unit \ Read[r] + Write[r] = {
+    ): Unit \ { Read[r], Write[r] } = {
         let size = node->size;
         arrayInsert(value, insertionPoint, size, node->values);
         arrayInsert(key, insertionPoint, size, node->keys);
@@ -173,7 +173,7 @@ mod BPlusTree.Node {
     ///
     /// - On invocation, `stamp` is an optimistic stamp on `node->lock`.
     ///
-    pub def adjustWithKey(f: k -> v -> v \ ef, key: k, stamp: Int64, t: BPlusTree[k, v, r], node: Node[k, v, r]): Unit \ ef + Read[r] + Write[r] with Order[k] = {
+    pub def adjustWithKey(f: k -> v -> v \ ef, key: k, stamp: Int64, t: BPlusTree[k, v, r], node: Node[k, v, r]): Unit \ { ef, Read[r], Write[r] } with Order[k] = {
         let index = binarySearch(key, BPlusTree.search(t), node);
         if (index >= 0) {
             Lock.withWriteLockOrElse(
@@ -215,7 +215,7 @@ mod BPlusTree.Node {
     /// Insert `x` at position `i` in array `arr` as though it currently has `len`
     /// elements. Shifts elements at position `[i, .., len]` to `[i+1, .., len+1]`.
     ///
-    def arrayInsert(x: a, i: Int32, len: Int32, arr: Array[a, r]): Unit \ Read[r] + Write[r] = {
+    def arrayInsert(x: a, i: Int32, len: Int32, arr: Array[a, r]): Unit \ { Read[r], Write[r] } = {
         if (len == i)
             Array.put(x, i, arr)
         else {
@@ -422,7 +422,7 @@ mod BPlusTree.Node {
         f: k -> v -> Bool \ ef,
         index: Int32,
         node: Node[k, v, r]
-    ): Option[(k, v)] \ ef + Read[r] = {
+    ): Option[(k, v)] \ { ef, Read[r] } = {
         if (index < node->size) {
             let k = Array.get(index, node->keys);
             let v = Array.get(index, node->values);
@@ -449,7 +449,7 @@ mod BPlusTree.Node {
         f: k -> v -> Bool \ ef,
         index: Int32,
         node: Node[k, v, r]
-    ): Bool \ ef + Read[r] = {
+    ): Bool \ { ef, Read[r] } = {
         if (index < node->size) {
             let k = Array.get(index, node->keys);
             let v = Array.get(index, node->values);
@@ -472,7 +472,7 @@ mod BPlusTree.Node {
     ///
     /// Returns `Some(value)` if `key => value` is in `tree`. Otherwise return `None`.
     ///
-    pub def get(key: k, stamp: Int64, node: Node[k, v, r], tree: BPlusTree[k, v, r]): Option[v] \ Read[r] + Write[r] with Order[k] = {
+    pub def get(key: k, stamp: Int64, node: Node[k, v, r], tree: BPlusTree[k, v, r]): Option[v] \ { Read[r], Write[r] } with Order[k] = {
         let index = binarySearch(key, BPlusTree.search(tree), node);
         let result = if (index < 0)
             None
@@ -484,7 +484,7 @@ mod BPlusTree.Node {
     ///
     /// Returns `Some((key, value))` if `key => value` is in `tree`. Otherwise return `None`.
     ///
-    pub def getKeyAndValue(key: k, stamp: Int64, node: Node[k, v, r], tree: BPlusTree[k, v, r]): Option[(k, v)] \ Read[r] + Write[r] with Order[k] = {
+    pub def getKeyAndValue(key: k, stamp: Int64, node: Node[k, v, r], tree: BPlusTree[k, v, r]): Option[(k, v)] \ { Read[r], Write[r] } with Order[k] = {
         let index = binarySearch(key, BPlusTree.search(tree), node);
         let result = if (index < 0)
             None
@@ -496,7 +496,7 @@ mod BPlusTree.Node {
     ///
     /// Returns `value` if `key => value` is in `tree`. Otherwise return `d`.
     ///
-    pub def getWithDefault(key: k, stamp: Int64, d: v, node: Node[k, v, r], tree: BPlusTree[k, v, r]): v \ Read[r] + Write[r] with Order[k] = {
+    pub def getWithDefault(key: k, stamp: Int64, d: v, node: Node[k, v, r], tree: BPlusTree[k, v, r]): v \ { Read[r], Write[r] } with Order[k] = {
         let index = binarySearch(key, BPlusTree.search(tree), node);
         let result = if (index < 0)
             d
@@ -522,7 +522,7 @@ mod BPlusTree.Node {
         node: Node[k, v, r],
         stamp: Int64,
         tree: BPlusTree[k, v, r]
-    ): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] with Order[k] = {
+    ): Option[(Node[k, v, r], Int64)] \ { Read[r], Write[r] } with Order[k] = {
         let search = BPlusTree.search(tree);
         let index = binarySearch(key, search, node);
         Lock.withWriteLockOrElse(
@@ -552,7 +552,7 @@ mod BPlusTree.Node {
         node: Node[k, v, r],
         stamp: Int64,
         tree: BPlusTree[k, v, r]
-    ): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] with Order[k] = {
+    ): Option[(Node[k, v, r], Int64)] \ { Read[r], Write[r] } with Order[k] = {
         let search = BPlusTree.search(tree);
         let index = binarySearch(key, search, node);
         if (index < 0) {
@@ -596,7 +596,7 @@ mod BPlusTree.Node {
         stamp: Int64,
         index: Int32,
         tree: BPlusTree[k, v, r]
-    ): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] with Order[k] =
+    ): Option[(Node[k, v, r], Int64)] \ { Read[r], Write[r] } with Order[k] =
         Lock.withWriteLockOrElse(
             stamp,
             node->lock,
@@ -622,7 +622,7 @@ mod BPlusTree.Node {
         node: Node[k, v, r],
         writeStamp: Int64,
         tree: BPlusTree[k, v, r]
-    ): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] with Order[k] = {
+    ): Option[(Node[k, v, r], Int64)] \ { Read[r], Write[r] } with Order[k] = {
         let arity = BPlusTree.arity(tree);
         let size = node->size;
         if (index >= 0) {
@@ -729,7 +729,7 @@ mod BPlusTree.Node {
         n: Node[k, v, r],
         stamp: Int64,
         t: BPlusTree[k, v, r]
-    ): (Node[k, v, r], Int64) \ Read[r] + Write[r] with Order[k] =
+    ): (Node[k, v, r], Int64) \ { Read[r], Write[r] } with Order[k] =
         traverseToLeaf(n, stamp, firstChild, () -> BPlusTree.leftMostLeaf(t))
 
     ///
@@ -743,7 +743,7 @@ mod BPlusTree.Node {
         n: Node[k, v, r],
         stamp: Int64,
         t: BPlusTree[k, v, r]
-    ): (Node[k, v, r], Int64) \ Read[r] + Write[r] with Order[k] =
+    ): (Node[k, v, r], Int64) \ { Read[r], Write[r] } with Order[k] =
         traverseToLeaf(n, stamp, lastChild, () -> BPlusTree.rightMostLeaf(t))
 
     ///
@@ -757,7 +757,7 @@ mod BPlusTree.Node {
     /// - On return, the thread holds a write-lock on `node` and on `parent` given by
     ///   `node->Some(parent)`
     ///
-    def lockParent(node: Node[k, v, r], tree: BPlusTree[k, v, r]): Int64 \ Read[r] + Write[r] = match node->parent {
+    def lockParent(node: Node[k, v, r], tree: BPlusTree[k, v, r]): Int64 \ { Read[r], Write[r] } = match node->parent {
         case Some(parent) =>
             let parentLock = parent->lock;
             let writeStamp = Lock.writeLock(parentLock);
@@ -856,7 +856,7 @@ mod BPlusTree.Node {
         parentStamp: Int64,
         newKey: k,
         tree: BPlusTree[k, v, r]
-    ): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] with Order[k] = match parent {
+    ): Option[(Node[k, v, r], Int64)] \ { Read[r], Write[r] } with Order[k] = match parent {
         case Some(node) => {
             let arity = BPlusTree.arity(tree);
             let search = BPlusTree.search(tree);
@@ -899,9 +899,9 @@ mod BPlusTree.Node {
         tree: BPlusTree[k, v, r],
         node: Node[k, v, r],
         stamp: Int64,
-        onExisting: Int32 -> Int64 -> Option[(Node[k, v, r], Int64)] \ ef + Read[r] + Write[r],
-        restart: Unit -> Option[(Node[k, v, r], Int64)] \ ef + Read[r] + Write[r]
-    ): Option[(Node[k, v, r], Int64)] \ ef + Read[r] + Write[r] with Order[k] =
+        onExisting: Int32 -> Int64 -> Option[(Node[k, v, r], Int64)] \ { ef, Read[r], Write[r] },
+        restart: Unit -> Option[(Node[k, v, r], Int64)] \ { ef, Read[r], Write[r] }
+    ): Option[(Node[k, v, r], Int64)] \ { ef, Read[r], Write[r] } with Order[k] =
         Lock.withWriteLockOrElse(
             stamp,
             node->lock,
@@ -931,7 +931,7 @@ mod BPlusTree.Node {
         tree: BPlusTree[k, v, r],
         node: Node[k, v, r],
         stamp: Int64
-    ): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] + ef with Order[k] =
+    ): Option[(Node[k, v, r], Int64)] \ { ef, Read[r], Write[r] } with Order[k] =
         putOrUpdateLeaf(
             key,
             value,
@@ -962,7 +962,7 @@ mod BPlusTree.Node {
         tree: BPlusTree[k, v, r],
         stamp: Int64,
         node: Node[k, v, r]
-    ): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] + ef with Order[k] =
+    ): Option[(Node[k, v, r], Int64)] \ { ef, Read[r], Write[r] } with Order[k] =
         putOrUpdateLeaf(
             key,
             value,
@@ -991,7 +991,7 @@ mod BPlusTree.Node {
         stamp: Int64,
         node: Node[k, v, r],
         tree: BPlusTree[k, v, r]
-    ): Unit \ ef + Read[r] + Write[r] with Order[k] = {
+    ): Unit \ { ef, Read[r], Write[r] } with Order[k] = {
         let search = BPlusTree.search(tree);
         let (minLeaf, _) = traverseToLeaf(
             node,
@@ -1033,7 +1033,7 @@ mod BPlusTree.Node {
         value: v,
         insertionPoint: Int32,
         tree: BPlusTree[k, v, r]
-    ): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] with Order[k] = {
+    ): Option[(Node[k, v, r], Int64)] \ { Read[r], Write[r] } with Order[k] = {
         let arity = BPlusTree.arity(tree);
         let rc = BPlusTree.rc(tree);
         let prev_mid = arity / 2;
@@ -1074,7 +1074,7 @@ mod BPlusTree.Node {
         insertionPoint: Int32,
         newKey: k,
         tree: BPlusTree[k, v, r]
-    ): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] with Order[k] = {
+    ): Option[(Node[k, v, r], Int64)] \ { Read[r], Write[r] } with Order[k] = {
         let arity = BPlusTree.arity(tree);
         let rc = BPlusTree.rc(tree);
         let prev_mid = arity / 2;
@@ -1110,7 +1110,7 @@ mod BPlusTree.Node {
     /// Moves elements of `leftLeaf->keys` and `leftLeaf->values` from `mid` (inclusive) to `arity` (exclusive)
     /// to the returned arrays, respectively.
     ///
-    def splitToRightLeaf(rc: Region[r], mid: Int32, arity: Int32, leftLeaf: Node[k, v, r]): (Array[k, r], Array[v, r]) \ Read[r] + Write[r] = {
+    def splitToRightLeaf(rc: Region[r], mid: Int32, arity: Int32, leftLeaf: Node[k, v, r]): (Array[k, r], Array[v, r]) \ { Read[r], Write[r] } = {
         let rightKeys = Array.empty(rc, arity);
         let rightValues = Array.empty(rc, arity);
         Array.copyInto(srcPos = mid, dstPos = 0, len = arity - mid, src = leftLeaf->keys, rightKeys);
@@ -1138,7 +1138,7 @@ mod BPlusTree.Node {
         arity: Int32,
         rightSize: Int32,
         leftNode: Node[k, v, r]
-    ): (k, Array[k, r], Array[Node[k, v, r], r]) \ Read[r] + Write[r] with Order[k] = {
+    ): (k, Array[k, r], Array[Node[k, v, r], r]) \ { Read[r], Write[r] } with Order[k] = {
         let keyToPass = Array.get(mid - 1, leftNode->keys);
         let leftChildren = leftNode->children;
         let leftKeys = leftNode->keys;
@@ -1168,7 +1168,7 @@ mod BPlusTree.Node {
         arity: Int32,
         rightSize: Int32,
         leftNode: Node[k, v, r]
-    ): (k, Array[k, r], Array[Node[k, v, r], r]) \ Read[r] + Write[r] = {
+    ): (k, Array[k, r], Array[Node[k, v, r], r]) \ { Read[r], Write[r] } = {
         // Insert the new node in the new right node and copy the relevant elements of the leftNode (index>=mid).
         let rightKeys = Array.empty(rc, arity - 1);
         let rightChildren = Array.empty(rc, arity);
@@ -1213,7 +1213,7 @@ mod BPlusTree.Node {
     ///
     /// Not thread-safe: Traverses the live tree rooted at `node`.
     ///
-    pub def toString(indent: Int32, rc: Region[r], node: Node[k, v, r]): String \ Read[r] + Write[r] with ToString[k], ToString[v] = {
+    pub def toString(indent: Int32, rc: Region[r], node: Node[k, v, r]): String \ { Read[r], Write[r] } with ToString[k], ToString[v] = {
         let indentString = String.repeat(indent, " ");
         match node->isLeaf {
             case false => {
@@ -1254,8 +1254,8 @@ mod BPlusTree.Node {
         cur: Node[k, v, r],
         stamp: Int64,
         pickChild: Node[k, v, r] -> Node[k, v, r] \ Read[r],
-        restart: Unit -> (Node[k, v, r], Int64) \ Read[r] + Write[r]
-    ): (Node[k, v, r], Int64) \ Read[r] + Write[r] with Order[k] = match cur->isLeaf {
+        restart: Unit -> (Node[k, v, r], Int64) \ { Read[r], Write[r] }
+    ): (Node[k, v, r], Int64) \ { Read[r], Write[r] } with Order[k] = match cur->isLeaf {
         case false => {
             let child = pickChild(cur);
             Lock.ifValidElse(
@@ -1283,7 +1283,7 @@ mod BPlusTree.Node {
         max: k,
         search: Search,
         node: Node[k, v, r]
-    ): Unit \ ef + Read[r] with Order[k] = {
+    ): Unit \ { ef, Read[r] } with Order[k] = {
         if (index < node->size) {
             let k = Array.get(index, node->keys);
             if (comparison(k, max, search) != 1) {
@@ -1306,7 +1306,7 @@ mod BPlusTree.Node {
         f: k -> v -> Unit \ ef,
         index: Int32,
         node: Node[k, v, r]
-    ): Unit \ ef + Read[r] = {
+    ): Unit \ { ef, Read[r] } = {
         if (index < node->size) {
             let k = Array.get(index, node->keys);
             f(k, Array.get(index, node->values));
@@ -1328,7 +1328,7 @@ mod BPlusTree.Node {
         index: Int32,
         stepSize: Int32,
         node: Node[k, v, r]
-    ): Unit \ ef + Read[r] = {
+    ): Unit \ { ef, Read[r] } = {
         if (index < node->size) {
             let k = Array.get(index, node->keys);
             f(k, Array.get(index, node->values));
@@ -1351,7 +1351,7 @@ mod BPlusTree.Node {
         i: Int32,
         index0: Int32,
         node0: Node[k, v, r]
-    ): Unit \ ef + Read[r] = match seek(index0, node0) {
+    ): Unit \ { ef, Read[r] } = match seek(index0, node0) {
         case Some((index, node)) => {
             getKeyAndValueAt(index, node) ||> f(i);
             traverseRightUnconditionalWithIndex(f, i + 1, index + 1, node)

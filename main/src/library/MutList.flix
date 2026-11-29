@@ -27,20 +27,20 @@ pub mod MutList {
     instance Iterable[MutList[a, r1]] {
         type Elm = a
         type Aef = Read[r1]
-        pub def iterator(rc: Region[r2], l: MutList[a, r1]): Iterator[a, Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) = MutList.iterator(rc, l)
+        pub def iterator(rc: Region[r2], l: MutList[a, r1]): Iterator[a, { Read[r1], Read[r2], Write[r2] }, r2] \ { Read[r1], Write[r2] } = MutList.iterator(rc, l)
     }
 
     instance ForEach[MutList[a, r]] {
         type Elm = a
         type Aef = Read[r]
-        pub def forEach(f: a -> Unit \ ef, l: MutList[a, r]): Unit \ ef + Read[r] = MutList.forEach(f, l)
+        pub def forEach(f: a -> Unit \ ef, l: MutList[a, r]): Unit \ { ef, Read[r] } = MutList.forEach(f, l)
     }
 
     instance Indexable[MutList[a, r]] {
         type Idx = Int32
         type Elm = a
-        type Aef = Read[r] + OutOfBounds
-        pub def get(t: MutList[a, r], i: Int32): a \ Read[r] + OutOfBounds =
+        type Aef = { Read[r], OutOfBounds }
+        pub def get(t: MutList[a, r], i: Int32): a \ { Read[r], OutOfBounds } =
             if (0 <= i and i < MutList.length(t))
                 MutList.get(i, t)
             else
@@ -48,8 +48,8 @@ pub mod MutList {
     }
 
     instance IndexableMut[MutList[a, r]] {
-        type Aef = Read[r] + Write[r] + OutOfBounds
-        pub def put(t: MutList[a, r], i: Int32, v: a): Unit \ Read[r] + Write[r] + OutOfBounds =
+        type Aef = { Read[r], Write[r], OutOfBounds }
+        pub def put(t: MutList[a, r], i: Int32, v: a): Unit \ { Read[r], Write[r], OutOfBounds } =
             if (0 <= i and i < MutList.length(t))
                 MutList.put(v, i, t)
             else
@@ -57,9 +57,9 @@ pub mod MutList {
     }
 
     instance Formattable[MutList[a, r]] with Formattable[a] {
-        type Aef = Formattable.Aef[a] + Read[r]
+        type Aef = { Formattable.Aef[a], Read[r] }
 
-        pub def format(x: MutList[a, r]): RichString \ (Formattable.Aef[a] + Read[r]) =
+        pub def format(x: MutList[a, r]): RichString \ { Formattable.Aef[a], Read[r] } =
             use RichString.{fromString, joinWith};
             fromString("MutList#{") + joinWith(Formattable.format, fromString(", "), MutList.toList(x)) + fromString("}")
     }
@@ -118,7 +118,7 @@ pub mod MutList {
     ///
     /// Throws `IndexOutOfBoundsException` if the index is out of bounds.
     ///
-    pub def put(x: a, i: Int32, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def put(x: a, i: Int32, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         if (0 <= i and i < v->length)
             Array.put(x, i, v->values)
         else
@@ -468,7 +468,7 @@ pub mod MutList {
     ///
     /// Apply `f` to every element in `v`.
     ///
-    pub def transform(f: a -> a, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def transform(f: a -> a, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         def loop(i) = {
             if (i >= v->length)
                 ()
@@ -482,7 +482,7 @@ pub mod MutList {
     ///
     /// Apply `f` to every element in `v` along with that element's index.
     ///
-    pub def transformWithIndex(f: (Int32, a) -> a, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def transformWithIndex(f: (Int32, a) -> a, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         def loop(i) = {
             if (i >= v->length)
                 ()
@@ -566,7 +566,7 @@ pub mod MutList {
     ///
     /// Removes all elements from the given mutable list `v`.
     ///
-    pub def clear(v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def clear(v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         v->values = Array.empty(v->r, Array.length(v->values));
         v->length = 0;
         ()
@@ -584,7 +584,7 @@ pub mod MutList {
     ///
     /// Optionally removes and returns the last element in the given mutable list `v`.
     ///
-    pub def pop(v: MutList[a, r]): Option[a] \ Read[r] + Write[r] =
+    pub def pop(v: MutList[a, r]): Option[a] \ { Read[r], Write[r] } =
         let len = v->length;
         if (len > 0)
             let last = Array.get(len - 1, v->values);
@@ -598,7 +598,7 @@ pub mod MutList {
     ///
     /// Inserts the given element `x` at the end of the given mutable list `v`.
     ///
-    pub def push(x: a, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def push(x: a, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         if (capacity(v) - v->length == 0) {
             reserve(v->length, v)
         };
@@ -612,7 +612,7 @@ pub mod MutList {
     ///
     /// If the given index `i` exceeds the length of the mutable list, the element is inserted at the last position.
     ///
-    pub def insert(x: a, i: Int32, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def insert(x: a, i: Int32, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         if (capacity(v) - v->length == 0) {
             reserve(v->length, v)
         };
@@ -628,7 +628,7 @@ pub mod MutList {
     ///
     /// If the given index `i` exceeds the length of the mutable list, no element is removed.
     ///
-    pub def remove(i: Int32, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def remove(i: Int32, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         let n = v->length - 1;
         def loop(i1) = {
             if (i1 < n) {
@@ -647,19 +647,19 @@ pub mod MutList {
     ///
     /// Appends `m` to `v` i.e. inserts all elements from `m` into the end of `v`.
     ///
-    pub def pushAll(m: m[a], v: MutList[a, r]): Unit \ (Read[r] + Write[r] + Foldable.Aef[m]) with Foldable[m] =
+    pub def pushAll(m: m[a], v: MutList[a, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Foldable[m] =
         Foldable.forEach(x -> MutList.push(x, v), m)
 
     ///
     /// Appends `m` to `v` i.e. inserts all elements from `m` into the end of `v`.
     ///
-    pub def append(m: m[a], v: MutList[a, r]): Unit \ (Read[r] + Write[r] + Foldable.Aef[m]) with Foldable[m] =
+    pub def append(m: m[a], v: MutList[a, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Foldable[m] =
         pushAll(m, v)
 
     ///
     /// Removes all elements from the given mutable list `v` that do not satisfy the given predicate `f`.
     ///
-    pub def retain(f: a -> Bool, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def retain(f: a -> Bool, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         let l = MutList.empty(v->r);
         forEach(e -> if (f(e)) { push(e, l) }, v);
         v->values = l->values;
@@ -669,13 +669,13 @@ pub mod MutList {
     ///
     /// Replaces all occurrences of the `src` with `dst` in the given mutable list `v`.
     ///
-    pub def replace(src: {src = a}, dst: {dst = a}, v: MutList[a, r]): Unit \ Read[r] + Write[r] with Eq[a] =
+    pub def replace(src: {src = a}, dst: {dst = a}, v: MutList[a, r]): Unit \ { Read[r], Write[r] } with Eq[a] =
         transform(e -> if (e == src#src) dst#dst else e, v)
 
     ///
     /// Reverses the order of the elements in the given mutable list `v`.
     ///
-    pub def reverse(v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def reverse(v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         let halflen = v->length / 2;
         def loop(i, j) = {
             if (i >= halflen)
@@ -695,7 +695,7 @@ pub mod MutList {
     ///
     /// Truncates the mutable list as needed.
     ///
-    def shrinkTo(n: Int32, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    def shrinkTo(n: Int32, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         let minCap = minCapacity();
         let capv = capacity(v);
         if (n < capv and capv != minCap) {
@@ -707,7 +707,7 @@ pub mod MutList {
     ///
     /// Shrinks the given mutable list `v` to its actual size.
     ///
-    pub def shrink(v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def shrink(v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         shrinkTo(v->length, v)
 
     ///
@@ -717,7 +717,7 @@ pub mod MutList {
     ///
     /// If the given length `l` is negative, all elements are removed.
     ///
-    pub def truncate(l: Int32, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def truncate(l: Int32, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         if (l < 0)
             clear(v)
         else if (l < v->length) {
@@ -734,7 +734,7 @@ pub mod MutList {
     ///
     /// The content of the mutable list is unchanged.
     ///
-    pub def reserve(n: Int32, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def reserve(n: Int32, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         v->values = Array.copyOfRange(v->r, 0, v->length + n, v->values)
 
     ///
@@ -802,7 +802,7 @@ pub mod MutList {
     ///
     /// Modifying `l` while using an iterator has undefined behavior and is dangerous.
     ///
-    pub def iterator(rc: Region[r1], l: MutList[a, r2]): Iterator[a, Read[r1] + Write[r1] + Read[r2], r1] \ { Write[r1], Read[r2] } =
+    pub def iterator(rc: Region[r1], l: MutList[a, r2]): Iterator[a, { Read[r1], Write[r1], Read[r2] }, r1] \ { Write[r1], Read[r2] } =
         let ix = Ref.fresh(rc, 0);
         let len = length(l);
         let next = () -> {
@@ -850,7 +850,7 @@ pub mod MutList {
     ///
     /// The mutable list will be shrunk to 1/2 of its size if the load factor is less than 1/4.
     ///
-    pub def compress(v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def compress(v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         let c = capacity(v);
         let len = v->length;
         let loadFactor = Int32.toFloat32(len) / Int32.toFloat32(c);
@@ -875,7 +875,7 @@ pub mod MutList {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sort(v: MutList[a, r]): Unit \ Read[r] + Write[r] with Order[a] =
+    pub def sort(v: MutList[a, r]): Unit \ { Read[r], Write[r] } with Order[a] =
         sortWith(Order.compare, v)
 
     ///
@@ -886,7 +886,7 @@ pub mod MutList {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sortBy(f: a -> b, v: MutList[a, r]): Unit \ Read[r] + Write[r] with Order[b] =
+    pub def sortBy(f: a -> b, v: MutList[a, r]): Unit \ { Read[r], Write[r] } with Order[b] =
         sortWith(Order.compare `on` f, v)
 
     ///
@@ -897,7 +897,7 @@ pub mod MutList {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sortWith(cmp: (a, a) -> Comparison, v: MutList[a, r]): Unit \ Read[r] + Write[r] =
+    pub def sortWith(cmp: (a, a) -> Comparison, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         Array.sortWithin(cmp, 0, v->length - 1, v->values)
 
     ///

@@ -117,7 +117,7 @@ pub mod Map {
 
     instance Iterable[Map[k, v]] {
         type Elm = (k, v)
-        pub def iterator(rc: Region[r], m: Map[k, v]): Iterator[(k, v), Read[r] + Write[r], r] \ Write[r] = Map.iterator(rc, m)
+        pub def iterator(rc: Region[r], m: Map[k, v]): Iterator[(k, v), { Read[r], Write[r] }, r] \ Write[r] = Map.iterator(rc, m)
     }
 
     instance ForEach[Map[k, v]] {
@@ -872,20 +872,20 @@ pub mod Map {
     ///
     /// Returns an iterator over all key-value pairs in `m`.
     ///
-    pub def iterator(rc: Region[r], m: Map[k, v]): Iterator[(k, v), Read[r] + Write[r], r] \ Write[r] =
+    pub def iterator(rc: Region[r], m: Map[k, v]): Iterator[(k, v), { Read[r], Write[r] }, r] \ Write[r] =
         let Map(t) = m;
         RedBlackTree.iterator(rc, t)
 
     ///
     /// Returns an iterator over keys in `m`.
     ///
-    pub def iteratorKeys(rc: Region[r], m: Map[k, v]): Iterator[k, Read[r] + Write[r], r] \ Write[r] =
+    pub def iteratorKeys(rc: Region[r], m: Map[k, v]): Iterator[k, { Read[r], Write[r] }, r] \ Write[r] =
         iterator(rc, m) |> Iterator.map(fst)
 
     ///
     /// Returns an iterator over values in `m`.
     ///
-    pub def iteratorValues(rc: Region[r], m: Map[k, v]): Iterator[v, Read[r] + Write[r], r] \ Write[r] =
+    pub def iteratorValues(rc: Region[r], m: Map[k, v]): Iterator[v, { Read[r], Write[r] }, r] \ Write[r] =
         iterator(rc, m) |> Iterator.map(snd)
 
     ///

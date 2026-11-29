@@ -406,7 +406,7 @@ pub mod Util.Json {
     /// appending decoded characters to `sb`. Returns the decoded string and the
     /// position just past the closing `"`.
     ///
-    def scanString(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ Read[r] + Write[r] =
+    def scanString(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ { Read[r], Write[r] } =
         if (i >= n) Err(Parse(i, UnexpectedEof))
         else {
             let c = String.charAt(i, s);
@@ -423,7 +423,7 @@ pub mod Util.Json {
     ///
     /// Decodes a JSON string escape starting at `i` (just past the backslash).
     ///
-    def scanEscape(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ Read[r] + Write[r] =
+    def scanEscape(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ { Read[r], Write[r] } =
         if (i >= n) Err(Parse(i, UnexpectedEof))
         else {
             let c = String.charAt(i, s);
@@ -445,7 +445,7 @@ pub mod Util.Json {
     ///
     /// Decodes a `\uXXXX` escape starting at `i` (just past the `u`).
     ///
-    def parseUnicode(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ Read[r] + Write[r] =
+    def parseUnicode(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ { Read[r], Write[r] } =
         if (i + 4 > n) Err(Parse(i, UnexpectedEof))
         else {
             let hex = String.slice(start = i, end = i + 4, s);
@@ -483,7 +483,7 @@ pub mod Util.Json {
     ///
     /// `depth` is the nesting depth of the elements (one deeper than the array itself).
     ///
-    def scanArrayElements(s: String, i: Int32, n: Int32, items: MutList[Json, r], depth: Int32): Result[JsonError, (Json, Int32)] \ Read[r] + Write[r] =
+    def scanArrayElements(s: String, i: Int32, n: Int32, items: MutList[Json, r], depth: Int32): Result[JsonError, (Json, Int32)] \ { Read[r], Write[r] } =
         match parseValue(s, i, n, depth) {
             case Err(e) => Err(e)
             case Ok((v, i1)) =>

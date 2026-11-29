@@ -42,7 +42,7 @@ pub mod Fixpoint3.UniqueInts {
     /// If an index does not exist for `value` it is created.
     /// Otherwise the existing index for `value` is returned.
     ///
-    pub def createIndex(value: k, state: UniqueInts[k, r]): Int32 \ Read[r] + Write[r] with Order[k] =
+    pub def createIndex(value: k, state: UniqueInts[k, r]): Int32 \ { Read[r], Write[r] } with Order[k] =
         let map = state->map;
         let counter = state->counter;
         match MutMap.get(value, map) {

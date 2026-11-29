@@ -603,7 +603,7 @@ pub mod Regex {
     ///
     /// The internal state of the matcher is updated.
     ///
-    def find(m: Matcher[r]): Bool \ Read[r] + Write[r] =
+    def find(m: Matcher[r]): Bool \ { Read[r], Write[r] } =
         let Matcher(m1) = m;
         unsafe IO as { Read[r], Write[r] } { m1.find() }
 
@@ -614,7 +614,7 @@ pub mod Regex {
     ///
     /// The internal state of the matcher is updated.
     ///
-    def findFrom(pos: Int32, m: Matcher[r]): Bool \ Read[r] + Write[r] =
+    def findFrom(pos: Int32, m: Matcher[r]): Bool \ { Read[r], Write[r] } =
         try {
             let Matcher(m1) = m;
             unsafe IO as { Read[r], Write[r] } { m1.find(pos) }
@@ -633,7 +633,7 @@ pub mod Regex {
     /// Note - there are no primitive Java functions for right-to-left scanning provided
     /// by Java's JDK so the performance of `findLast` is disadvantaged compared to `find`.
     ///
-    def findLast(m: Matcher[r]): Bool \ Read[r] + Write[r] =
+    def findLast(m: Matcher[r]): Bool \ { Read[r], Write[r] } =
         def loop(lastPos) = {
             match find(m) {
                 case true  => { let pos1 = matcherStart(m); loop(pos1) }
@@ -734,7 +734,7 @@ pub mod Regex {
     ///
     /// If the query `asks` or no match is found `Err(_)` is returned.
     ///
-    def firstSubmatch(asks: MatchQuery[a, r], m: Matcher[r]): Result[String, a] \ Read[r] + Write[r] =
+    def firstSubmatch(asks: MatchQuery[a, r], m: Matcher[r]): Result[String, a] \ { Read[r], Write[r] } =
         if (find(m))
             asks(m)
         else
@@ -745,7 +745,7 @@ pub mod Regex {
     ///
     /// If the query `asks` or no match is found `Err(_)` is returned.
     ///
-    def lastSubmatch(asks: MatchQuery[a, r], m: Matcher[r]): Result[String, a] \ Read[r] + Write[r] =
+    def lastSubmatch(asks: MatchQuery[a, r], m: Matcher[r]): Result[String, a] \ { Read[r], Write[r] } =
         if (findLast(m))
             asks(m)
         else

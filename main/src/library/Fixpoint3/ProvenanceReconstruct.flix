@@ -68,7 +68,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
     /// Returns `Some(v)` where `v` is a list of `(missingFactPart, depth, rule)`. Here
     /// `missingFactPart` refers to the value-part in the `BPLookup`.
     ///
-    def lookup(rc: Region[r], idb: ProvIDB, searchAndVals: Vector[(Int32, Boxed)], arity: Int32, lookupStruct: ProvLookupStruct[r], pred: PredSym): Option[List[(Vector[Boxed], Int64, Int32)]] \ Read[r] + Write[r] + IO =
+    def lookup(rc: Region[r], idb: ProvIDB, searchAndVals: Vector[(Int32, Boxed)], arity: Int32, lookupStruct: ProvLookupStruct[r], pred: PredSym): Option[List[(Vector[Boxed], Int64, Int32)]] \ { Read[r], Write[r], IO } =
         match Map.get(makeFakeRelSym(pred), idb) {
             case None => unreachable!() // No facts for `pred`.
             case Some(fullTree) =>
@@ -197,7 +197,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
         provIdb: ProvIDB,
         lookupStruct: ProvLookupStruct[r],
         rc: Region[r]
-    ): ProofTree[r] \ Read[r] + Write[r] + IO = {
+    ): ProofTree[r] \ { Read[r], Write[r], IO } = {
         let resultArr = Array.empty(rc, 1);
         // This is the workhorse for assembling the proof.
         //
@@ -263,7 +263,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
         provIdb: ProvIDB,
         lookupStruct: ProvLookupStruct[r],
         rule: Constraint
-    ): Array[(Vector[Boxed], Int64, Int32), r] \ Read[r] + Write[r] + IO = {
+    ): Array[(Vector[Boxed], Int64, Int32), r] \ { Read[r], Write[r], IO } = {
         let Constraint.Constraint(HeadPredicate.HeadAtom(_, _, headTerms), bodyPreds) = rule;
         // Array which contains the current assignment of body atoms.
         // Not all body predicates will be atoms. After termination of `loop` a

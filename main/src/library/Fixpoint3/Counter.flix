@@ -28,7 +28,7 @@ pub mod Fixpoint3.Counter {
     ///
     /// Returns the state of `counter` and increments it.
     ///
-    pub def getAndIncrement(counter: Counter[r]): Int32 \ Read[r] + Write[r] =
+    pub def getAndIncrement(counter: Counter[r]): Int32 \ { Read[r], Write[r] } =
         let newId = counter->state;
         counter->state = newId + 1;
         newId
@@ -36,7 +36,7 @@ pub mod Fixpoint3.Counter {
     ///
     /// Increments the state of `counter`.
     ///
-    pub def increment(counter: Counter[r]): Unit \ Read[r] + Write[r] =
+    pub def increment(counter: Counter[r]): Unit \ { Read[r], Write[r] } =
         discard getAndIncrement(counter)
 
     ///

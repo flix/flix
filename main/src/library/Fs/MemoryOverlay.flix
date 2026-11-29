@@ -201,25 +201,25 @@ mod Fs.MemoryOverlay {
     // ─── Handler-level methods — writes return Result directly ────────
 
     /// Stores text content.
-    pub def write(path: String, data: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def write(path: String, data: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let norm = normalize(path);
         o->files = Map.insert(norm, OverlayEntry.TextEntry(data), o->files);
         o->whiteouts = Set.remove(norm, o->whiteouts);
         Ok(())
 
     /// Stores lines as text content.
-    pub def writeLines(path: String, lines: List[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def writeLines(path: String, lines: List[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         write(path, String.intercalate(String.lineSeparator(), lines), o)
 
     /// Stores byte content.
-    pub def writeBytes(path: String, data: Vector[Int8], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def writeBytes(path: String, data: Vector[Int8], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let norm = normalize(path);
         o->files = Map.insert(norm, OverlayEntry.BinaryEntry(data), o->files);
         o->whiteouts = Set.remove(norm, o->whiteouts);
         Ok(())
 
     /// Appends text. `lower` is the current content from the lower layer (if not in overlay/whiteout).
-    pub def append(path: String, data: String, lower: Option[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def append(path: String, data: String, lower: Option[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let norm = normalize(path);
         let current = match Map.get(norm, o->files) {
             case Some(OverlayEntry.TextEntry(s))   => s
@@ -229,12 +229,12 @@ mod Fs.MemoryOverlay {
         write(path, current + data, o)
 
     /// Appends lines. `lower` is the current content from the lower layer.
-    pub def appendLines(path: String, lines: List[String], lower: Option[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def appendLines(path: String, lines: List[String], lower: Option[String], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let suffix = String.intercalate(String.lineSeparator(), lines);
         append(path, suffix, lower, o)
 
     /// Appends bytes. `lower` is the current content from the lower layer.
-    pub def appendBytes(path: String, data: Vector[Int8], lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def appendBytes(path: String, data: Vector[Int8], lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let norm = normalize(path);
         let current = match Map.get(norm, o->files) {
             case Some(OverlayEntry.BinaryEntry(b)) => b
@@ -244,11 +244,11 @@ mod Fs.MemoryOverlay {
         writeBytes(path, Vector.append(current, data), o)
 
     /// Truncates a file (stores empty content).
-    pub def truncate(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def truncate(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         write(path, "", o)
 
     /// Moves an entry. `lower` is the source bytes from the lower layer if not in overlay.
-    pub def move(src: String, dst: String, lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def move(src: String, dst: String, lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let normSrc = normalize(src);
         let entry = match Map.get(normSrc, o->files) {
             case Some(e) => Some(e)
@@ -267,7 +267,7 @@ mod Fs.MemoryOverlay {
         }
 
     /// Copies an entry. `lower` is the source bytes from the lower layer if not in overlay.
-    pub def copy(src: String, dst: String, lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def copy(src: String, dst: String, lower: Option[Vector[Int8]], o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let normSrc = normalize(src);
         let entry = match Map.get(normSrc, o->files) {
             case Some(e) => Some(e)
@@ -283,7 +283,7 @@ mod Fs.MemoryOverlay {
         }
 
     /// Deletes an entry (adds whiteout).
-    pub def delete(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def delete(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let norm = normalize(path);
         o->files = Map.remove(norm, o->files);
         o->dirs = Set.remove(norm, o->dirs);
@@ -291,14 +291,14 @@ mod Fs.MemoryOverlay {
         Ok(())
 
     /// Creates a directory.
-    pub def mkDir(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def mkDir(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let norm = normalize(path);
         o->dirs = Set.insert(norm, o->dirs);
         o->whiteouts = Set.remove(norm, o->whiteouts);
         Ok(())
 
     /// Creates a directory and all parents.
-    pub def mkDirs(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def mkDirs(path: String, o: Fs.MemoryOverlay[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let norm = normalize(path);
         o->dirs = Set.insert(norm, o->dirs);
         o->whiteouts = Set.remove(norm, o->whiteouts);
@@ -309,7 +309,7 @@ mod Fs.MemoryOverlay {
         }
 
     /// Generates a unique temp directory and registers it.
-    pub def mkTempDir(prefix: String, o: Fs.MemoryOverlay[r]): Result[IoError, String] \ Read[r] + Write[r] =
+    pub def mkTempDir(prefix: String, o: Fs.MemoryOverlay[r]): Result[IoError, String] \ { Read[r], Write[r] } =
         let n = o->counter;
         o->counter = n + 1;
         let name = "${prefix}overlay-${n}";
