@@ -19,13 +19,13 @@ pub mod StringBuilder {
     ///
     pub enum StringBuilder[_: Region](JStringBuilder)
 
-    instance Writable[StringBuilder[r]] {
+    instance Writable[StringBuilder[r1]] {
 
         type Elm = Char
 
-        type Aef = Write[r]
+        type Aef = Write[r1]
 
-        pub def write(buffer: Array[Char, r1], sb: StringBuilder[r]): Result[IoError, Int32] \ Read[r1] + Write[r] =
+        pub def write(buffer: Array[Char, r2], sb: StringBuilder[r1]): Result[IoError, Int32] \ Read[r2] + Write[r1] =
             let len = Array.length(buffer);
             Array.forEach(c -> StringBuilder.append(c, sb), buffer);
             Ok(len)

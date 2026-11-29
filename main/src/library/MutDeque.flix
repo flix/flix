@@ -30,10 +30,10 @@ pub mod MutDeque {
         mut back:   Int32
     }
 
-    instance Iterable[MutDeque[a, r]] {
+    instance Iterable[MutDeque[a, r1]] {
         type Elm = a
-        type Aef = Read[r]
-        pub def iterator(rc: Region[r1], md: MutDeque[a, r]): Iterator[a, Read[r] + Read[r1] + Write[r1], r1] \ (Read[r] + Write[r1]) = MutDeque.iterator(rc, md)
+        type Aef = Read[r1]
+        pub def iterator(rc: Region[r2], md: MutDeque[a, r1]): Iterator[a, Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) = MutDeque.iterator(rc, md)
     }
 
     instance ForEach[MutDeque[a, r]] {
