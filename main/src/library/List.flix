@@ -1348,7 +1348,7 @@ pub mod List {
     ///
     /// Returns the list `l` as an array.
     ///
-    pub def toArray(rc: Region[r], l: List[a]): Array[a, r] \ r = match head(l) {
+    pub def toArray(rc: Region[r], l: List[a]): Array[a, r] \ Write[r] = match head(l) {
         case None => Array#{} @ rc
         case Some(_) =>
             let a = Array.empty(rc, length(l));

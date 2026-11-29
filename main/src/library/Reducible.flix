@@ -244,7 +244,7 @@ pub mod Reducible {
         ///
         /// Returns `t` as an array.
         ///
-        pub def toArray(rc: Region[r], t: t[a]): Array[a, r] \ (r + Reducible.Aef[t]) =
+        pub def toArray(rc: Region[r], t: t[a]): Array[a, r] \ (Read[r] + Write[r] + Reducible.Aef[t]) =
             let v = MutList.empty(rc);
             Reducible.foldLeft((_, a) -> MutList.push(a, v), (), t);
             MutList.toArray(rc, v)

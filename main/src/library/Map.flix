@@ -754,7 +754,7 @@ pub mod Map {
     ///
     /// Returns the map `m` as an array.
     ///
-    pub def toArray(rc: Region[r], m: Map[k, v]): Array[(k, v), r] \ r = match size(m) {
+    pub def toArray(rc: Region[r], m: Map[k, v]): Array[(k, v), r] \ Write[r] = match size(m) {
         case 0 => Array#{} @ rc
         case sz =>
             let a = Array.empty(rc, sz);

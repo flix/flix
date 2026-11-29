@@ -134,7 +134,7 @@ pub mod String {
     ///
     /// Returns the given string `s` as an array of characters.
     ///
-    pub def toArray(rc: Region[r], s: String): Array[Char, r] \ r =
+    pub def toArray(rc: Region[r], s: String): Array[Char, r] \ Write[r] =
         Array.init(rc, i -> charAt(i, s), length(s))
 
     ///
@@ -1180,7 +1180,7 @@ pub mod String {
     ///
     /// Helper function for `levenshteinDistance`.
     ///
-    def arraySwap(a: Array[Int32, r1], b: Array[Int32, r2]): Unit \ { r2, r1 } =
+    def arraySwap(a: Array[Int32, r1], b: Array[Int32, r2]): Unit \ { Read[r2], Write[r1] } =
         forIndex(0, Array.length(a) - 1, { i -> Array.put(Array.get(i, b), i, a) })
 
     ///

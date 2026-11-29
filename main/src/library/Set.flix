@@ -466,7 +466,7 @@ pub mod Set {
     ///
     /// Returns the set `s` as an array.
     ///
-    pub def toArray(rc: Region[r], s: Set[a]): Array[a, r] \ r = match size(s) {
+    pub def toArray(rc: Region[r], s: Set[a]): Array[a, r] \ Write[r] = match size(s) {
         case 0 => Array#{} @ rc
         case sz =>
             let a = Array.empty(rc, sz);

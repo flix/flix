@@ -121,7 +121,7 @@ pub mod Nec {
         redef memberOf(a: a, l: Nec[a]): Bool with Eq[a] = Nec.memberOf(a, l)
         redef dropWhile(f: a -> Bool \ ef, l: Nec[a]): List[a] \ ef = Nec.dropWhileLeft(f, l)
         redef takeWhile(f: a -> Bool \ ef, l: Nec[a]): List[a] \ ef = Nec.takeWhileLeft(f, l)
-        redef toArray(rc: Region[r], l: Nec[a]): Array[a, r] \ r = Nec.toArray(rc, l)
+        redef toArray(rc: Region[r], l: Nec[a]): Array[a, r] \ Read[r] + Write[r] = Nec.toArray(rc, l)
         redef toVector(l: Nec[a]): Vector[a] = Nec.toVector(l)
         redef toList(l: Nec[a]): List[a] = Nec.toList(l)
     }
@@ -788,7 +788,7 @@ pub mod Nec {
     ///
     /// Returns the Nec `c` as an array.
     ///
-    pub def toArray(rc: Region[r], c: Nec[a]): Array[a, r] \ r =
+    pub def toArray(rc: Region[r], c: Nec[a]): Array[a, r] \ Write[r] =
         let x = head(c);
         let arr = Array.repeat(rc, length(c), x);
         forEach(match (i, b) -> Array.put(b, i, arr), zipWithIndex(c));
@@ -828,7 +828,7 @@ pub mod Nec {
     ///
     /// Helper for the `sort` functions.
     ///
-    def fromArray(arr: Array[a, r]): Option[Nec[a]] \ r =
+    def fromArray(arr: Array[a, r]): Option[Nec[a]] \ Read[r] =
         def loop(ix, end, acc) = if (ix >= end) acc else { let x = Array.get(ix, arr); loop(ix + 1, end, snoc(acc, x)) };
         let len = Array.length(arr);
         if (len < 1)

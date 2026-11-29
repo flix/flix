@@ -112,7 +112,7 @@ pub mod Nel {
         redef memberOf(a: a, l: Nel[a]): Bool with Eq[a] = Nel.memberOf(a, l)
         redef dropWhile(f: a -> Bool \ ef, l: Nel[a]): List[a] \ ef = Nel.dropWhile(f, l)
         redef takeWhile(f: a -> Bool \ ef, l: Nel[a]): List[a] \ ef = Nel.takeWhile(f, l)
-        redef toArray(rc: Region[r], l: Nel[a]): Array[a, r] \ r = Nel.toArray(rc, l)
+        redef toArray(rc: Region[r], l: Nel[a]): Array[a, r] \ Read[r] + Write[r] = Nel.toArray(rc, l)
         redef toVector(l: Nel[a]): Vector[a] = Nel.toVector(l)
         redef toList(l: Nel[a]): List[a] = Nel.toList(l)
     }
@@ -568,7 +568,7 @@ pub mod Nel {
     ///
     /// Returns `l` as an array.
     ///
-    pub def toArray(rc: Region[r], l: Nel[a]): Array[a, r] \ r =
+    pub def toArray(rc: Region[r], l: Nel[a]): Array[a, r] \ Write[r] =
         l |> toList |> List.toArray(rc)
 
     ///

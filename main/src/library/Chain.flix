@@ -796,7 +796,7 @@ pub mod Chain {
     ///
     /// Returns the chain `c` as an array.
     ///
-    pub def toArray(rc: Region[r], c: Chain[a]): Array[a, r] \ r = match head(c) {
+    pub def toArray(rc: Region[r], c: Chain[a]): Array[a, r] \ Write[r] = match head(c) {
         case None => Array#{} @ rc
         case Some(_) =>
             let arr = Array.empty(rc, length(c));
