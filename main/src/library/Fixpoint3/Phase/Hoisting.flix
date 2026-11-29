@@ -138,7 +138,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         impossible: Set[RowVar],
         stmt: RamStmt
-    ): Option[RamStmt] \ r = match stmt {
+    ): Option[RamStmt] \ Read[r] + Write[r] = match stmt {
         case RamStmt.Insert(op) =>
             // independent is a list of BoolExp which do not depend on any `RowVar`s.
             let independent = MutList.empty(rc);
@@ -239,7 +239,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         independentBool: MutList[BoolExp, r],
         termMap: Map[(RowVar, Int32), RamTerm],
         op: RelOp
-    ): Option[RelOp] \ r =
+    ): Option[RelOp] \ Read[r] + Write[r] =
         let hoistOpRec = hoistOp(rc, equalitySets, impossible, idToBool, independentBool, termMap);
         let hoistOpRecNewTermMap = hoistOp(rc, equalitySets, impossible, idToBool, independentBool);
         match op {
@@ -332,7 +332,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         types: Vector[Int32],
         termMapCopy: Map[(RowVar, Int32), RamTerm],
         equalitySets: MutDisjointSets[(RowVar, Int32), r]
-    ): (List[BoolExp], List[BoolExp]) \ r = region rc {
+    ): (List[BoolExp], List[BoolExp]) \ Read[r] + Write[r] = region rc {
         let intraEqualities = MutList.empty(rc);
         let knownEqualities = MutList.empty(rc);
         foreach (i <- Vector.range(0, arityOf(relSym))) {
@@ -367,7 +367,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         types: Vector[Int32],
         relSym: RelSym
-    ): Map[(RowVar, Int32), RamTerm] \ r = {
+    ): Map[(RowVar, Int32), RamTerm] \ Read[r] + Write[r] = {
         // Register all values `rowVar[i]`, for `0 <= i < arity`, as known when hoisting `body`.
         (termMap, Vector.range(0, arityOf(relSym)))
             ||> Vector.foldLeft(
@@ -388,7 +388,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         termMap: Map[(RowVar, Int32), RamTerm],
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         idToBool: MutMap[RowVar, MutList[BoolExp, r], r]
-    ): List[BoolExp] \ r = {
+    ): List[BoolExp] \ Read[r] + Write[r] = {
         match MutMap.get(rv, idToBool) {
             case None => Nil
             case Some(v) =>
@@ -409,7 +409,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         termMapCopy: Map[(RowVar, Int32), RamTerm],
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         idToBool: MutMap[RowVar, MutList[BoolExp, r], r]
-    ): List[BoolExp] \ r = {
+    ): List[BoolExp] \ Read[r] + Write[r] = {
         keepGroundBools(rv, termMapCopy, equalitySets, idToBool)
             |> List.filter(x -> not isBoolGround(termMap, equalitySets, x))
             |> List.map(replaceByRepBoolExp(termMapCopy, equalitySets))
@@ -431,7 +431,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         termMap: Map[(RowVar, Int32), RamTerm],
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         bexp: BoolExp
-    ): Set[RowVar] \ r =
+    ): Set[RowVar] \ Read[r] + Write[r] =
         let termVarsOf = termVariablesOf(termMap, equalitySets);
         match bexp {
             case BoolExp.Not(boolExp) => boolVariablesOf(termMap, equalitySets, boolExp)
@@ -457,7 +457,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         termMap: Map[(RowVar, Int32), RamTerm],
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         term: RamTerm
-    ): Set[RowVar] \ r =
+    ): Set[RowVar] \ Read[r] + Write[r] =
         let termVarsOf = termVariablesOf(termMap, equalitySets);
         let getRepVar = getRepRowVar(termMap, equalitySets);
         match term {
@@ -486,7 +486,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         rv: RowVar,
         index: Int32
-    ): Set[RowVar] \ r =
+    ): Set[RowVar] \ Read[r] + Write[r] =
         let repLoad = getOrCrash(MutDisjointSets.find((rv, index), equalitySets));
         match Map.get(repLoad, termMap) {
             case None => Set#{rv}
@@ -513,7 +513,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         termMap: Map[(RowVar, Int32), RamTerm],
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         bexp: BoolExp
-    ): BoolExp \ r =
+    ): BoolExp \ Read[r] + Write[r] =
         let replaceRec = replaceByRepBoolExp(termMap, equalitySets);
         let replaceTerm = replaceByRepRamTerm(termMap, equalitySets);
         match bexp {
@@ -537,7 +537,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         termMap: Map[(RowVar, Int32), RamTerm],
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         ramTerm: RamTerm
-    ): RamTerm \ r =
+    ): RamTerm \ Read[r] + Write[r] =
         let getRep = term -> match term {
             case RamTerm.RowLoad(rv, i, _, _) =>
                 let load = getOrCrash(MutDisjointSets.find((rv, i), equalitySets));
@@ -569,7 +569,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         termMap: Map[(RowVar, Int32), RamTerm],
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         bexp: BoolExp
-    ): Bool \ r =
+    ): Bool \ Read[r] + Write[r] =
         let termGround = isTermGround(termMap, equalitySets);
         match bexp {
             case BoolExp.Not(boolExp) => isBoolGround(termMap, equalitySets, boolExp)
@@ -596,7 +596,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         termMap: Map[(RowVar, Int32), RamTerm],
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         term: RamTerm
-    ): Bool \ r =
+    ): Bool \ Read[r] + Write[r] =
         let termGround = isTermGround(termMap, equalitySets);
         match term {
             case RamTerm.Lit(_, _) => true
@@ -631,7 +631,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         constEqualities: MutMap[(RowVar, Int32), List[(Boxed, Type)], r],
         stmt: RamStmt
-    ): Unit \ r = match stmt {
+    ): Unit \ Read[r] + Write[r] = match stmt {
         case RamStmt.Seq(xs) => Vector.forEach(unifyEqualitiesStmt(equalitySets, constEqualities), xs)
         case RamStmt.Insert(op) => unifyEqualitiesOp(equalitySets, constEqualities, op)
         case RamStmt.Par(xs) => Vector.forEach(unifyEqualitiesStmt(equalitySets, constEqualities), xs)
@@ -653,7 +653,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         constEqualities: MutMap[(RowVar, Int32), List[(Boxed, Type)], r],
         op: RelOp
-    ): Unit \ r = match op {
+    ): Unit \ Read[r] + Write[r] = match op {
         case RelOp.Search(rowVar, RelSym.Symbol(_, arity, _), _, body) =>
             loadsIntoOf(rowVar, arity, equalitySets);
             unifyEqualitiesOp(equalitySets, constEqualities, body)
@@ -677,7 +677,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         equalitySets: MutDisjointSets[(RowVar, Int32), r],
         constEqualities: MutMap[(RowVar, Int32), List[(Boxed, Type)], r],
         boolExp: BoolExp
-    ): Unit \ r = match boolExp {
+    ): Unit \ Read[r] + Write[r] = match boolExp {
         case BoolExp.Eq(RamTerm.RowLoad(rv1, i1, _, _), RamTerm.RowLoad(rv2, i2, _, _)) =>
             MutDisjointSets.makeSet((rv1, i1), equalitySets);
             MutDisjointSets.makeSet((rv2, i2), equalitySets);
@@ -693,7 +693,7 @@ pub mod Fixpoint3.Phase.Hoisting {
     /// Add `(rowVar, i)`, for all `i` between `0` (inclusive) and `arity` (exlusive),
     /// to `equalitySets`.
     ///
-    def loadsIntoOf(rowVar: RowVar, arity: Int32, equalitySets: MutDisjointSets[(RowVar, Int32), r]): Unit \ r =
+    def loadsIntoOf(rowVar: RowVar, arity: Int32, equalitySets: MutDisjointSets[(RowVar, Int32), r]): Unit \ Read[r] + Write[r] =
         Vector.forEach(i -> MutDisjointSets.makeSet((rowVar, i), equalitySets), Vector.range(0, arity))
 
 }

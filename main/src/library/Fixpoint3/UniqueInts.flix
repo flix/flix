@@ -30,7 +30,7 @@ pub mod Fixpoint3.UniqueInts {
     ///
     /// Returns an empty mapping from `k` to identifiers.
     ///
-    pub def empty(rc: Region[r]): UniqueInts[k, r] \ r =
+    pub def empty(rc: Region[r]): UniqueInts[k, r] \ Write[r] =
         new UniqueInts @ rc {
             map = MutMap.empty(rc),
             counter = Counter.fresh(rc)
@@ -42,7 +42,7 @@ pub mod Fixpoint3.UniqueInts {
     /// If an index does not exist for `value` it is created.
     /// Otherwise the existing index for `value` is returned.
     ///
-    pub def createIndex(value: k, state: UniqueInts[k, r]): Int32 \ r with Order[k] =
+    pub def createIndex(value: k, state: UniqueInts[k, r]): Int32 \ Read[r] + Write[r] with Order[k] =
         let map = state->map;
         let counter = state->counter;
         match MutMap.get(value, map) {
@@ -56,14 +56,14 @@ pub mod Fixpoint3.UniqueInts {
     ///
     /// Returns the current mapping of `state` as a map.
     ///
-    pub def toMap(state: UniqueInts[k, r]): Map[k, Int32] \ r = {
+    pub def toMap(state: UniqueInts[k, r]): Map[k, Int32] \ Read[r] = {
         MutMap.toMap(state->map)
     }
 
     ///
     /// Returns the maximal assigned identifier of `state`.
     ///
-    pub def get(state: UniqueInts[k, r]): Int32 \ r = {
+    pub def get(state: UniqueInts[k, r]): Int32 \ Read[r] = {
         Counter.get(state->counter)
     }
 
@@ -71,7 +71,7 @@ pub mod Fixpoint3.UniqueInts {
     /// Returns an `ReverseUniqueInts` of `state` allowing mapping identifiers
     /// back to the values they represent.
     ///
-    pub def reverse(state: UniqueInts[k, r]): Map[Int32, k] \ r with Order[k] =
+    pub def reverse(state: UniqueInts[k, r]): Map[Int32, k] \ Read[r] with Order[k] =
         let map = state->map;
         let reverseMap = MutMap.foldLeftWithKey(acc -> key -> value -> Map.insert(value, key, acc), Map#{}, map);
         reverseMap

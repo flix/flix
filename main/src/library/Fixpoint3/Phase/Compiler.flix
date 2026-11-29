@@ -143,7 +143,7 @@ pub mod Fixpoint3.Phase.Compiler {
     /// Note that Eval-Rule is the code emitted by `compileRule`
     /// and Eval-Rule-Incr is the code emitted by `compileRuleIncr`.
     ///
-    def compileStratum(stmts: MutList[RamStmt, r1], stratum: List[Constraint], rulesWithId: List[Int32], predicates: Predicates, counter: Counter[r2], functionalCounter: Counter[r2], typeInfo: TypeInformation): Unit \ r1 + r2 = region rc {
+    def compileStratum(stmts: MutList[RamStmt, r1], stratum: List[Constraint], rulesWithId: List[Int32], predicates: Predicates, counter: Counter[r2], functionalCounter: Counter[r2], typeInfo: TypeInformation): Unit \ Read[r1] + Write[r1] + Read[r2] + Write[r2] = region rc {
         let functionalCountBackUp = Counter.get(functionalCounter);
         let idb = (Set#{}, stratum)
             ||> List.foldRight(
@@ -267,7 +267,7 @@ pub mod Fixpoint3.Phase.Compiler {
     ///         end
     ///     end
     ///
-    def compileRule(stmts: MutList[RamStmt, r1], rule: Constraint, ruleNum: Int32, predicates: Predicates, counter: Counter[r2], functionalCounter: Counter[r2], typeInfo: TypeInformation): Unit \ r1 + r2 = match rule {
+    def compileRule(stmts: MutList[RamStmt, r1], rule: Constraint, ruleNum: Int32, predicates: Predicates, counter: Counter[r2], functionalCounter: Counter[r2], typeInfo: TypeInformation): Unit \ Read[r1] + Write[r1] + Read[r2] + Write[r2] = match rule {
         case Constraint(headAtom, body) =>
             let HeadAtom(PredSym(_, headId), _, headTerms) = headAtom;
             let augBody = augmentBody(body, counter);
@@ -331,7 +331,7 @@ pub mod Fixpoint3.Phase.Compiler {
     ///
     /// `ruleNum` is the rules assigned number and `counter` is used to create unique `RowVar`s.
     ///
-    def compileRuleIncr(stmts: MutList[RamStmt, r1], rule: Constraint, ruleNum: Int32, idbSet: Set[Int64], predicates: Predicates, counter: Counter[r2], functionalCounter: Counter[r2], typeInfo: TypeInformation): Unit \ r1 + r2 = match rule {
+    def compileRuleIncr(stmts: MutList[RamStmt, r1], rule: Constraint, ruleNum: Int32, idbSet: Set[Int64], predicates: Predicates, counter: Counter[r2], functionalCounter: Counter[r2], typeInfo: TypeInformation): Unit \ Read[r1] + Write[r1] + Read[r2] + Write[r2] = match rule {
         case Constraint(headAtom, body) =>
             let HeadAtom(PredSym(_, headId), _, headTerms) = headAtom;
             let compileSomething = deltaIndex -> {
@@ -432,7 +432,7 @@ pub mod Fixpoint3.Phase.Compiler {
     /// Augment body atoms with RowVars.
     /// Every atom is thus identified by a unique RowVar, regardless of its position in the body.
     ///
-    def augmentBody(body: Vector[BodyPredicate], counter: Counter[r]): Vector[(BodyPredicate, RowVar)] \ r =
+    def augmentBody(body: Vector[BodyPredicate], counter: Counter[r]): Vector[(BodyPredicate, RowVar)] \ Read[r] + Write[r] =
         Vector.map(
             atom -> match atom {
                 case BodyAtom(_, _, Polarity.Positive, _, _) => (atom, RowVar.Named(Counter.getAndIncrement(counter)))
@@ -453,7 +453,7 @@ pub mod Fixpoint3.Phase.Compiler {
     ///
     /// Does not change `functionalCounter`
     ///
-    def unifyVars(predicates: Predicates, functionalCounter: Counter[r], typeInfo: TypeInformation, body: Vector[(BodyPredicate, RowVar)]): Map[VarSym, RamTerm] \ r =
+    def unifyVars(predicates: Predicates, functionalCounter: Counter[r], typeInfo: TypeInformation, body: Vector[(BodyPredicate, RowVar)]): Map[VarSym, RamTerm] \ Read[r] + Write[r] =
         let functionalCountBackUp = Counter.get(functionalCounter);
         let toFullSym = bodyAtom -> (Predicate.bodyAtomToRelSym(bodyAtom, Full, predicates));
         let innerFunc = {

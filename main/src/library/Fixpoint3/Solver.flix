@@ -55,7 +55,7 @@ pub mod Fixpoint3.Solver {
     ///
     def runWithStratification(d0: Datalog, stf: Map[PredSym, (Int32, Int32)], withProv: Bool): Datalog = region rc {
         let d = Debugging.notifyPreSolve(d0);
-        def compiler(cs: Datalog, db: Ram.Facts): (ExecutableRam.RamProgram[rc], Boxing[rc]) \ rc = {
+        def compiler(cs: Datalog, db: Ram.Facts): (ExecutableRam.RamProgram[rc], Boxing[rc]) \ Read[rc] + Write[rc] = {
             Phase.Compiler.compile(cs, db, stf, withProv)
                 |> Debugging.notifyPreLowering("Compiler")
                 |> Phase.Simplifier.simplifyProgram
@@ -823,7 +823,7 @@ pub mod Fixpoint3.Solver {
     ///
     /// Returns the given database `db` as a Datalog value.
     ///
-    def toModelOnlyFull(withProv: Bool, rules: Vector[Constraint], dbMeta: (Database[r], Predicates)): Datalog \ r = {
+    def toModelOnlyFull(withProv: Bool, rules: Vector[Constraint], dbMeta: (Database[r], Predicates)): Datalog \ Read[r] = {
         let (db, meta) = dbMeta;
         let dbOnlyFullRels = MutMap.toMap(db)
             |> Map.filterWithKey(
@@ -860,7 +860,7 @@ pub mod Fixpoint3.Solver {
     ///
     /// Returns the given database `db` as a Datalog value.
     ///
-    def toModel(db: Database[r]): Datalog \ r =
+    def toModel(db: Database[r]): Datalog \ Read[r] =
         Model(MutMap.toMap(db))
 
 }

@@ -36,7 +36,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     ///
     /// Returns an empty graph with no vertices or edges.
     ///
-    pub def empty(rc: Region[r]): MutGraph[r] \ r =
+    pub def empty(rc: Region[r]): MutGraph[r] \ Write[r] =
         new MutGraph @ rc {
             vertices = MutSet.empty(rc),
             adjList = MutMap.empty(rc)
@@ -45,7 +45,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     ///
     /// Returns `true` if `g` contains the edge `(u, v)`.
     ///
-    pub def hasEdge(u: Vertex, v: Vertex, g: MutGraph[r]): Bool \ r =
+    pub def hasEdge(u: Vertex, v: Vertex, g: MutGraph[r]): Bool \ Read[r] =
         g->adjList |> MutMap.getWithDefault(u, Set.empty()) |> Set.memberOf(v)
 
     ///
@@ -56,13 +56,13 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     ///
     /// Returns a `List` of the neighbors of `u` in `g`.
     ///
-    def getNeighbors(u: Vertex, g: MutGraph[r]): Set[Vertex] \ r =
+    def getNeighbors(u: Vertex, g: MutGraph[r]): Set[Vertex] \ Read[r] =
         MutMap.getWithDefault(u, Set.empty(), g->adjList)
 
     ///
     /// Returns the number of vertices in `g`. `MutGraph`s should start with vertex 0.
     ///
-    pub def numberOfVertices(g: MutGraph[r]): Int32 \ r = match MutSet.maximum(g->vertices) {
+    pub def numberOfVertices(g: MutGraph[r]): Int32 \ Read[r] = match MutSet.maximum(g->vertices) {
         case Some(v) => v + 1
         case None    => 0
     }
@@ -72,7 +72,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     ///
     /// The vertices `u` and `v` are automatically added to `g`.
     ///
-    pub def addEdge(u: Vertex, v: Vertex, g: MutGraph[r]): Unit \ r = {
+    pub def addEdge(u: Vertex, v: Vertex, g: MutGraph[r]): Unit \ Read[r] + Write[r] = {
         MutSet.add(v, g->vertices);
         MutSet.add(u, g->vertices);
         let neighbors = MutMap.getWithDefault(u, Set.empty(), g->adjList);
@@ -85,12 +85,12 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     ///
     /// Adds the edge `(u, v)` to `g`.
     ///
-    pub def addVertex(v: Vertex, g: MutGraph[r]): Unit \ r = MutSet.add(v, g->vertices)
+    pub def addVertex(v: Vertex, g: MutGraph[r]): Unit \ Read[r] + Write[r] = MutSet.add(v, g->vertices)
 
     ///
     /// Returns a string representation of `g`.
     ///
-    pub def toString(g: MutGraph[r]): String \ r =
+    pub def toString(g: MutGraph[r]): String \ Read[r] =
         let edges = g->adjList
             |> MutMap.joinWith(
                 u -> vSet ->
@@ -103,7 +103,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     /// Returns the strongly connected components of `g` in a topologically sorted
     /// order where the SCC's are represented by the set of vertices in them.
     ///
-    pub def getSCCOrder(g: MutGraph[r]): List[Set[Vertex]] \ r = region rc {
+    pub def getSCCOrder(g: MutGraph[r]): List[Set[Vertex]] \ Read[r] = region rc {
         let components = stronglyConnectedComponents(g);
         let condensation = empty(rc);
         let componentMap: MutMap[Vertex, Set[Vertex], rc] = MutMap.empty(rc);
@@ -141,7 +141,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     /// topological sort is a linear ordering of a directed acyclic graph such that
     /// for every edge `(u, v)`, vertex `u` comes before vertex `v` in the ordering.
     ///
-    def topologicalSort(g: MutGraph[r]): List[Vertex] \ r = region rc {
+    def topologicalSort(g: MutGraph[r]): List[Vertex] \ Read[r] = region rc {
         let sorted = MutList.empty(rc);
         let colors = Array.repeat(rc, numberOfVertices(g), Color.White);
         foreach (u <- getVertices(g)) {
@@ -161,7 +161,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
         colors: Array[Color, r0],
         sorted: MutList[Vertex, r0],
         u: Vertex
-    ): Unit \ r0 + r1 = {
+    ): Unit \ Read[r0] + Write[r0] + Read[r1] = {
         Array.put(Color.Gray, u, colors);
         foreach (v <- getNeighbors(u, g)) {
             if (Array.get(v, colors) == Color.White) {
@@ -177,7 +177,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
     ///
     /// Returns a `List` of the strongly conected components of `g`.
     ///
-    def stronglyConnectedComponents(g: MutGraph[r]): List[Set[Vertex]] \ r = region rc {
+    def stronglyConnectedComponents(g: MutGraph[r]): List[Set[Vertex]] \ Read[r] = region rc {
         let n = numberOfVertices(g);
         let disc = Array.repeat(rc, n, -1);
         let low = Array.repeat(rc, n, -1);
@@ -225,7 +225,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
         time: Counter[r0],
         g: MutGraph[r1],
         u: Vertex
-    ): Unit \ r0 + r1 = {
+    ): Unit \ Read[r0] + Write[r0] + Read[r1] = {
         Array.put(Counter.get(time), u, disc);
         Array.put(Counter.get(time), u, low);
         Counter.increment(time);

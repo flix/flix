@@ -155,7 +155,7 @@ pub mod Fixpoint3.Phase.Lowering {
     ///
     /// Returns the result along with the `Boxing` used for the program
     ///
-    pub def lowerProgram(rc: Region[r], withProv: Bool, program: Ram.RamProgram): (ExecutableRam.RamProgram[r], Boxing[r]) \ r = match program {
+    pub def lowerProgram(rc: Region[r], withProv: Bool, program: Ram.RamProgram): (ExecutableRam.RamProgram[r], Boxing[r]) \ Read[r] + Write[r] = match program {
         case Ram.RamProgram.Program(stmt, _, meta, indexInfo, typeInfo) =>
             let idToIndex = UniqueInts.empty(rc);
             let (boxing, newFacts) = Boxing.initialize(rc, withProv, program);
@@ -200,7 +200,7 @@ pub mod Fixpoint3.Phase.Lowering {
         predicates: Predicates,
         withProv: Bool,
         stmt: Ram.RamStmt
-    ): ExecutableRam.RamStmt \ r =
+    ): ExecutableRam.RamStmt \ Read[r] + Write[r] =
         let lowerStmtRec = lowerStmt(rc, idToIndex, boxing, writeTo, indexInfo, predicates, withProv);
         match stmt {
             case Ram.RamStmt.Insert(op) =>
@@ -283,7 +283,7 @@ pub mod Fixpoint3.Phase.Lowering {
         predicates: Predicates,
         withProv: Bool,
         op: Ram.RelOp
-    ): ExecutableRam.RelOp \ r =
+    ): ExecutableRam.RelOp \ Read[r] + Write[r] =
         let lowerOpRec = lowerOp(rc, idToIndex, boxing, writeTo, indexInfo, meetWithMap, predicates, withProv);
         let lowerOpRecNewRowVar = rv -> lowerOp(rc, idToIndex, boxing, writeTo, indexInfo, addRowVarToMeetWithMap(rv, meetWithMap), predicates, withProv);
         match op {
@@ -321,7 +321,7 @@ pub mod Fixpoint3.Phase.Lowering {
                     tests
                 );
                 if (Vector.length(otherBools) != 0) {
-                    unchecked_cast(bug!("Bug in Fixpoint.Lowering: Bools except equality in query") as _ \ r)
+                    unchecked_cast(bug!("Bug in Fixpoint.Lowering: Bools except equality in query") as _ \ Read[r])
                 };
                 ExecutableRam.RelOp.Query(lowerRowVar(rv, idToIndex), index, oldPos, den, thisWriteTo, loweredBody)
             case Ram.RelOp.Functional(rv, f, terms, body, _, thisType) =>
@@ -369,7 +369,7 @@ pub mod Fixpoint3.Phase.Lowering {
         boxingInfo: Boxing[r],
         meetWithMap: MeetWithMap[r],
         term: Ram.RamTerm
-    ): ExecutableRam.RamTerm \ r =
+    ): ExecutableRam.RamTerm \ Read[r] + Write[r] =
         let lowerT = lowerTerm(idToIndex, boxingInfo, meetWithMap);
         let boxing = boxingInfo;
         match term {
@@ -423,7 +423,7 @@ pub mod Fixpoint3.Phase.Lowering {
     def unifyMeet(
         term: Ram.RamTerm,
         meetWithMap: MeetWithMap[r]
-    ): Unit \ r = {
+    ): Unit \ Read[r] + Write[r] = {
         let unifyingRv = getAnyMeetRowVar(term);
         def loop(t) = match t {
             case Ram.RamTerm.RowLoad(rv, _, _, _) =>
@@ -453,7 +453,7 @@ pub mod Fixpoint3.Phase.Lowering {
         indexInfo: IndexInformation,
         meetWithMap: MeetWithMap[r],
         boolExp: Ram.BoolExp
-    ): Option[ExecutableRam.BoolExp] \ r =
+    ): Option[ExecutableRam.BoolExp] \ Read[r] + Write[r] =
         let lowerT = lowerTerm(idToIndex, boxingInfo, meetWithMap);
         match boolExp {
             case Ram.BoolExp.Not(s) =>
@@ -490,7 +490,7 @@ pub mod Fixpoint3.Phase.Lowering {
     ///
     /// Note: every `RowVar` is assigned a unique memory position.
     ///
-    def lowerRowVar(rowVar: RowVar, idToIndex: IdToIndex[r]): Int32 \ r =
+    def lowerRowVar(rowVar: RowVar, idToIndex: IdToIndex[r]): Int32 \ Read[r] + Write[r] =
         UniqueInts.createIndex(rowVar, idToIndex)
 
     ///
@@ -500,7 +500,7 @@ pub mod Fixpoint3.Phase.Lowering {
     /// `(rv:: seen, equalitySet')` where `equalitySet` is simply updated with `rv` as a
     /// possible value.
     ///
-    def addRowVarToMeetWithMap(rv: RowVar, meetWithMap: MeetWithMap[r]): MeetWithMap[r] \ r =
+    def addRowVarToMeetWithMap(rv: RowVar, meetWithMap: MeetWithMap[r]): MeetWithMap[r] \ Read[r] + Write[r] =
         let (prevRowVars, meetDisjointSet) = meetWithMap;
         MutDisjointSets.makeSet(rv, meetDisjointSet);
         (rv :: prevRowVars, meetDisjointSet)
@@ -537,7 +537,7 @@ pub mod Fixpoint3.Phase.Lowering {
         relSym: RelSym,
         idToIndex: IdToIndex[r],
         meetWithMap: MeetWithMap[r]
-    ): Int32 \ r = match toDenotation(relSym) {
+    ): Int32 \ Read[r] + Write[r] = match toDenotation(relSym) {
         case Denotation.Relational             => -1
         case Denotation.Latticenal(_, _, _, _) => computeLatticeMeetPos(rv, idToIndex, meetWithMap)
     }
@@ -552,7 +552,7 @@ pub mod Fixpoint3.Phase.Lowering {
         rv: RowVar,
         idToIndex: IdToIndex[r],
         meetWithMap: MeetWithMap[r]
-    ): Int32 \ r = {
+    ): Int32 \ Read[r] + Write[r] = {
         let (prevRowVars, meetDisjointSet) = meetWithMap;
         let firstMatching = List.findLeft(x -> MutDisjointSets.equivalent(rv, x, meetDisjointSet), prevRowVars);
         match firstMatching {
@@ -564,7 +564,7 @@ pub mod Fixpoint3.Phase.Lowering {
     ///
     /// Return a `Vector` of writes that should be performed when `rowVar` is bound.
     ///
-    def getWriteTo(rowVar: RowVar, writeTo: (WriteTos[r], ConstWrites[r])): Vector[WriteTuple] \ r =
+    def getWriteTo(rowVar: RowVar, writeTo: (WriteTos[r], ConstWrites[r])): Vector[WriteTuple] \ Read[r] =
         let varWrite = fst(writeTo);
         List.toVector(Option.getWithDefault(Nil, MutMap.get(rowVar, varWrite)))
 
@@ -580,7 +580,7 @@ pub mod Fixpoint3.Phase.Lowering {
         toIndex: Int32,
         idToIndex: IdToIndex[r],
         writeTo: (WriteTos[r], ConstWrites[r])
-    ): Unit \ r =
+    ): Unit \ Read[r] + Write[r] =
         let varWrite = fst(writeTo);
         let written = (fromIndex, lowerRowVar(toRowVar, idToIndex), toIndex);
         MutMap.putWith(_ -> old -> written :: old, fromRowVar, written :: Nil, varWrite)
@@ -597,7 +597,7 @@ pub mod Fixpoint3.Phase.Lowering {
         idToIndex: IdToIndex[r],
         writeTo: (WriteTos[r], ConstWrites[r]),
         rc: Region[r]
-    ): Unit \ r =
+    ): Unit \ Read[r] + Write[r] =
         let constWrite = snd(writeTo);
         let toTuplePos = lowerRowVar(toRowVar, idToIndex);
         MutMap.getOrElsePut(toTuplePos, MutMap.empty(rc), constWrite)
