@@ -23,8 +23,8 @@ pub mod BPlusTree.AtomicCounter {
     ///
     /// Returns a fresh counter with initialized to `initialVal`.
     ///
-    pub def mkCounter(_: Region[r], initialValue: Int32): AtomicCounter[r] \ r =
-        unsafe IO as r {
+    pub def mkCounter(_: Region[r], initialValue: Int32): AtomicCounter[r] \ Write[r] =
+        unsafe IO as Write[r] {
             let adder = new JLongAdder();
             adder.add(Int32.toInt64(initialValue));
             AtomicCounter(adder)
@@ -33,14 +33,14 @@ pub mod BPlusTree.AtomicCounter {
     ///
     /// Increments `counter` by `1`.
     ///
-    pub def increment(counter: AtomicCounter[r]): Unit \ r =
+    pub def increment(counter: AtomicCounter[r]): Unit \ Write[r] =
         let AtomicCounter(c) = counter;
-        unsafe IO as r { c.increment() }
+        unsafe IO as Write[r] { c.increment() }
 
     ///
     /// Returns the current state of `counter`.
     ///
-    pub def get(counter: AtomicCounter[r]): Int32 \ r =
+    pub def get(counter: AtomicCounter[r]): Int32 \ Read[r] =
         let AtomicCounter(c) = counter;
-        unsafe IO as r { c.intValue() }
+        unsafe IO as Read[r] { c.intValue() }
 }

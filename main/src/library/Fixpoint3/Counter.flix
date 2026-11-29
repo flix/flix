@@ -23,12 +23,12 @@ pub mod Fixpoint3.Counter {
     ///
     /// Returns a fresh `Counter` initialized to `0`.
     ///
-    pub def fresh(rc: Region[r]): Counter[r] \ r = new Counter @ rc {state = 0}
+    pub def fresh(rc: Region[r]): Counter[r] \ Write[r] = new Counter @ rc {state = 0}
 
     ///
     /// Returns the state of `counter` and increments it.
     ///
-    pub def getAndIncrement(counter: Counter[r]): Int32 \ r =
+    pub def getAndIncrement(counter: Counter[r]): Int32 \ Read[r] + Write[r] =
         let newId = counter->state;
         counter->state = newId + 1;
         newId
@@ -36,18 +36,18 @@ pub mod Fixpoint3.Counter {
     ///
     /// Increments the state of `counter`.
     ///
-    pub def increment(counter: Counter[r]): Unit \ r =
+    pub def increment(counter: Counter[r]): Unit \ Read[r] + Write[r] =
         discard getAndIncrement(counter)
 
     ///
     /// Returns the state of `counter`.
     ///
-    pub def get(counter: Counter[r]): Int32 \ r =
+    pub def get(counter: Counter[r]): Int32 \ Read[r] =
         counter->state
 
     ///
     /// Sets the state of `counter` to `i`.
     ///
-    pub def set(i: Int32, counter: Counter[r]): Unit \ r =
+    pub def set(i: Int32, counter: Counter[r]): Unit \ Write[r] =
         counter->state = i
 }

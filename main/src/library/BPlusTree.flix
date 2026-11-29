@@ -71,8 +71,8 @@ pub mod BPlusTree {
 
     instance ForEach[BPlusTree[k, v, r]] {
         type Elm = (k, v)
-        type Aef = r
-        pub def forEach(f: ((k, v)) -> Unit \ ef, m: BPlusTree[k, v, r]): Unit \ ef + r = BPlusTree.forEach(k -> v -> f((k, v)), m)
+        type Aef = Read[r]
+        pub def forEach(f: ((k, v)) -> Unit \ ef, m: BPlusTree[k, v, r]): Unit \ ef + Read[r] = BPlusTree.forEach(k -> v -> f((k, v)), m)
     }
 
     ///
@@ -82,7 +82,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def adjust(f: v -> v \ ef, k: k, t: BPlusTree[k, v, r]): Unit \ ef + r with Order[k] =
+    pub def adjust(f: v -> v \ ef, k: k, t: BPlusTree[k, v, r]): Unit \ ef + Read[r] + Write[r] with Order[k] =
         adjustWithKey(_ -> v -> f(v), k, t)
 
     ///
@@ -92,7 +92,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def adjustWithKey(f: k -> v -> v \ ef, k: k, t: BPlusTree[k, v, r]): Unit \ ef + r with Order[k] = {
+    pub def adjustWithKey(f: k -> v -> v \ ef, k: k, t: BPlusTree[k, v, r]): Unit \ ef + Read[r] + Write[r] with Order[k] = {
         let (node, stamp) = findLeaf(k, t);
         Node.adjustWithKey(f, k, stamp, t, node)
     }
@@ -102,7 +102,7 @@ pub mod BPlusTree {
     ///
     /// Only used for internal testing.
     ///
-    pub def assertTreeInvariant(t: BPlusTree[k, v, r]): Bool \ r with Order[k] = {
+    pub def assertTreeInvariant(t: BPlusTree[k, v, r]): Bool \ Read[r] with Order[k] = {
         let root = t->root;
         let arity = BPlusTree.arity(t);
         let nodeWorks = Node.assertNodeInvariant(root, arity, true, None, t->search);
@@ -119,7 +119,7 @@ pub mod BPlusTree {
     /// Not thread-safe: Traverses the live leaf chain of `t` in parallel.
     ///
     @Parallel
-    pub def count(f: k -> v -> Bool, t: BPlusTree[k, v, r]): Int32 \ r with Order[k] = {
+    pub def count(f: k -> v -> Bool, t: BPlusTree[k, v, r]): Int32 \ Read[r] + Write[r] with Order[k] = {
         let c = AtomicCounter.mkCounter(t->rc, 0);
         parForEach(k -> v -> if (f(k, v)) AtomicCounter.increment(c) else (), t);
         AtomicCounter.get(c)
@@ -128,7 +128,7 @@ pub mod BPlusTree {
     ///
     /// Alias for `foldLeftWithKey`
     ///
-    pub def foldWithKey(f: b -> k -> v -> b \ ef, i: b, t: BPlusTree[k, v, r]): b \ r + ef with Order[k] =
+    pub def foldWithKey(f: b -> k -> v -> b \ ef, i: b, t: BPlusTree[k, v, r]): b \ Read[r] + ef with Order[k] =
         foldLeftWithKey(f, i, t)
 
     ///
@@ -138,7 +138,7 @@ pub mod BPlusTree {
     ///
     /// Atomic and thread-safe
     ///
-    pub def getOrElsePut(k: k, d: v, t: BPlusTree[k, v, r]): v \ r with Order[k] =
+    pub def getOrElsePut(k: k, d: v, t: BPlusTree[k, v, r]): v \ Read[r] + Write[r] with Order[k] =
         computeIfAbsent(_ -> d, k, t)
 
     ///
@@ -147,7 +147,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Compares the live leaf chains of `t1` and `t2`.
     ///
-    pub def sameElements(t1: BPlusTree[k, v, r1], t2: BPlusTree[k, v, r2]): Bool \ r1 + r2 with Order[k], Eq[v] = {
+    pub def sameElements(t1: BPlusTree[k, v, r1], t2: BPlusTree[k, v, r2]): Bool \ Read[r1] + Read[r2] with Order[k], Eq[v] = {
         if (size(t1) != size(t2))
             false
         else
@@ -159,7 +159,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Mutates the live leaf chain of `t` in place.
     ///
-    pub def transform(f: v -> v \ ef, t: BPlusTree[k, v, r]): Unit \ r + ef with Order[k] =
+    pub def transform(f: v -> v \ ef, t: BPlusTree[k, v, r]): Unit \ Read[r] + Write[r] + ef with Order[k] =
         transformWithKey(_ -> v -> f(v), t)
 
     ///
@@ -168,7 +168,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Mutates the live leaf chain of `t` in place.
     ///
-    pub def transformWithKey(f: k -> v -> v \ ef, t: BPlusTree[k, v, r]): Unit \ r + ef with Order[k] =
+    pub def transformWithKey(f: k -> v -> v \ ef, t: BPlusTree[k, v, r]): Unit \ Read[r] + Write[r] + ef with Order[k] =
         Node.transformWithKeyFromLeaf(f, 0, Node.leftMostLeafUnconditional(t->root))
 
     ///
@@ -179,7 +179,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def computeIfAbsent(f: Unit -> v \ ef, k: k, t: BPlusTree[k, v, r]): v \ ef + r with Order[k] = {
+    pub def computeIfAbsent(f: Unit -> v \ ef, k: k, t: BPlusTree[k, v, r]): v \ ef + Read[r] + Write[r] with Order[k] = {
         let (leaf, stamp) = findLeaf(k, t);
         match Node.get(k, stamp, leaf, t) {
             case Some(v) => v
@@ -203,7 +203,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `t`.
     ///
-    pub def forAll(f: k -> v -> Bool \ ef, t: BPlusTree[k, v, r]): Bool \ ef + r =
+    pub def forAll(f: k -> v -> Bool \ ef, t: BPlusTree[k, v, r]): Bool \ ef + Read[r] =
         not exists(k -> v -> not f(k, v), t)
 
     ///
@@ -211,7 +211,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `t`.
     ///
-    pub def exists(f: k -> v -> Bool \ ef, t: BPlusTree[k, v, r]): Bool \ ef + r =
+    pub def exists(f: k -> v -> Bool \ ef, t: BPlusTree[k, v, r]): Bool \ ef + Read[r] =
         Node.existsFromLeaf(f, 0, Node.leftMostLeafUnconditional(t->root))
 
     ///
@@ -219,7 +219,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `t`.
     ///
-    pub def find(f: k -> v -> Bool \ ef, t: BPlusTree[k, v, r]): Option[(k, v)] \ ef + r =
+    pub def find(f: k -> v -> Bool \ ef, t: BPlusTree[k, v, r]): Option[(k, v)] \ ef + Read[r] =
         findLeft(f, t)
 
     ///
@@ -227,7 +227,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `t`.
     ///
-    pub def findLeft(f: k -> v -> Bool \ ef, t: BPlusTree[k, v, r]): Option[(k, v)] \ ef + r =
+    pub def findLeft(f: k -> v -> Bool \ ef, t: BPlusTree[k, v, r]): Option[(k, v)] \ ef + Read[r] =
         Node.findLeftFromLeaf(f, 0, Node.leftMostLeafUnconditional(t->root))
 
     ///
@@ -235,14 +235,14 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    def incrementSize(t: BPlusTree[k, v, r]): Unit \ r = AtomicCounter.increment(t->counter)
+    def incrementSize(t: BPlusTree[k, v, r]): Unit \ Write[r] = AtomicCounter.increment(t->counter)
 
     ///
     /// Returns `true` if and only if `t` contains the mapping `k => v`.
     ///
     /// Thread-safe.
     ///
-    pub def memberOfPair(k: k, v: v, t: BPlusTree[k, v, r]): Bool \ r with Order[k], Eq[v] = {
+    pub def memberOfPair(k: k, v: v, t: BPlusTree[k, v, r]): Bool \ Read[r] + Write[r] with Order[k], Eq[v] = {
         let (leaf, stamp) = BPlusTree.findLeaf(k, t);
         let res = Node.leafMemberOfPair(k, v, t->search, leaf);
         Lock.ifValidElse(stamp, Node.getLock(leaf), () -> res, () -> memberOfPair(k, v, t))
@@ -253,7 +253,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def map(rc1: Region[r1], f: v1 -> v2 \ ef, t: BPlusTree[k, v1, r]): BPlusTree[k, v2, r1] \ ef + r + r1 with Order[k] =
+    pub def map(rc1: Region[r1], f: v1 -> v2 \ ef, t: BPlusTree[k, v1, r]): BPlusTree[k, v2, r1] \ ef + Read[r] + Read[r1] + Write[r1] with Order[k] =
         mapWithKey(rc1, _ -> v -> f(v), t)
 
     ///
@@ -261,7 +261,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def mapWithKey(rc1: Region[r1], f: k -> v1 -> v2 \ ef, t: BPlusTree[k, v1, r]): BPlusTree[k, v2, r1] \ ef + r + r1 with Order[k] = {
+    pub def mapWithKey(rc1: Region[r1], f: k -> v1 -> v2 \ ef, t: BPlusTree[k, v1, r]): BPlusTree[k, v2, r1] \ ef + Read[r] + Read[r1] + Write[r1] with Order[k] = {
         let t1 = BPlusTree.emptyWithArity(rc1, BPlusTree.arity(t));
         foreach ((k, v) <- t) {
             BPlusTree.put(k, f(k, v), t1)
@@ -317,7 +317,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def toMap(t: BPlusTree[k, v, r]): Map[k, v] \ r with Order[k] =
+    pub def toMap(t: BPlusTree[k, v, r]): Map[k, v] \ Read[r] with Order[k] =
         (Map.empty(), t) ||> foldLeftWithKey(acc -> k -> v -> Map.insert(k, v, acc))
 
     ///
@@ -325,7 +325,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def toSet(t: BPlusTree[k, v, r]): Set[(k, v)] \ r with Order[k], Order[v] =
+    pub def toSet(t: BPlusTree[k, v, r]): Set[(k, v)] \ Read[r] with Order[k], Order[v] =
         (Set.empty(), t) ||> foldLeftWithKey(acc -> k -> v -> Set.insert((k, v), acc))
 
     ///
@@ -333,7 +333,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def toVector(t: BPlusTree[k, v, r]): Vector[(k, v)] \ r = region rc {
+    pub def toVector(t: BPlusTree[k, v, r]): Vector[(k, v)] \ Read[r] = region rc {
         let mm = MutList.empty(rc);
         foreach ((k, v) <- t) {
             MutList.push((k, v), mm)
@@ -344,7 +344,7 @@ pub mod BPlusTree {
     ///
     /// Returns a fresh empty BPlusTree tree of standard arity.
     ///
-    pub def empty(rc: Region[r]): BPlusTree[k, v, r] \ r =
+    pub def empty(rc: Region[r]): BPlusTree[k, v, r] \ Write[r] =
         emptyWithSearch(rc, unchecked_cast(null as Vector[Int32]))
 
     ///
@@ -352,7 +352,7 @@ pub mod BPlusTree {
     /// children and `m - 1` keys.
     /// The arity must be at least 3.
     ///
-    pub def emptyWithArity(rc: Region[r], m: Int32): BPlusTree[k, v, r] \ r =
+    pub def emptyWithArity(rc: Region[r], m: Int32): BPlusTree[k, v, r] \ Write[r] =
         emptyWithArityAndSearch(rc, m `Int32.max` 3, unchecked_cast(null as Vector[Int32]))
 
     ///
@@ -362,7 +362,7 @@ pub mod BPlusTree {
     ///
     /// `search` decides the comparison order for the stored vectors.
     ///
-    pub def emptyWithArityAndSearch(rc: Region[r], m: Int32, search: Search): BPlusTree[k, v, r] \ r =
+    pub def emptyWithArityAndSearch(rc: Region[r], m: Int32, search: Search): BPlusTree[k, v, r] \ Write[r] =
         let node = Node.mkLeaf(rc, Array.empty(rc, m), Array.empty(rc, m), 0, None, None);
         new BPlusTree @ rc {
             root = node,
@@ -378,7 +378,7 @@ pub mod BPlusTree {
     ///
     /// `search` decided the comparison order for the stored vectors.
     ///
-    pub def emptyWithSearch(rc: Region[r], search: Search): BPlusTree[k, v, r] \ r =
+    pub def emptyWithSearch(rc: Region[r], search: Search): BPlusTree[k, v, r] \ Write[r] =
         emptyWithArityAndSearch(rc, 64, search)
 
     ///
@@ -389,7 +389,7 @@ pub mod BPlusTree {
     /// The returned stamp must still be validated or upgraded before relying on data read from the
     /// returned leaf.
     ///
-    def findLeaf(k: k, t: BPlusTree[k, v, r]): (Node[k, v, r], Int64) \ r with Order[k] = {
+    def findLeaf(k: k, t: BPlusTree[k, v, r]): (Node[k, v, r], Int64) \ Read[r] + Write[r] with Order[k] = {
         let search = BPlusTree.search(t);
         let (node, stamp) = getLockedRoot(t);
         Node.traverseToLeaf(node, stamp, n -> Node.childForKey(k, search, n), () -> BPlusTree.findLeaf(k, t))
@@ -398,7 +398,7 @@ pub mod BPlusTree {
     ///
     /// Updates the root of `t` if `newRoot` is `Some(...)`. Unlocks `t->rootLock` using the stamp.
     ///
-    def fixRoot(newRoot: Option[(Node[k, v, r], Int64)], t: BPlusTree[k, v, r]): Unit \ r = match newRoot {
+    def fixRoot(newRoot: Option[(Node[k, v, r], Int64)], t: BPlusTree[k, v, r]): Unit \ Write[r] = match newRoot {
         case Some((root, rootStamp)) =>
             t->root = root;
             Lock.unlockWrite(rootStamp, t->rootLock);
@@ -411,7 +411,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `t`.
     ///
-    pub def foldLeft(f: b -> v -> b \ ef, i: b, t: BPlusTree[k, v, r]): b \ ef + r with Order[k] = {
+    pub def foldLeft(f: b -> v -> b \ ef, i: b, t: BPlusTree[k, v, r]): b \ ef + Read[r] with Order[k] = {
         let minLeaf = Node.leftMostLeafUnconditional(t->root);
         Node.foldLeftWithKeyFromLeaf(acc -> _ -> v -> f(acc, v), i, 0, minLeaf)
     }
@@ -421,7 +421,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `t`.
     ///
-    pub def foldLeftWithKey(f: b -> k -> v -> b \ ef, i: b, t: BPlusTree[k, v, r]): b \ ef + r with Order[k] = {
+    pub def foldLeftWithKey(f: b -> k -> v -> b \ ef, i: b, t: BPlusTree[k, v, r]): b \ ef + Read[r] with Order[k] = {
         let minLeaf = Node.leftMostLeafUnconditional(t->root);
         Node.foldLeftWithKeyFromLeaf(f, i, 0, minLeaf)
     }
@@ -431,7 +431,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `t`.
     ///
-    pub def forEach(f: k -> v -> Unit \ ef, t: BPlusTree[k, v, r]): Unit \ ef + r = {
+    pub def forEach(f: k -> v -> Unit \ ef, t: BPlusTree[k, v, r]): Unit \ ef + Read[r] = {
         let minLeaf = Node.leftMostLeafUnconditional(t->root);
         Node.traverseRightUnconditional(f, 0, minLeaf)
     }
@@ -442,7 +442,7 @@ pub mod BPlusTree {
     /// The root pointer is validated before returning, but the returned node stamp is still only
     /// optimistic and must be validated by the caller before trusting reads derived from `rootNode`.
     ///
-    def getLockedRoot(t: BPlusTree[k, v, r]): (Node[k, v, r], Int64) \ r = {
+    def getLockedRoot(t: BPlusTree[k, v, r]): (Node[k, v, r], Int64) \ Read[r] + Write[r] = {
         let rootPointerStamp = Lock.tryReadLock(t->rootLock);
         let rootNode = t->root;
         let nodeStamp = Lock.tryReadLock(Node.getLock(rootNode));
@@ -454,8 +454,8 @@ pub mod BPlusTree {
     ///
     def fromLockedRoot(
         t: BPlusTree[k, v, r],
-        descend: Node[k, v, r] -> Int64 -> (Node[k, v, r], Int64) \ r
-    ): (Node[k, v, r], Int64) \ r with Order[k] = {
+        descend: Node[k, v, r] -> Int64 -> (Node[k, v, r], Int64) \ Read[r] + Write[r]
+    ): (Node[k, v, r], Int64) \ Read[r] + Write[r] with Order[k] = {
         let (node, stamp) = getLockedRoot(t);
         descend(node, stamp)
     }
@@ -463,7 +463,7 @@ pub mod BPlusTree {
     ///
     /// Returns the first mapping in `leaf`, if any.
     ///
-    def firstEntryInLeaf(leaf: Node[k, v, r]): Option[(k, v)] \ r = match Node.size(leaf) {
+    def firstEntryInLeaf(leaf: Node[k, v, r]): Option[(k, v)] \ Read[r] = match Node.size(leaf) {
         case 0 => None
         case _ => Some(Node.getKeyAndValueAt(0, leaf))
     }
@@ -471,7 +471,7 @@ pub mod BPlusTree {
     ///
     /// Returns the last mapping in `leaf`, if any.
     ///
-    def lastEntryInLeaf(leaf: Node[k, v, r]): Option[(k, v)] \ r = match Node.size(leaf) {
+    def lastEntryInLeaf(leaf: Node[k, v, r]): Option[(k, v)] \ Read[r] = match Node.size(leaf) {
         case 0 => None
         case n => Some(Node.getKeyAndValueAt(n - 1, leaf))
     }
@@ -481,7 +481,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def get(k: k, t: BPlusTree[k, v, r]): Option[v] \ r with Order[k] = {
+    pub def get(k: k, t: BPlusTree[k, v, r]): Option[v] \ Read[r] + Write[r] with Order[k] = {
         let (leaf, stamp) = BPlusTree.findLeaf(k, t);
         Node.get(k, stamp, leaf, t)
     }
@@ -491,7 +491,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def getKeyAndValue(k: k, t: BPlusTree[k, v, r]): Option[(k, v)] \ r with Order[k] = {
+    pub def getKeyAndValue(k: k, t: BPlusTree[k, v, r]): Option[(k, v)] \ Read[r] + Write[r] with Order[k] = {
         let (leaf, stamp) = BPlusTree.findLeaf(k, t);
         Node.getKeyAndValue(k, stamp, leaf, t)
     }
@@ -501,7 +501,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def getWithDefault(k: k, d: v, t: BPlusTree[k, v, r]): v \ r with Order[k] = {
+    pub def getWithDefault(k: k, d: v, t: BPlusTree[k, v, r]): v \ Read[r] + Write[r] with Order[k] = {
         let (leaf, stamp) = BPlusTree.findLeaf(k, t);
         Node.getWithDefault(k, stamp, d, leaf, t)
     }
@@ -511,7 +511,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def keysOf(t: BPlusTree[k, v, r]): Set[k] \ r with Order[k] = region rc {
+    pub def keysOf(t: BPlusTree[k, v, r]): Set[k] \ Read[r] with Order[k] = region rc {
         let set = MutSet.empty(rc);
         forEach(k -> _ -> MutSet.add(k, set), t);
         MutSet.toSet(set)
@@ -522,7 +522,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def valuesOf(t: BPlusTree[k, v, r]): List[v] \ r with Order[k] = region rc {
+    pub def valuesOf(t: BPlusTree[k, v, r]): List[v] \ Read[r] with Order[k] = region rc {
         let list = MutList.empty(rc);
         forEach(_ -> v -> MutList.push(v, list), t);
         MutList.toList(list)
@@ -534,7 +534,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def joinValues(sep: String, t: BPlusTree[k, v, r]): String \ r with ToString[v] =
+    pub def joinValues(sep: String, t: BPlusTree[k, v, r]): String \ Read[r] with ToString[v] =
         joinWith(_ -> v -> ToString.toString(v), sep, t)
 
     ///
@@ -545,7 +545,7 @@ pub mod BPlusTree {
     ///
     /// Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def joinKeys(sep: String, t: BPlusTree[k, v, r]): String \ r with ToString[k] =
+    pub def joinKeys(sep: String, t: BPlusTree[k, v, r]): String \ Read[r] with ToString[k] =
         joinWith(k -> _ -> ToString.toString(k), sep, t)
 
     ///
@@ -554,7 +554,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def joinWith(f: k -> v -> String \ ef, sep: String, t: BPlusTree[k, v, r]): String \ r + ef = region rc {
+    pub def joinWith(f: k -> v -> String \ ef, sep: String, t: BPlusTree[k, v, r]): String \ Read[r] + ef = region rc {
         let sb = StringBuilder.empty(rc);
         foreach ((k, v) <- t) {
             StringBuilder.append(f(k, v), sb);
@@ -573,7 +573,7 @@ pub mod BPlusTree {
     /// Not thread-safe: Traverses the live leaf chain of `t` in parallel.
     ///
     @Parallel
-    pub def parForEach(f: k -> v -> Unit \ r, t: BPlusTree[k, v, r]): Unit \ r = region rc {
+    pub def parForEach(f: k -> v -> Unit \ Read[r] + Write[r], t: BPlusTree[k, v, r]): Unit \ Read[r] + Write[r] = region rc {
         // `threadNum` is the number of spawned threads.
         let threadNum = if (Node.computeHeight(t->root) >= 2) {
             threads()
@@ -584,11 +584,11 @@ pub mod BPlusTree {
             forEach(f, t)
         } else {
             let minLeaf = Node.leftMostLeafUnconditional(t->root);
-            unsafe IO as r {
+            unsafe IO as { Read[r], Write[r] } {
                 Vector.range(0, threadNum)
                     |> Vector.forEach(
                         i -> {
-                            let _: Unit = spawn unsafe r as IO {
+                            let _: Unit = spawn unsafe Read[r] + Write[r] as IO {
                                 // Flix does not allow region effect in spawns. Remove the effect.
                                 Node.traverseRightUnconditionalInc(f, i, threadNum, minLeaf)
                             } @ rc;
@@ -611,7 +611,7 @@ pub mod BPlusTree {
     /// Not thread-safe: Traverses the live leaf chain of `t`, potentially in parallel.
     ///
     @Parallel
-    pub def parForEachWhen(f1: k -> v -> Unit \ r, f2: k -> v -> Unit \ r, parLimit: Int32, t: BPlusTree[k, v, r]): Unit \ r = {
+    pub def parForEachWhen(f1: k -> v -> Unit \ Read[r] + Write[r], f2: k -> v -> Unit \ Read[r] + Write[r], parLimit: Int32, t: BPlusTree[k, v, r]): Unit \ Read[r] + Write[r] = {
         if (size(t) < parLimit)
             forEach(f1, t)
         else
@@ -623,7 +623,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def put(k: k, v: v, t: BPlusTree[k, v, r]): Unit \ r with Order[k] =
+    pub def put(k: k, v: v, t: BPlusTree[k, v, r]): Unit \ Read[r] + Write[r] with Order[k] =
         fixRoot(putInternal(k, v, t), t)
 
     ///
@@ -632,7 +632,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe and atomic.
     ///
-    pub def putIf(decider: k -> v -> k -> v -> Bool, k: k, v: v, t: BPlusTree[k, v, r]): Unit \ r with Order[k] =
+    pub def putIf(decider: k -> v -> k -> v -> Bool, k: k, v: v, t: BPlusTree[k, v, r]): Unit \ Read[r] + Write[r] with Order[k] =
         fixRoot(putIfInternal(decider, k, v, t), t)
 
     ///
@@ -643,7 +643,7 @@ pub mod BPlusTree {
     /// Returns the `Some(newRoot, stamp)` if the root was split where `stamp` is a write-stamp
     /// on `rootLock`.
     ///
-    def putIfInternal(decider: k -> v -> k -> v -> Bool, k: k, v: v, t: BPlusTree[k, v, r]): Option[(Node[k, v, r], Int64)] \ r with Order[k] = {
+    def putIfInternal(decider: k -> v -> k -> v -> Bool, k: k, v: v, t: BPlusTree[k, v, r]): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] with Order[k] = {
         let (leaf, stamp) = BPlusTree.findLeaf(k, t);
         Node.insertIntoLeafIf(decider, k, v, leaf, stamp, t)
     }
@@ -656,7 +656,7 @@ pub mod BPlusTree {
     /// Returns the `Some(newRoot, stamp)` if the root was split where `stamp` is a write-stamp
     /// on `rootLock`.
     ///
-    def putInternal(k: k, v: v, t: BPlusTree[k, v, r]): Option[(Node[k, v, r], Int64)] \ r with Order[k] = {
+    def putInternal(k: k, v: v, t: BPlusTree[k, v, r]): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] with Order[k] = {
         let (leaf, stamp) = BPlusTree.findLeaf(k, t);
         Node.insertIntoLeaf(k, v, leaf, stamp, t)
     }
@@ -666,7 +666,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def putAll(kvs: f[(k, v)], t: BPlusTree[k, v, r]): Unit \ r + Foldable.Aef[f] with Order[k], Foldable[f] =
+    pub def putAll(kvs: f[(k, v)], t: BPlusTree[k, v, r]): Unit \ Read[r] + Write[r] + Foldable.Aef[f] with Order[k], Foldable[f] =
         Foldable.forEach(match (k, v) -> put(k, v, t), kvs)
 
     ///
@@ -674,7 +674,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `t`.
     ///
-    pub def forEachWithIndex(f: Int32 -> k -> v -> Unit \ ef, t: BPlusTree[k, v, r]): Unit \ ef + r = {
+    pub def forEachWithIndex(f: Int32 -> k -> v -> Unit \ ef, t: BPlusTree[k, v, r]): Unit \ ef + Read[r] = {
         let minLeaf = Node.leftMostLeafUnconditional(t->root);
         Node.traverseRightUnconditionalWithIndex(f, 0, 0, minLeaf)
     }
@@ -684,7 +684,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def getOrAbort(k: k, t: BPlusTree[k, v, r]): v \ Abort + r with Order[k] = {
+    pub def getOrAbort(k: k, t: BPlusTree[k, v, r]): v \ Abort + Read[r] + Write[r] with Order[k] = {
         let (leaf, stamp) = findLeaf(k, t);
         match Node.get(k, stamp, leaf, t) {
             case None => Abort.abortWithTrace("BPlusTree.getOrAbort(): key not found")
@@ -697,7 +697,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def isEmpty(t: BPlusTree[k, v, r]): Bool \ r = {
+    pub def isEmpty(t: BPlusTree[k, v, r]): Bool \ Read[r] + Write[r] = {
         let (root, stamp) = BPlusTree.getLockedRoot(t);
         let res = Node.isEmpty(root);
         Lock.ifValidElse(stamp, Node.getLock(root), () -> res, () -> isEmpty(t))
@@ -708,7 +708,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def nonEmpty(t: BPlusTree[k, v, r]): Bool \ r =
+    pub def nonEmpty(t: BPlusTree[k, v, r]): Bool \ Read[r] + Write[r] =
         not BPlusTree.isEmpty(t)
 
     ///
@@ -716,7 +716,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def memberOf(k: k, t: BPlusTree[k, v, r]): Bool \ r with Order[k] = {
+    pub def memberOf(k: k, t: BPlusTree[k, v, r]): Bool \ Read[r] + Write[r] with Order[k] = {
         let (leaf, stamp) = BPlusTree.findLeaf(k, t);
         let res = Node.leafMemberOf(k, t->search, leaf);
         Lock.ifValidElse(stamp, Node.getLock(leaf), () -> res, () -> memberOf(k, t))
@@ -729,7 +729,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `src`.
     ///
-    pub def merge(src: BPlusTree[k, v, r1], dst: BPlusTree[k, v, r2]): Unit \ r1 + r2 with Order[k] =
+    pub def merge(src: BPlusTree[k, v, r1], dst: BPlusTree[k, v, r2]): Unit \ Read[r1] + Read[r2] + Write[r2] with Order[k] =
         BPlusTree.forEach(k -> v -> BPlusTree.put(k, v, dst), src)
 
     ///
@@ -738,7 +738,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `src`.
     ///
-    pub def mergeWith(f: v -> v -> v \ ef, src: BPlusTree[k, v, r1], dst: BPlusTree[k, v, r2]): Unit \ r1 + r2 + ef with Order[k] =
+    pub def mergeWith(f: v -> v -> v \ ef, src: BPlusTree[k, v, r1], dst: BPlusTree[k, v, r2]): Unit \ Read[r1] + Read[r2] + Write[r2] + ef with Order[k] =
         BPlusTree.forEach(k -> v -> BPlusTree.putWith(f, k, v, dst), src)
 
     ///
@@ -747,7 +747,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `src`.
     ///
-    pub def mergeWithKey(f: k -> v -> v -> v \ ef, src: BPlusTree[k, v, r1], dst: BPlusTree[k, v, r2]): Unit \ r1 + r2 + ef with Order[k] =
+    pub def mergeWithKey(f: k -> v -> v -> v \ ef, src: BPlusTree[k, v, r1], dst: BPlusTree[k, v, r2]): Unit \ Read[r1] + Read[r2] + Write[r2] + ef with Order[k] =
         forEach(k -> v -> BPlusTree.putWithKey(f, k, v, dst), src)
 
     ///
@@ -756,7 +756,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chains of `t1` and `t2`.
     ///
-    pub def isSubmapOf(t1: BPlusTree[k, v, r1], t2: BPlusTree[k, v, r2]): Bool \ r1 + r2 with Order[k], Eq[v] = region rc {
+    pub def isSubmapOf(t1: BPlusTree[k, v, r1], t2: BPlusTree[k, v, r2]): Bool \ Read[r1] + Read[r2] with Order[k], Eq[v] = region rc {
         if (size(t1) > size(t2)) {
             false
         } else {
@@ -788,7 +788,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chains of `t1` and `t2`.
     ///
-    pub def isProperSubmapOf(t1: BPlusTree[k, v, r1], t2: BPlusTree[k, v, r2]): Bool \ r1 + r2 with Order[k], Eq[v] =
+    pub def isProperSubmapOf(t1: BPlusTree[k, v, r1], t2: BPlusTree[k, v, r2]): Bool \ Read[r1] + Read[r2] with Order[k], Eq[v] =
         size(t1) < size(t2) and isSubmapOf(t1, t2)
 
     ///
@@ -799,7 +799,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def minimumKey(t: BPlusTree[k, v, r]): Option[(k, v)] \ r with Order[k] = {
+    pub def minimumKey(t: BPlusTree[k, v, r]): Option[(k, v)] \ Read[r] + Write[r] with Order[k] = {
         let (leaf, leafStamp) = leftMostLeaf(t);
         let result = firstEntryInLeaf(leaf);
         Lock.ifValidElse(leafStamp, Node.getLock(leaf), () -> result, () -> minimumKey(t))
@@ -813,7 +813,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def maximumKey(t: BPlusTree[k, v, r]): Option[(k, v)] \ r with Order[k] = {
+    pub def maximumKey(t: BPlusTree[k, v, r]): Option[(k, v)] \ Read[r] + Write[r] with Order[k] = {
         let (leaf, leafStamp) = rightMostLeaf(t);
         let result = lastEntryInLeaf(leaf);
         Lock.ifValidElse(leafStamp, Node.getLock(leaf), () -> result, () -> maximumKey(t))
@@ -824,7 +824,7 @@ pub mod BPlusTree {
     ///
     /// The leftmost leaf contains the minimum key in the tree.
     ///
-    def leftMostLeaf(t: BPlusTree[k, v, r]): (Node[k, v, r], Int64) \ r with Order[k] =
+    def leftMostLeaf(t: BPlusTree[k, v, r]): (Node[k, v, r], Int64) \ Read[r] + Write[r] with Order[k] =
         fromLockedRoot(t, node -> stamp -> Node.leftMostLeaf(node, stamp, t))
 
     ///
@@ -832,7 +832,7 @@ pub mod BPlusTree {
     ///
     /// The rightmost leaf contains the maximum key in the tree.
     ///
-    def rightMostLeaf(t: BPlusTree[k, v, r]): (Node[k, v, r], Int64) \ r with Order[k] =
+    def rightMostLeaf(t: BPlusTree[k, v, r]): (Node[k, v, r], Int64) \ Read[r] + Write[r] with Order[k] =
         fromLockedRoot(t, node -> stamp -> Node.rightMostLeaf(node, stamp, t))
 
     ///
@@ -847,7 +847,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def putWith(f: v -> v -> v \ ef, k: k, v: v, t: BPlusTree[k, v, r]): Unit \ ef + r with Order[k] =
+    pub def putWith(f: v -> v -> v \ ef, k: k, v: v, t: BPlusTree[k, v, r]): Unit \ ef + Read[r] + Write[r] with Order[k] =
         fixRoot(putWithInternal(f, k, v, t), t)
 
     ///
@@ -857,7 +857,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    def putWithInternal(f: v -> v -> v \ ef, k: k, v: v, t: BPlusTree[k, v, r]): Option[(Node[k, v, r], Int64)] \ ef + r with Order[k] = {
+    def putWithInternal(f: v -> v -> v \ ef, k: k, v: v, t: BPlusTree[k, v, r]): Option[(Node[k, v, r], Int64)] \ ef + Read[r] + Write[r] with Order[k] = {
         let (leaf, stamp) = findLeaf(k, t);
         Node.putWith(f, k, v, t, leaf, stamp)
     }
@@ -869,7 +869,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def putWithKey(f: k -> v -> v -> v \ ef, k: k, v: v, t: BPlusTree[k, v, r]): Unit \ r + ef with Order[k] =
+    pub def putWithKey(f: k -> v -> v -> v \ ef, k: k, v: v, t: BPlusTree[k, v, r]): Unit \ Read[r] + Write[r] + ef with Order[k] =
         fixRoot(putWithKeyInternal(f, k, v, t), t)
 
     ///
@@ -879,7 +879,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    def putWithKeyInternal(f: k -> v -> v -> v \ ef, k: k, v: v, t: BPlusTree[k, v, r]): Option[(Node[k, v, r], Int64)] \ r + ef with Order[k] = {
+    def putWithKeyInternal(f: k -> v -> v -> v \ ef, k: k, v: v, t: BPlusTree[k, v, r]): Option[(Node[k, v, r], Int64)] \ Read[r] + Write[r] + ef with Order[k] = {
         let (leaf, stamp) = findLeaf(k, t);
         Node.putWithKey(f, k, v, t, stamp, leaf)
     }
@@ -890,7 +890,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t` in range order.
     ///
-    pub def rangeQuery(min: k, max: k, t: BPlusTree[k, v, r]): List[(k, v)] \ r with Order[k] = region rc {
+    pub def rangeQuery(min: k, max: k, t: BPlusTree[k, v, r]): List[(k, v)] \ Read[r] + Write[r] with Order[k] = region rc {
         let l = MutList.empty(rc);
         rangeQueryWith(k -> v -> MutList.push((k, v), l), min, max, t);
         MutList.toList(l)
@@ -902,7 +902,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live leaf chain of `t` in range order.
     ///
-    pub def rangeQueryWith(f: k -> v -> Unit \ ef, min: k, max: k, t: BPlusTree[k, v, r]): Unit \ r + ef with Order[k] = {
+    pub def rangeQueryWith(f: k -> v -> Unit \ ef, min: k, max: k, t: BPlusTree[k, v, r]): Unit \ Read[r] + Write[r] + ef with Order[k] = {
         let (root, stamp) = getLockedRoot(t);
         Node.rangeQueryWith(f, min, max, stamp, root, t)
     }
@@ -924,7 +924,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def size(t: BPlusTree[k, v, r]): Int32 \ r = AtomicCounter.get(t->counter)
+    pub def size(t: BPlusTree[k, v, r]): Int32 \ Read[r] = AtomicCounter.get(t->counter)
 
     ///
     /// Returns the number of threads to use for parallel evaluation.
@@ -946,7 +946,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def toList(t: BPlusTree[k, v, r]): List[(k, v)] \ r = region rc {
+    pub def toList(t: BPlusTree[k, v, r]): List[(k, v)] \ Read[r] = region rc {
         let list = MutList.empty(rc);
         forEach(k -> v -> MutList.push((k, v), list), t);
         MutList.toList(list)
@@ -957,19 +957,19 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Traverses the live tree without synchronization.
     ///
-    pub def toString(t: BPlusTree[k, v, r]): String \ r with ToString[k], ToString[v] =
+    pub def toString(t: BPlusTree[k, v, r]): String \ Read[r] + Write[r] with ToString[k], ToString[v] =
         Node.toString(0, t->rc, t->root)
 
     ///
     /// Write lock `t->rootLock` and return the stamp.
     ///
-    def writeLockRootPointer(t: BPlusTree[k, v, r]): Int64 \ r =
+    def writeLockRootPointer(t: BPlusTree[k, v, r]): Int64 \ Read[r] + Write[r] =
         Lock.writeLock(t->rootLock)
 
     ///
     /// Unlock the root write lock of `t`.
     ///
-    def unlockRootPointer(stamp: Int64, t: BPlusTree[k, v, r]): Unit \ r =
+    def unlockRootPointer(stamp: Int64, t: BPlusTree[k, v, r]): Unit \ Write[r] =
         Lock.unlockWrite(stamp, t->rootLock)
 
 }
