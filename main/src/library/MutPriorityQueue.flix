@@ -28,20 +28,20 @@ pub mod MutPriorityQueue {
 
     instance Iterable[MutPriorityQueue[a, r]] {
         type Elm = a
-        type Aef = r
+        type Aef = Read[r]
         pub def iterator(rc: Region[r1], q: MutPriorityQueue[a, r]): Iterator[a, r + r1, r1] \ (r + r1) = MutPriorityQueue.iterator(rc, q)
     }
 
     instance ForEach[MutPriorityQueue[a, r]] {
         type Elm = a
-        type Aef = r
-        pub def forEach(f: a -> Unit \ ef, q: MutPriorityQueue[a, r]): Unit \ ef + r = MutPriorityQueue.forEach(f, q)
+        type Aef = Read[r]
+        pub def forEach(f: a -> Unit \ ef, q: MutPriorityQueue[a, r]): Unit \ ef + Read[r] = MutPriorityQueue.forEach(f, q)
     }
 
     instance Formattable[MutPriorityQueue[a, r]] with Formattable[a], Order[a] {
-        type Aef = Formattable.Aef[a] + r
+        type Aef = Formattable.Aef[a] + Read[r]
 
-        pub def format(x: MutPriorityQueue[a, r]): RichString \ (Formattable.Aef[a] + r) =
+        pub def format(x: MutPriorityQueue[a, r]): RichString \ (Formattable.Aef[a] + Read[r]) =
             use RichString.{fromString, joinWith};
             fromString("MutPriorityQueue#{") + joinWith(Formattable.format, fromString(", "), MutPriorityQueue.toList(x)) + fromString("}")
     }
@@ -54,21 +54,21 @@ pub mod MutPriorityQueue {
     ///
     /// Returns a String representation of the mutable priority queue `mq`.
     ///
-    pub def toString(mq: MutPriorityQueue[a, r]): String \ r with ToString[a] = region rc {
+    pub def toString(mq: MutPriorityQueue[a, r]): String \ Read[r] with ToString[a] = region rc {
         "MutPriorityQueue {" + (MutPriorityQueue.iterator(rc, mq) |> Iterator.join(", ")) + "}"
     }
 
     ///
     /// Returns an empty MutPriorityQueue with a default capacity.
     ///
-    pub def empty(rc: Region[r]): MutPriorityQueue[a, r] \ r =
+    pub def empty(rc: Region[r]): MutPriorityQueue[a, r] \ Write[r] =
         emptyWithCapacity(rc, minCapacity())
 
     ///
     /// Returns an empty MutPriorityQueue with the given capacity rounded up to the
     /// default capacity.
     ///
-    pub def emptyWithCapacity(rc: Region[r], capacity: Int32): MutPriorityQueue[a, r] \ r = {
+    pub def emptyWithCapacity(rc: Region[r], capacity: Int32): MutPriorityQueue[a, r] \ Write[r] = {
         let flooredCapacity = Int32.max(capacity, minCapacity());
         new MutPriorityQueue @ rc {r = rc, values = Array.empty(rc, flooredCapacity), size = 0}
     }
@@ -76,24 +76,24 @@ pub mod MutPriorityQueue {
     ///
     /// Returns the number of elements in `mq`.
     ///
-    pub def size(mq: MutPriorityQueue[a, r]): Int32 \ r =
+    pub def size(mq: MutPriorityQueue[a, r]): Int32 \ Read[r] =
         mq->size
 
     ///
     /// Returns whether `mq` is empty.
     ///
-    pub def isEmpty(mq: MutPriorityQueue[a, r]): Bool \ r =
+    pub def isEmpty(mq: MutPriorityQueue[a, r]): Bool \ Read[r] =
         mq->size == 0
 
     ///
     /// Returns whether `mq` is non-empty.
     ///
-    pub def nonEmpty(mq: MutPriorityQueue[a, r]): Bool \ r = not isEmpty(mq)
+    pub def nonEmpty(mq: MutPriorityQueue[a, r]): Bool \ Read[r] = not isEmpty(mq)
 
     ///
     /// Optionally returns the top element of `mq`.
     ///
-    pub def peek(mq: MutPriorityQueue[a, r]): Option[a] \ r =
+    pub def peek(mq: MutPriorityQueue[a, r]): Option[a] \ Read[r] =
         if (mq->size == 0)
             None
         else
@@ -102,7 +102,7 @@ pub mod MutPriorityQueue {
     ///
     /// Enqueues an element `x` into a `mq`.
     ///
-    pub def enqueue(x: a, mq: MutPriorityQueue[a, r]): Unit \ r with Order[a] = {
+    pub def enqueue(x: a, mq: MutPriorityQueue[a, r]): Unit \ Read[r] + Write[r] with Order[a] = {
         expand(mq);
         Array.put(x, mq->size, mq->values);
         heapifyUp(mq->size, mq);
@@ -112,7 +112,7 @@ pub mod MutPriorityQueue {
     ///
     /// Removes and optionally returns the top element of `mq`.
     ///
-    pub def dequeue(mq: MutPriorityQueue[a, r]): Option[a] \ r with Order[a] =
+    pub def dequeue(mq: MutPriorityQueue[a, r]): Option[a] \ Read[r] + Write[r] with Order[a] =
         if (mq->size > 0) {
             let top = peek(mq);
             Array.put(Array.get(mq->size - 1, mq->values), 0, mq->values);
@@ -125,7 +125,7 @@ pub mod MutPriorityQueue {
     ///
     /// Enqueues each element in `m` into `mq`.
     ///
-    pub def enqueueAll(m: m, mq: MutPriorityQueue[elt, r]): Unit \ (r + ForEach.Aef[m]) with ForEach[m], Order[elt] where ForEach.Elm[m] ~ elt =
+    pub def enqueueAll(m: m, mq: MutPriorityQueue[elt, r]): Unit \ (Read[r] + Write[r] + ForEach.Aef[m]) with ForEach[m], Order[elt] where ForEach.Elm[m] ~ elt =
         foreach (x <- m) {
             enqueue(x, mq)
         }
@@ -133,7 +133,7 @@ pub mod MutPriorityQueue {
     ///
     /// Applies `f` to every element of `q`.
     ///
-    pub def forEach(f: a -> Unit \ ef, q: MutPriorityQueue[a, r]): Unit \ ef + r = {
+    pub def forEach(f: a -> Unit \ ef, q: MutPriorityQueue[a, r]): Unit \ ef + Read[r] = {
         let arr = q->values;
         let size = q->size;
         def loop(i) = {
@@ -159,13 +159,13 @@ pub mod MutPriorityQueue {
     ///
     /// Note that a MutPriorityQueue's element order depends on the order in which the elements were enqueued.
     ///
-    pub def toList(mq: MutPriorityQueue[a, r]): List[a] \ r with Order[a] =
+    pub def toList(mq: MutPriorityQueue[a, r]): List[a] \ Read[r] with Order[a] =
         List.take(mq->size, Array.foldRight((x, acc) -> x :: acc, Nil, mq->values))
 
     ///
     /// Optionally returns a Nel representation of `mq`.
     ///
-    pub def toNel(mq: MutPriorityQueue[a, r]): Option[Nel[a]] \ r with Order[a] =
+    pub def toNel(mq: MutPriorityQueue[a, r]): Option[Nel[a]] \ Read[r] with Order[a] =
         List.toNel(toList(mq))
 
     ///
@@ -173,7 +173,7 @@ pub mod MutPriorityQueue {
     ///
     /// Note that a MutPriorityQueue's element order depends on the order in which the elements were enqueued.
     ///
-    pub def toArray(rc: Region[r1], mq: MutPriorityQueue[a, r2]): Array[a, r1] \ { r1, r2 } =
+    pub def toArray(rc: Region[r1], mq: MutPriorityQueue[a, r2]): Array[a, r1] \ { Write[r1], Read[r2] } =
         Array.takeLeft(rc, mq->size, mq->values)
 
     ///
@@ -181,14 +181,14 @@ pub mod MutPriorityQueue {
     ///
     /// Note that a MutPriorityQueue's element order depends on the order in which the elements were enqueued.
     ///
-    pub def toVector(mq: MutPriorityQueue[a, r]): Vector[a] \ r = region rc {
+    pub def toVector(mq: MutPriorityQueue[a, r]): Vector[a] \ Read[r] = region rc {
         toArray(rc, mq) |> Array.toVector
     }
 
     ///
     /// Reinforces the max heap invariant from `idx` after an element is added to `mq`.
     ///
-    def heapifyUp(idx: Int32, mq: MutPriorityQueue[a, r]): Unit \ r with Order[a] =
+    def heapifyUp(idx: Int32, mq: MutPriorityQueue[a, r]): Unit \ Read[r] + Write[r] with Order[a] =
         if (idx != 0) {
             let parentIdx = (idx - 1) / 2;
             let cur = Array.get(idx, mq->values);
@@ -203,7 +203,7 @@ pub mod MutPriorityQueue {
     ///
     /// Reinforces the max heap invariant from `idx` after an element is removed from `mq`.
     ///
-    def heapifyDown(idx: Int32, mq: MutPriorityQueue[a, r]): Unit \ r with Order[a] =
+    def heapifyDown(idx: Int32, mq: MutPriorityQueue[a, r]): Unit \ Read[r] + Write[r] with Order[a] =
         let size = mq->size;
         let lChildIdx = idx * 2 + 1;
         let rChildIdx = idx * 2 + 2;
@@ -235,7 +235,7 @@ pub mod MutPriorityQueue {
     ///
     /// Expands the internal array of `mq` if its capacity is full.
     ///
-    def expand(mq: MutPriorityQueue[a, r]): Unit \ r =
+    def expand(mq: MutPriorityQueue[a, r]): Unit \ Read[r] + Write[r] =
         let oldCapacity = Array.length(mq->values);
         if (oldCapacity == mq->size) {
             let newCapacity = 2 + (oldCapacity * 2);
