@@ -1828,6 +1828,46 @@ class TestKinder extends AnyFunSuite with TestUtils {
   }
 
   // ---------------------------------------------------------------------------
+  // --- KindError.UnexpectedEffectAsRegion ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.UnexpectedEffectAsRegion.01") {
+    // An effect is not a region.
+    val input =
+      """
+        |def f(a: Array[Int32, IO]): Int32 = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedEffectAsRegion](result)
+  }
+
+  // ---------------------------------------------------------------------------
+  // --- KindError.UnexpectedRegionAsEffect ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.UnexpectedRegionAsEffect.01") {
+    // A region is not an effect.
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Int32 \ r = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedRegionAsEffect](result)
+    // The region variable is reported once.
+    assert(result._2.count(_.isInstanceOf[KindError]) == 1)
+  }
+
+  test("KindError.UnexpectedRegionAsEffect.02") {
+    // The global region is not an effect.
+    val input =
+      """
+        |def f(): Int32 \ Global = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedRegionAsEffect](result)
+  }
+
+  // ---------------------------------------------------------------------------
   // --- KindError.UninferrableKind ---
   // ---------------------------------------------------------------------------
 
@@ -1845,38 +1885,9 @@ class TestKinder extends AnyFunSuite with TestUtils {
     expectError[KindError.UninferrableKind](result)
   }
 
-  test("KindError.RecordRowExtensionAlias.01") {
-    // The alias has Type kind (a record), but a record-row tail requires RecordRow kind.
-    val input =
-      """
-        |type alias R = { y = Int32 }
-        |def f(a: {x = Int32 | R}): Int32 = a#x
-        |""".stripMargin
-    val result = check(input, DefaultOptions)
-    expectError[KindError](result)
-  }
-
-  test("KindError.RecordRowExtensionAlias.02") {
-    // An alias to an enum has Type kind, which is not a valid record-row tail.
-    val input =
-      """
-        |enum Color { case Red }
-        |type alias R = Color
-        |def f(a: {x = Int32 | R}): Int32 = a#x
-        |""".stripMargin
-    val result = check(input, DefaultOptions)
-    expectError[KindError](result)
-  }
-
-  test("KindError.RecordRowExtensionAlias.03") {
-    // A bare (non-row) type directly in the tail is not a valid record-row tail.
-    val input =
-      """
-        |def f(a: {x = Int32 | Int32}): Int32 = a#x
-        |""".stripMargin
-    val result = check(input, DefaultOptions)
-    expectError[KindError](result)
-  }
+  // ---------------------------------------------------------------------------
+  // --- KindError.UninferrableRegion ---
+  // ---------------------------------------------------------------------------
 
   test("KindError.UninferrableRegion.01") {
     // No call can determine `r`: a region is determined by a type, never by an effect.
@@ -1921,33 +1932,36 @@ class TestKinder extends AnyFunSuite with TestUtils {
     expectError[KindError.UninferrableRegion](result)
   }
 
-  test("KindError.RegionAsEffect.01") {
-    // A region is not an effect.
+  test("KindError.RecordRowExtensionAlias.01") {
+    // The alias has Type kind (a record), but a record-row tail requires RecordRow kind.
     val input =
       """
-        |def f(a: Array[Int32, r]): Int32 \ r = ???
+        |type alias R = { y = Int32 }
+        |def f(a: {x = Int32 | R}): Int32 = a#x
         |""".stripMargin
-    val result = check(input, Options.TestWithLibMin)
+    val result = check(input, DefaultOptions)
     expectError[KindError](result)
   }
 
-  test("KindError.RegionAsEffect.02") {
-    // The global region is not an effect.
+  test("KindError.RecordRowExtensionAlias.02") {
+    // An alias to an enum has Type kind, which is not a valid record-row tail.
     val input =
       """
-        |def f(): Int32 \ Global = ???
+        |enum Color { case Red }
+        |type alias R = Color
+        |def f(a: {x = Int32 | R}): Int32 = a#x
         |""".stripMargin
-    val result = check(input, Options.TestWithLibMin)
+    val result = check(input, DefaultOptions)
     expectError[KindError](result)
   }
 
-  test("KindError.RegionAsEffect.03") {
-    // An effect is not a region.
+  test("KindError.RecordRowExtensionAlias.03") {
+    // A bare (non-row) type directly in the tail is not a valid record-row tail.
     val input =
       """
-        |def f(a: Array[Int32, IO]): Int32 = ???
+        |def f(a: {x = Int32 | Int32}): Int32 = a#x
         |""".stripMargin
-    val result = check(input, Options.TestWithLibMin)
+    val result = check(input, DefaultOptions)
     expectError[KindError](result)
   }
 

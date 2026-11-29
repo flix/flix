@@ -9,7 +9,7 @@ package ca.uwaterloo.flix.language.phase
 
 import ca.uwaterloo.flix.TestUtils
 import ca.uwaterloo.flix.language.ast.shared.SecurityContext
-import ca.uwaterloo.flix.language.errors.SafetyError
+import ca.uwaterloo.flix.language.errors.{SafetyError, TypeError}
 import ca.uwaterloo.flix.language.errors.SafetyError.{Forbidden, IllegalCatchType, IllegalMethodEffect, IllegalNegativelyBoundWildCard, IllegalNonPositivelyBoundVar, IllegalPatternInBodyAtom, IllegalRelationalUseOfLatticeVar, IllegalThrowType}
 import ca.uwaterloo.flix.util.Options
 import org.scalatest.funsuite.AnyFunSuite
@@ -567,6 +567,8 @@ class TestSafety extends AnyFunSuite with TestUtils {
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[SafetyError.UnhandleableEffInRunWith](result)
+    // The handler is reported once: the type checker says nothing about it.
+    assert(!result._2.exists(_.isInstanceOf[TypeError]))
   }
 
   test("UnhandleableEffInRunWith.04") {

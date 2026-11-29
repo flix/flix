@@ -6,11 +6,11 @@
  */
 package ca.uwaterloo.flix.language.phase.typer
 
-import ca.uwaterloo.flix.language.ast.shared.EffSymOrRigidVar.{Eff, RigidVar}
+import ca.uwaterloo.flix.language.ast.shared.EffSymOrRigidVar.{Eff, HeapEff, RigidVar}
 import ca.uwaterloo.flix.language.ast.shared.{EffSymOrRigidVar, RegionScope}
 import ca.uwaterloo.flix.language.errors.TypeError
 import ca.uwaterloo.flix.language.ast.{Rigidity, RigidityEnv, SourceLocation, Symbol, Type, TypeConstructor}
-import ca.uwaterloo.flix.language.phase.typer.EffectProvenance.Vertex.{ArgVertex, CstVertex, IOVertex, PureExplicitVertex, PureImplicitVertex, RigidVarVertex, SignatureVertex, VarVertex, sameType, symbol}
+import ca.uwaterloo.flix.language.phase.typer.EffectProvenance.Vertex.{ArgVertex, CstVertex, HeapVertex, IOVertex, PureExplicitVertex, PureImplicitVertex, RigidVarVertex, SignatureVertex, VarVertex, sameType, symbol}
 import ca.uwaterloo.flix.language.phase.typer.EffectProvenance.NodeType.{ArgNode, IntermediateNode, SinkNode}
 import ca.uwaterloo.flix.language.phase.typer.TypeConstraint.EffConflicted
 
@@ -93,6 +93,7 @@ object EffectProvenance {
   private def originOf(v: Vertex, loc: SourceLocation): SourceLocation = v match {
     case IOVertex(l) if l != SourceLocation.Unknown => l
     case CstVertex(_, l) if l != SourceLocation.Unknown => l
+    case HeapVertex(_, _, l) if l != SourceLocation.Unknown => l
     case _ => loc
   }
 
@@ -151,6 +152,15 @@ object EffectProvenance {
     case class CstVertex(sym: Symbol.EffSym, loc: SourceLocation) extends Vertex
 
     /**
+      * A heap effect, i.e. `Read[r]` or `Write[r]`, identified by its symbol and its region.
+      *
+      * @param sym    the effect symbol, `Read` or `Write`
+      * @param region the region of the effect
+      * @param loc    the source location of the effect
+      */
+    case class HeapVertex(sym: Symbol.EffSym, region: Type, loc: SourceLocation) extends Vertex
+
+    /**
       * The IO effect.
       *
       * @param loc the source location where IO is called
@@ -183,9 +193,20 @@ object EffectProvenance {
 
     def symbol(v: Vertex): Option[EffSymOrRigidVar] = v match {
       case CstVertex(sym, _) => Some(Eff(sym))
+      case HeapVertex(sym, region, _) => Some(HeapEff(sym, regionName(region)))
       case IOVertex(_) => Some(Eff(Symbol.IO))
       case RigidVarVertex(sym, _) => Some(RigidVar(sym))
       case _ => None
+    }
+
+    /**
+      * Returns the name of the region `tpe` as a program writes it.
+      */
+    private def regionName(tpe: Type): String = tpe match {
+      case Type.Var(sym, _) => RigidVar(sym).name
+      case Type.Cst(TypeConstructor.Region(sym), _) => sym.text
+      case Type.Cst(TypeConstructor.Global, _) => "Global"
+      case _ => "???"
     }
 
     /**
@@ -200,6 +221,7 @@ object EffectProvenance {
       case (PureImplicitVertex(_), PureImplicitVertex(_)) => true
       case (PureImplicitVertex(_), PureExplicitVertex(_)) => true
       case (CstVertex(sym1, _), CstVertex(sym2, _)) => sym1 == sym2
+      case (HeapVertex(sym1, region1, _), HeapVertex(sym2, region2, _)) => sym1 == sym2 && region1 == region2
       case (RigidVarVertex(sym1, _), RigidVarVertex(sym2, _)) => sym1 == sym2
       case _ => false
     }
@@ -441,6 +463,7 @@ object EffectProvenance {
         case (PureImplicitVertex(_), provLoc) => Some(TypeConstraint.EffConflicted(TypeError.ArgumentGivenWrongEffect(xs.flatMap(Vertex.symbol), Nil, prov.getOrElse(provLoc), aLoc, provLoc)))
         case (IOVertex(loc), provLoc) => Some(TypeConstraint.EffConflicted(TypeError.ArgumentGivenWrongEffect(xs.flatMap(Vertex.symbol), List(Eff(Symbol.IO)), prov.getOrElse(provLoc), aLoc, loc)))
         case (CstVertex(sym, loc), provLoc) => Some(TypeConstraint.EffConflicted(TypeError.ArgumentGivenWrongEffect(xs.flatMap(Vertex.symbol), List(Eff(sym)), prov.getOrElse(provLoc), aLoc, loc)))
+        case (v@HeapVertex(_, _, loc), provLoc) => Some(TypeConstraint.EffConflicted(TypeError.ArgumentGivenWrongEffect(xs.flatMap(Vertex.symbol), Vertex.symbol(v).toList, prov.getOrElse(provLoc), aLoc, loc)))
         case (RigidVarVertex(sym, loc), provLoc) => Some(TypeConstraint.EffConflicted(TypeError.ArgumentGivenWrongEffect(xs.flatMap(Vertex.symbol), List(RigidVar(sym)), loc, aLoc, provLoc)))
         case _ => None
       }
@@ -470,6 +493,7 @@ object EffectProvenance {
   private def mkImplicitPureError(source: Vertex, sink: Vertex, provLoc: SourceLocation): Option[EffConflicted] = (source, sink) match {
     case (IOVertex(_), PureImplicitVertex(loc2)) => Some(TypeConstraint.EffConflicted(TypeError.ImplicitlyPureFunctionUsesIO(loc2, provLoc)))
     case (CstVertex(sym, _), PureImplicitVertex(loc2)) => Some(TypeConstraint.EffConflicted(TypeError.ImplicitlyPureFunctionUsesEffect(Eff(sym), loc2, provLoc)))
+    case (v@HeapVertex(_, _, _), PureImplicitVertex(loc2)) => symbol(v).map(eff => TypeConstraint.EffConflicted(TypeError.ImplicitlyPureFunctionUsesEffect(eff, loc2, provLoc)))
     case (RigidVarVertex(sym1, loc1), PureImplicitVertex(loc2)) => Some(TypeConstraint.EffConflicted(TypeError.ImplicitlyPureFunctionUsesEffect(RigidVar(sym1), loc2, loc1)))
     case _ => None
   }
@@ -488,6 +512,7 @@ object EffectProvenance {
   private def mkExplicitPureError(source: Vertex, sink: Vertex, provLoc: SourceLocation): Option[EffConflicted] = (source, sink) match {
     case (IOVertex(_), PureExplicitVertex(loc2)) => Some(TypeConstraint.EffConflicted(TypeError.ExplicitlyPureFunctionUsesIO(loc2, provLoc)))
     case (CstVertex(sym, _), PureExplicitVertex(loc2)) => Some(TypeConstraint.EffConflicted(TypeError.ExplicitlyPureFunctionUsesEffect(Eff(sym), loc2, provLoc)))
+    case (v@HeapVertex(_, _, _), PureExplicitVertex(loc2)) => symbol(v).map(eff => TypeConstraint.EffConflicted(TypeError.ExplicitlyPureFunctionUsesEffect(eff, loc2, provLoc)))
     case (RigidVarVertex(sym1, loc1), PureExplicitVertex(loc2)) => Some(TypeConstraint.EffConflicted(TypeError.ExplicitlyPureFunctionUsesEffect(RigidVar(sym1), loc2, loc1)))
     case _ => None
   }
@@ -507,6 +532,7 @@ object EffectProvenance {
   private def mkEffectfulErrorBySource(source: Vertex, symList: List[EffSymOrRigidVar], lhsLoc: SourceLocation, provLoc: SourceLocation): Option[EffConflicted] = source match {
     case IOVertex(_) => Some(TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(symList, Eff(Symbol.IO), lhsLoc, provLoc)))
     case CstVertex(sym, _) => Some(TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(symList, Eff(sym), lhsLoc, provLoc)))
+    case v@HeapVertex(_, _, _) => symbol(v).map(eff => TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(symList, eff, lhsLoc, provLoc)))
     case RigidVarVertex(sym, _) => Some(TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(symList, RigidVar(sym), lhsLoc, provLoc)))
     case _ => None
 
@@ -527,6 +553,7 @@ object EffectProvenance {
   private def mkEffectfulErrorBySink(sink: Vertex, source: Vertex, provLoc: SourceLocation): Option[EffConflicted] = {
     symbol(source).flatMap(sourceSym => sink match {
       case CstVertex(sym2, loc2) => Some(TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(List(Eff(sym2)), sourceSym, loc2, provLoc)))
+      case v@HeapVertex(_, _, loc2) => symbol(v).map(eff => TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(List(eff), sourceSym, loc2, provLoc)))
       case IOVertex(loc2) => Some(TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(List(Eff(Symbol.IO)), sourceSym, loc2, provLoc)))
       case RigidVarVertex(sym, loc2) =>  Some(TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(List(RigidVar(sym)), sourceSym, loc2, provLoc)))
       case _ => None
@@ -544,6 +571,7 @@ object EffectProvenance {
   private def mkUnusedError(sink: Vertex): Option[EffConflicted] = sink match {
     case IOVertex(loc) => Some(TypeConstraint.EffConflicted(TypeError.UnusedEffectInSignature(Eff(Symbol.IO), loc)))
     case CstVertex(sym, loc) => Some(TypeConstraint.EffConflicted(TypeError.UnusedEffectInSignature(Eff(sym), loc)))
+    case v@HeapVertex(_, _, loc) => symbol(v).map(eff => TypeConstraint.EffConflicted(TypeError.UnusedEffectInSignature(eff, loc)))
     case RigidVarVertex(sym, loc) => Some(TypeConstraint.EffConflicted(TypeError.UnusedEffectInSignature(RigidVar(sym), loc)))
     case _ => None
 
@@ -698,8 +726,8 @@ object EffectProvenance {
         *    |
         *   Op
         */
-      // A heap effect, e.g. `Read[r]`, is a constant. Its region is not tracked here.
-      case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), loc), _, _) if Symbol.isHeapEff(sym) => List(CstVertex(sym, loc))
+      // A heap effect, e.g. `Read[r]`, is a vertex of its own: `Read[r1]` and `Read[r2]` are different effects.
+      case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), loc), region, _) if Symbol.isHeapEff(sym) => List(HeapVertex(sym, Type.eraseTopAliases(region), loc))
 
       case Type.Apply(tpe1, tpe2, _) => (tpe1, tpe2) match {
         /**
