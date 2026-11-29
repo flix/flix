@@ -398,10 +398,13 @@ object Type {
 
   /**
     * Represents the global region.
-    *
-    * Is `IO` itself while we transition to a proper `Global` region.
     */
-  val Global: Type = Type.IO
+  val Global: Type = Type.Cst(TypeConstructor.Global, SourceLocation.Unknown)
+
+  /**
+    * The kind of a heap effect constructor, i.e. of `Read` and `Write`.
+    */
+  val HeapEffKind: Kind = Kind.Region ->: Kind.Eff
 
   /**
     * Represents the Complement type constructor.
@@ -1280,18 +1283,16 @@ object Type {
   }
 
   /**
-    * Returns the effect of reading from the region `r`.
-    *
-    * Returns `r` itself while we transition to a proper `Read` effect.
+    * Returns the effect `Read[r]` of reading from the region `r`.
     */
-  def mkRead(r: Type, loc: SourceLocation): Type = r
+  def mkRead(r: Type, loc: SourceLocation): Type =
+    Type.Apply(Type.Cst(TypeConstructor.Effect(Symbol.Read, HeapEffKind), loc), r, loc)
 
   /**
-    * Returns the effect of writing to the region `r`. Allocating in `r` is a write.
-    *
-    * Returns `r` itself while we transition to a proper `Write` effect.
+    * Returns the effect `Write[r]` of writing to the region `r`. Allocating in `r` is a write.
     */
-  def mkWrite(r: Type, loc: SourceLocation): Type = r
+  def mkWrite(r: Type, loc: SourceLocation): Type =
+    Type.Apply(Type.Cst(TypeConstructor.Effect(Symbol.Write, HeapEffKind), loc), r, loc)
 
   /**
     * Returns the heap effects in `tpe` whose region is a flexible variable, each with that variable.
@@ -1446,12 +1447,15 @@ object Type {
   }
 
   /**
-    * Replaces the given region in the type with the Pure effect.
+    * Replaces the heap effects of the given region in the type with the Pure effect.
+    *
+    * That is, `Read[sym]` and `Write[sym]` become `Pure`. Other occurrences of the region are left as they are.
     */
   def purifyRegion(tpe0: Type, sym: Symbol.RegionSym): Type = tpe0 match {
-    case Cst(TypeConstructor.Region(sym1), _) if sym == sym1 => Type.Pure
     case t: Cst => t
     case t: Var => t
+    case Apply(Cst(TypeConstructor.Effect(effSym, _), _), Cst(TypeConstructor.Region(sym1), _), _) if sym == sym1 && Symbol.isHeapEff(effSym) =>
+      Type.Pure
     case Apply(tpe1, tpe2, loc) =>
       val t1 = purifyRegion(tpe1, sym)
       val t2 = purifyRegion(tpe2, sym)

@@ -1,5 +1,7 @@
 mod Test.Eff.Heap {
 
+    import java.lang.Runnable
+
     use Assert.{assertEq, assertTrue};
 
     /////////////////////////////////////////////////////////////////////////////
@@ -149,6 +151,17 @@ mod Test.Eff.Heap {
         assertEq(expected = 42, unsafe Read[Global] as IO { readGlobal(r) })
 
     @Test
+    def testGlobal02(): Unit \ Assert + IO =
+        // The block has the effect `IO`, so `unsafe` only has to remove the heap effects.
+        let result = unsafe { Read[Global], Write[Global] } {
+            println("testGlobal02");
+            let r = Ref.fresh(Static, 20);
+            writeGlobal(readGlobal(r) + 1, r);
+            readGlobal(r)
+        };
+        assertEq(expected = 21, result)
+
+    @Test
     def testJavaArray01(): Unit \ Assert =
         // A Java array is in the global region.
         let l = unsafe { Read[Global], IO } { Array.toList("a,b,c".split(",")) };
@@ -196,5 +209,22 @@ mod Test.Eff.Heap {
             (Counter.name(c), before, Counter.count(c))
         };
         assertEq(expected = ("c", 5, 0), result)
+
+    /////////////////////////////////////////////////////////////////////////////
+    // Methods                                                                 //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def testMethod01(): Unit \ Assert + IO =
+        // A heap effect is not a control effect: a method of an anonymous class may have it.
+        let result = region rc {
+            let a = mk(rc, 41);
+            let r = new Runnable {
+                def $run(_this: Runnable): Unit \ Read[rc] + Write[rc] = bump(a)
+            };
+            r.$run();
+            Array.get(0, a)
+        };
+        assertEq(expected = 42, result)
 
 }

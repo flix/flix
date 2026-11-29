@@ -37,7 +37,6 @@ private[monomorph2] object Canonicalization {
     case Type.Univ                                                                      => CofiniteSet.universe
     case Type.Pure                                                                      => CofiniteSet.empty
     case Type.Cst(TypeConstructor.Effect(sym, _), _)                                    => if (Symbol.isHeapEff(sym)) CofiniteSet.mkSet(Symbol.IO) else CofiniteSet.mkSet(sym)
-    case Type.Cst(TypeConstructor.Region(_), _)                                         => CofiniteSet.mkSet(Symbol.IO)
     case Type.Alias(_, _, inner, _)                                                     => evalEff(inner)
     case Type.Apply(Type.Cst(TypeConstructor.Complement, _), y, _)                      => CofiniteSet.complement(evalEff(y))
     case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.Union, _), x, _), y, _)         => CofiniteSet.union(evalEff(x), evalEff(y))

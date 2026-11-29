@@ -17,17 +17,25 @@ import scala.collection.mutable
 /**
   * Atomic effects that can be represented as atoms in
   * [[ca.uwaterloo.flix.language.phase.unification.set.SetFormula]]. Atomic effects are
-  * variables, effects, errors, or simple associated effects, described in the grammar below.
+  * variables, effects, heap effects, errors, or simple associated effects, described in the grammar below.
   *
-  * atom ::= VarFlex | VarRigid | Eff | Error | atomAssoc
+  * atom ::= VarFlex | VarRigid | Eff | Heap region | Error | atomAssoc
   * atomAssoc ::= Assoc atomAssoc | VarRigid
+  * region ::= VarRigid | RegionCst | Global
+  *
+  * An effect with `Type` parameters is identified by its symbol alone. A heap effect (`Read` or `Write`)
+  * is identified by its symbol and its region argument, so `Read[r1]` and `Read[r2]` are two atoms.
+  * A heap effect of a flexible region variable is not an atom: `Read[x] + e ~ Read[r1] + Read[r2]`
+  * has the incomparable solutions `x = r1` and `x = r2`, so there is no most general unifier.
   */
 private sealed trait EffAtom extends Ordered[EffAtom] {
   override def compare(that: EffAtom): Int = (this, that) match {
     case (EffAtom.VarFlex(sym1), EffAtom.VarFlex(sym2)) => sym1.id - sym2.id
     case (EffAtom.VarRigid(sym1), EffAtom.VarRigid(sym2)) => sym1.id - sym2.id
     case (EffAtom.Eff(sym1), EffAtom.Eff(sym2)) => sym1.compare(sym2)
-    case (EffAtom.Region(sym1), EffAtom.Region(sym2)) => sym1.compare(sym2)
+    case (EffAtom.Heap(sym1, reg1), EffAtom.Heap(sym2, reg2)) =>
+      val symCmp = sym1.compare(sym2)
+      if (symCmp != 0) symCmp else reg1.compare(reg2)
     case (EffAtom.Assoc(sym1, arg1), EffAtom.Assoc(sym2, arg2)) =>
       val symCmp = sym1.compare(sym2)
       if (symCmp != 0) symCmp else arg1.compare(arg2)
@@ -36,7 +44,7 @@ private sealed trait EffAtom extends Ordered[EffAtom] {
       def ordinal(a: EffAtom): Int = a match {
         case EffAtom.VarFlex(_) => 0
         case EffAtom.VarRigid(_) => 1
-        case EffAtom.Region(_) => 2
+        case EffAtom.Heap(_, _) => 2
         case EffAtom.Eff(_) => 3
         case EffAtom.Assoc(_, _) => 4
         case EffAtom.Error(_) => 5
@@ -59,8 +67,8 @@ private object EffAtom {
   /** Represents an associated effect. */
   case class Assoc(sym: Symbol.AssocTypeSym, arg: EffAtom) extends EffAtom
 
-  /** Represents a region. */
-  case class Region(sym: Symbol.RegionSym) extends EffAtom
+  /** Represents a heap effect, i.e. `Read` or `Write`, of a region. */
+  case class Heap(sym: Symbol.EffSym, region: RegionAtom) extends EffAtom
 
   /** Represents an error type. */
   case class Error(id: Int) extends EffAtom
@@ -71,11 +79,15 @@ private object EffAtom {
     case Type.Var(sym, _) if renv.isRigid(sym) => EffAtom.VarRigid(sym)
     case Type.Var(sym, _) => EffAtom.VarFlex(sym)
     case Type.Cst(TypeConstructor.Effect(sym, Kind.Eff), _) => EffAtom.Eff(sym)
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), r, _) if Symbol.isHeapEff(sym) =>
+      RegionAtom.fromType(r) match {
+        case Some(region) => EffAtom.Heap(sym, region)
+        case None => throw InvalidType(t)
+      }
     case app@Type.Apply(_, _, _) if app.kind == Kind.Eff => app.baseType match {
       case Type.Cst(TypeConstructor.Effect(sym, _), _) => EffAtom.Eff(sym)
       case _ => throw InvalidType(t)
     }
-    case Type.Cst(TypeConstructor.Region(sym), _) => EffAtom.Region(sym)
     case assoc@Type.AssocType(_, _, _, _) => assocFromType(assoc)
     case Type.Cst(TypeConstructor.Error(id, _), _) => EffAtom.Error(id)
     case Type.Alias(_, _, tpe, _) => fromType(tpe)
@@ -112,6 +124,8 @@ private object EffAtom {
     case Type.Var(sym, _) if renv.isRigid(sym) => acc += EffAtom.VarRigid(sym)
     case Type.Var(sym, _) => acc += EffAtom.VarFlex(sym)
     case Type.Cst(TypeConstructor.Effect(sym, Kind.Eff), _) => acc += EffAtom.Eff(sym)
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), r, _) if Symbol.isHeapEff(sym) =>
+      RegionAtom.fromType(r).foreach(region => acc += EffAtom.Heap(sym, region))
     case app@Type.Apply(tpe1, tpe2, _) => app.baseType match {
       case Type.Cst(TypeConstructor.Effect(sym, _), _) if app.kind == Kind.Eff =>
         acc += EffAtom.Eff(sym)
@@ -120,7 +134,6 @@ private object EffAtom {
         collectAtoms(tpe1, acc, effectArgs)
         collectAtoms(tpe2, acc, effectArgs)
     }
-    case Type.Cst(TypeConstructor.Region(sym), _) => acc += EffAtom.Region(sym)
     case Type.Cst(TypeConstructor.Error(id, _), _) => acc += EffAtom.Error(id)
     case Type.Alias(_, _, tpe, _) => collectAtoms(tpe, acc, effectArgs)
     case assoc@Type.AssocType(_, _, _, _) => getAssocAtoms(assoc).foreach(acc += _)
