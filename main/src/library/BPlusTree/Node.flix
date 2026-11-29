@@ -196,7 +196,7 @@ mod BPlusTree.Node {
     /// E.g. f(v[0], v[1]) and f(v[1], v[2]) and ... and f(v[n-1], v[n])
     /// Only used by the testing functions
     ///
-    def applyPredicate(v: Vector[k], f: k -> k -> Bool \ r): Bool \ r = {
+    def applyPredicate(v: Vector[k], f: k -> k -> Bool \ ef): Bool \ ef = {
         let zipped = Vector.map(x -> (x, true), v);
         let reduced = Vector.reduceLeft(
             old -> cur ->
@@ -985,13 +985,13 @@ mod BPlusTree.Node {
     /// Not thread-safe: Traverses the live leaf chain in range order.
     ///
     pub def rangeQueryWith(
-        f: k -> v -> Unit \ r0,
+        f: k -> v -> Unit \ ef,
         min: k,
         max: k,
         stamp: Int64,
         node: Node[k, v, r],
         tree: BPlusTree[k, v, r]
-    ): Unit \ r0 + Read[r] + Write[r] with Order[k] = {
+    ): Unit \ ef + Read[r] + Write[r] with Order[k] = {
         let search = BPlusTree.search(tree);
         let (minLeaf, _) = traverseToLeaf(
             node,

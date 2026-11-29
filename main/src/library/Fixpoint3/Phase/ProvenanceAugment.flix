@@ -82,7 +82,7 @@ pub mod Fixpoint3.Phase.ProvenanceAugment {
     ///
     /// Augments `RelOp`'s in `stmt` with `ProvMax` terms.
     ///
-    def augmentStmt(stmt: RamStmt): RamStmt \ r = match stmt {
+    def augmentStmt(stmt: RamStmt): RamStmt = match stmt {
         case RamStmt.Insert(op)         => RamStmt.Insert(augmentOp(Nil, op))
         case RamStmt.MergeInto(_, _)    => stmt
         case RamStmt.Swap(_, _)         => stmt
@@ -96,7 +96,7 @@ pub mod Fixpoint3.Phase.ProvenanceAugment {
     ///
     /// Augments `op` with `ProvMax` terms.
     ///
-    def augmentOp(rowVarsArity: List[(RowVar, Int32)], op: RelOp): RelOp \ r = match op {
+    def augmentOp(rowVarsArity: List[(RowVar, Int32)], op: RelOp): RelOp = match op {
         case RelOp.Search(rowVar, relSym, t, body) =>
             augmentOp((rowVar, arityOf(relSym)) :: rowVarsArity, body)
                 |> RelOp.Search(rowVar, relSym, t)
