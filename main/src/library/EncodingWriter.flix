@@ -70,12 +70,12 @@ pub mod EncodingWriter {
     ///
     /// Returns an array of the encoded bytes whose size is the number of bytes encoded.
     ///
-    def encode(rc: Region[rc], src: Array[Char, r], encoder: CharsetEncoder): Array[Int8, rc] \ Read[rc] + Write[rc] + Read[r] =
+    def encode(rc: Region[r1], src: Array[Char, r], encoder: CharsetEncoder): Array[Int8, r1] \ Read[r1] + Write[r1] + Read[r] =
         // Encoding is effectively a pure operation, so IO is casted away
         def do() = {
             let numChars = Array.length(src);
             let maxBytesPerChar = encoder.maxBytesPerChar() |> Float32.ceil |> Float32.clampToInt32(min = 1, max = Int32.maxValue(), nanValue = 4);
-            let dest: Array[Int8, rc] = Array.empty(rc, numChars * maxBytesPerChar);
+            let dest: Array[Int8, r1] = Array.empty(rc, numChars * maxBytesPerChar);
             let charBuffer = CharBuffer.wrap(src);
             let byteBuffer = ByteBuffer.wrap(dest);
             encoder |> encodeBuffered(rc, charBuffer, byteBuffer)
@@ -87,7 +87,7 @@ pub mod EncodingWriter {
     ///
     /// Returns an array of the encoded bytes whose size is the number of bytes encoded.
     ///
-    def encodeBuffered(rc: Region[rc], charBuffer: CharBuffer, byteBuffer: ByteBuffer, encoder: CharsetEncoder): Array[Int8, rc] \ Read[rc] + Write[rc] =
+    def encodeBuffered(rc: Region[r], charBuffer: CharBuffer, byteBuffer: ByteBuffer, encoder: CharsetEncoder): Array[Int8, r] \ Read[r] + Write[r] =
         // Encoding is effectively a pure operation, so IO is casted away
         def do() = {
             let result = encoder.encode(charBuffer, byteBuffer, false);
