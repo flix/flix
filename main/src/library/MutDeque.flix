@@ -272,7 +272,7 @@ pub mod MutDeque {
         // Allocate empty array `arr` with double the capacity of `a`.
         let arr = Array.empty(d->r, Int32.leftShift(c, 1));
         // Copy elements from old array `a` to empty array `arr`.
-        copyElements(d->r, d->front, d->back, d->values, arr);
+        copyElements(d->front, d->back, d->values, arr);
         // Update references.
         d->values = arr;
         d->back = computeSize(c, d->front, d->back);
@@ -301,7 +301,7 @@ pub mod MutDeque {
             // Allocate empty array `arr` with half the capacity of `a`.
             let arr = Array.empty(d->r, Int32.rightShift(c, 1));
             // Copy elements from old array `a` to empty array `arr`.
-            copyElements(d->r, d->front, d->back, d->values, arr);
+            copyElements(d->front, d->back, d->values, arr);
             // Update references.
             d->values = arr;
             d->back = computeSize(c, d->front, d->back);
@@ -313,17 +313,29 @@ pub mod MutDeque {
     ///
     /// Copies the elements from `a` to `a1`. Mutates the array `a1`.
     ///
-    def copyElements(rc2: Region[r2], f: Int32, b: Int32, a: Array[a, r1], a1: Array[a, r2]): Unit \ { r1, r2 } =
+    def copyElements(f: Int32, b: Int32, a: Array[a, r1], a1: Array[a, r2]): Unit \ { r1, r2 } =
         let c = Array.length(a);
         if (f < b) {
             // If this predicate is true the elements do not "wrap around" in the array, i.e. the elements are laid out sequentially from [0 .. b].
-            Array.updateSequence(0, Array.slice(rc2, start = f, end = b, a), a1)
+            copyRange(f, b, a, 0, a1)
         } else {
             // Copy the front elements of `a` to a1[0 .. (c - f)].
-            Array.updateSequence(0, Array.slice(rc2, start = f, end = c, a), a1);
+            copyRange(f, c, a, 0, a1);
             // Copy the back  elements of `a` to a1[(c - f) .. b].
-            Array.updateSequence(c - f, Array.slice(rc2, start = 0, end = b, a), a1)
+            copyRange(0, b, a, c - f, a1)
         }
+
+    ///
+    /// Copies the elements `a[start .. end]` (`end` exclusive) to `a1`, starting at index `pos` of `a1`.
+    ///
+    /// Elements that do not fit in `a1` are not copied.
+    ///
+    def copyRange(start: Int32, end: Int32, a: Array[a, r1], pos: Int32, a1: Array[a, r2]): Unit \ { r1, r2 } =
+        let len = Int32.min(end - start, Array.length(a1) - pos);
+        if (len > 0)
+            Array.copyInto(srcPos = start, dstPos = pos, len = len, src = a, a1)
+        else
+            ()
 
     ///
     /// Returns the load factor, given size `s` and capacity `c`.
@@ -346,8 +358,8 @@ pub mod MutDeque {
         if (aSize == bSize) {
             let a1 = Array.empty(rc3, aSize);
             let b1 = Array.empty(rc3, bSize);
-            copyElements(rc3, d1->front, d1->back, d1->values, a1);
-            copyElements(rc3, d2->front, d2->back, d2->values, b1);
+            copyElements(d1->front, d1->back, d1->values, a1);
+            copyElements(d2->front, d2->back, d2->values, b1);
             Array.sameElements(a1, b1)
         } else
             false
@@ -370,8 +382,12 @@ pub mod MutDeque {
             Array#{} @ rc1
         else if (i < j)
             Array.copyOfRange(rc1, i, j, d->values)
-        else
-            Array.append(rc1, Array.copyOfRange(rc1, i, len, d->values), Array.copyOfRange(rc1, 0, j, d->values))
+        else {
+            // The elements wrap around: copy them straight into a new array.
+            let arr = Array.empty(rc1, (len - i) + j);
+            copyElements(i, j, d->values, arr);
+            arr
+        }
 
     ///
     /// Returns `d` as a vector.
