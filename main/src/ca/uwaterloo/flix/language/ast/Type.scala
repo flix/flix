@@ -397,6 +397,13 @@ object Type {
   val Univ: Type = Type.Cst(TypeConstructor.Univ, SourceLocation.Unknown)
 
   /**
+    * Represents the global region.
+    *
+    * Is `IO` itself while we transition to a proper `Global` region.
+    */
+  val Global: Type = Type.IO
+
+  /**
     * Represents the Complement type constructor.
     *
     * NB: This type has kind: Eff -> Eff.
@@ -1377,7 +1384,7 @@ object Type {
     case Constant.Str(_) => Type.Str
     case Constant.Regex(_) => Type.Regex
     case Constant.RecordEmpty => Type.mkRecord(Type.RecordRowEmpty, SourceLocation.Unknown)
-    case Constant.Static => Type.Apply(Type.Cst(TypeConstructor.RegionToStar, SourceLocation.Unknown), Type.IO, SourceLocation.Unknown)
+    case Constant.Static => Type.Apply(Type.Cst(TypeConstructor.RegionToStar, SourceLocation.Unknown), Type.Global, SourceLocation.Unknown)
   }
 
   /**
