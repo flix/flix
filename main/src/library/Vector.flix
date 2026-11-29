@@ -186,7 +186,7 @@ pub mod Vector {
     /// Version of `Array.updateSequence` where sub is a vector rather than an array,
     /// so a extra copy of `sub` is avoided.
     ///
-    def arrayUpdateSeqV(i: Int32, sub: Vector[a], arr: Array[a, r]): Unit \ r =
+    def arrayUpdateSeqV(i: Int32, sub: Vector[a], arr: Array[a, r]): Unit \ Write[r] =
         let end = Array.length(arr);
         let subLen = length(sub);
         def loop(ri, wi) = {
@@ -267,7 +267,7 @@ pub mod Vector {
     ///
     /// Returns the vector `v` as an array.
     ///
-    pub def toArray(rc: Region[r], v: Vector[a]): Array[a, r] \ r =
+    pub def toArray(rc: Region[r], v: Vector[a]): Array[a, r] \ Write[r] =
         let arr = Array.empty(rc, length(v));
         forEachWithIndex((i, x) -> Array.put(x, i, arr), v);
         arr

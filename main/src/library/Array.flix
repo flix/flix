@@ -9,9 +9,9 @@
 instance Indexable[Array[a, r]] {
     type Idx = Int32
     type Elm = a
-    type Aef = r + OutOfBounds
+    type Aef = Read[r] + OutOfBounds
 
-    pub def get(t: Array[a, r], i: Int32): a \ r + OutOfBounds = {
+    pub def get(t: Array[a, r], i: Int32): a \ Read[r] + OutOfBounds = {
         if (0 <= i and i < Array.length(t))
             Array.get(i, t)
         else
@@ -22,9 +22,9 @@ instance Indexable[Array[a, r]] {
 }
 
 instance IndexableMut[Array[a, r]] {
-    type Aef = r + OutOfBounds
+    type Aef = Write[r] + OutOfBounds
 
-    pub def put(t: Array[a, r], i: Int32, v: a): Unit \ r + OutOfBounds = {
+    pub def put(t: Array[a, r], i: Int32, v: a): Unit \ Write[r] + OutOfBounds = {
         if (0 <= i and i < Array.length(t))
             Array.put(v, i, t)
         else
@@ -36,7 +36,7 @@ instance IndexableMut[Array[a, r]] {
 
 instance Iterable[Array[a, r]] {
     type Elm = a
-    type Aef = r
+    type Aef = Read[r]
 
     pub def iterator(rc: Region[r1], a: Array[a, r]): Iterator[a, r + r1, r1] \ (r + r1) =
         checked_ecast(Array.iterator(rc, a))
@@ -44,14 +44,14 @@ instance Iterable[Array[a, r]] {
 
 instance ForEach[Array[a, r]] {
     type Elm = a
-    type Aef = r
-    pub def forEach(f: a -> Unit \ ef, a: Array[a, r]): Unit \ ef + r = Array.forEach(f, a)
+    type Aef = Read[r]
+    pub def forEach(f: a -> Unit \ ef, a: Array[a, r]): Unit \ ef + Read[r] = Array.forEach(f, a)
 }
 
 instance Formattable[Array[a, r]] with Formattable[a] {
-    type Aef = Formattable.Aef[a] + r
+    type Aef = Formattable.Aef[a] + Read[r]
 
-    pub def format(x: Array[a, r]): RichString \ (Formattable.Aef[a] + r) =
+    pub def format(x: Array[a, r]): RichString \ (Formattable.Aef[a] + Read[r]) =
         use RichString.{fromString, joinWith};
         fromString("Array#{") + joinWith(Formattable.format, fromString(", "), Array.toList(x)) + fromString("}")
 }
@@ -68,7 +68,7 @@ pub mod Array {
     ///
     /// Compares `a` and `b` lexicographically.
     ///
-    pub def compare(a: Array[v, r1], b: Array[v, r2]): Comparison \ { r1, r2 } with Order[v] =
+    pub def compare(a: Array[v, r1], b: Array[v, r2]): Comparison \ { Read[r1], Read[r2] } with Order[v] =
         let len = Int32.min(Array.length(a), Array.length(b));
         def loop(i) = {
             if (i < len) {
@@ -90,7 +90,7 @@ pub mod Array {
     ///
     /// Returns a string representation of the given array `a`.
     ///
-    pub def toString(a: Array[a, r]): String \ r with ToString[a] =
+    pub def toString(a: Array[a, r]): String \ Read[r] with ToString[a] =
         "Array#{" + Array.join(", ", a) + "}"
 
     ///
@@ -114,7 +114,7 @@ pub mod Array {
     ///
     /// Optionally returns the element at position `i` in the array `a`.
     ///
-    pub def nth(i: Int32, a: Array[a, r]): Option[a] \ r =
+    pub def nth(i: Int32, a: Array[a, r]): Option[a] \ Read[r] =
         if (0 <= i and i < length(a))
             Some(get(i, a))
         else
@@ -143,13 +143,13 @@ pub mod Array {
     ///
     /// Returns a fresh array with the elements from the array `a` from index `start` (inclusive) until index `end` (exclusive).
     ///
-    pub def slice(rc1: Region[r1], start: {start = Int32}, end: {end = Int32}, a: Array[a, r]): Array[a, r1] \ { r, r1 } =
+    pub def slice(rc1: Region[r1], start: {start = Int32}, end: {end = Int32}, a: Array[a, r]): Array[a, r1] \ { Read[r], Write[r1] } =
         copyOfRange(rc1, start#start, end#end, a)
 
     ///
     /// Returns the array `a` as a list.
     ///
-    pub def toList(a: Array[a, r]): List[a] \ r =
+    pub def toList(a: Array[a, r]): List[a] \ Read[r] =
         def loop(i, acc) = {
             if (i == 0) {
                 acc
@@ -165,7 +165,7 @@ pub mod Array {
     ///
     /// If `arr` is empty return `None`, otherwise return the Nel wrapped in `Some`.
     ///
-    pub def toNel(arr: Array[a, r]): Option[Nel[a]] \ r =
+    pub def toNel(arr: Array[a, r]): Option[Nel[a]] \ Read[r] =
         def loop(i, acc) = {
             if (i == 0) {
                 acc
@@ -184,7 +184,7 @@ pub mod Array {
     ///
     /// Returns the array `arr` as a chain.
     ///
-    pub def toChain(arr: Array[a, r]): Chain[a] \ r =
+    pub def toChain(arr: Array[a, r]): Chain[a] \ Read[r] =
         def loop(i, acc) = {
             if (i == 0) {
                 acc
@@ -200,7 +200,7 @@ pub mod Array {
     ///
     /// If `arr` is empty return `None`, otherwise return the Nec wrapped in `Some`.
     ///
-    pub def toNec(arr: Array[a, r]): Option[Nec[a]] \ r =
+    pub def toNec(arr: Array[a, r]): Option[Nec[a]] \ Read[r] =
         def loop(i, acc) = {
             if (i == 0) {
                 acc
@@ -218,7 +218,7 @@ pub mod Array {
     ///
     /// Returns `a` as a Vector.
     ///
-    pub def toVector(a: Array[a, r]): Vector[a] \ r = region rc {
+    pub def toVector(a: Array[a, r]): Vector[a] \ Read[r] = region rc {
         let arr1 = copyOfRange(rc, 0, length(a), a);
         unchecked_cast(arr1 as Vector[a])
     }
@@ -228,7 +228,7 @@ pub mod Array {
     ///
     /// Returns `None` if `a` is empty.
     ///
-    pub def head(a: Array[a, r]): Option[a] \ r =
+    pub def head(a: Array[a, r]): Option[a] \ Read[r] =
         if (length(a) > 0) Some(get(0, a)) else None
 
     ///
@@ -236,14 +236,14 @@ pub mod Array {
     ///
     /// Returns `None` if `a` is empty.
     ///
-    pub def last(a: Array[a, r]): Option[a] \ r =
+    pub def last(a: Array[a, r]): Option[a] \ Read[r] =
         let len = length(a);
         if (len > 0) Some(get(len - 1, a)) else None
 
     ///
     /// Return a new array, appending the elements `b` to elements of `a`.
     ///
-    pub def append(rc3: Region[r3], a: Array[a, r1], b: Array[a, r2]): Array[a, r3] \ { r1, r2, r3 } =
+    pub def append(rc3: Region[r3], a: Array[a, r1], b: Array[a, r2]): Array[a, r3] \ { Read[r1], Read[r2], Write[r3] } =
         let len1 = length(a);
         let len2 = length(b);
         if (len1 == 0)
@@ -257,7 +257,7 @@ pub mod Array {
     ///
     /// Returns `true` if and only if `a` contains the element `x`.
     ///
-    pub def memberOf(x: a, a: Array[a, r]): Bool \ r with Eq[a] =
+    pub def memberOf(x: a, a: Array[a, r]): Bool \ Read[r] with Eq[a] =
         exists(y -> y == x, a)
 
     ///
@@ -265,7 +265,7 @@ pub mod Array {
     ///
     /// Returns `None` if `a` is empty.
     ///
-    pub def minimum(a: Array[a, r]): Option[a] \ r with Order[a] =
+    pub def minimum(a: Array[a, r]): Option[a] \ Read[r] with Order[a] =
         reduceLeft(Order.min, a)
 
     ///
@@ -273,7 +273,7 @@ pub mod Array {
     ///
     /// Returns `None` if `a` is empty.
     ///
-    pub def minimumBy(cmp: (a, a) -> Comparison, a: Array[a, r]): Option[a] \ r =
+    pub def minimumBy(cmp: (a, a) -> Comparison, a: Array[a, r]): Option[a] \ Read[r] =
         reduceLeft(Order.minBy(cmp), a)
 
     ///
@@ -281,7 +281,7 @@ pub mod Array {
     ///
     /// Returns `None` if `a` is empty.
     ///
-    pub def maximum(a: Array[a, r]): Option[a] \ r with Order[a] =
+    pub def maximum(a: Array[a, r]): Option[a] \ Read[r] with Order[a] =
         reduceLeft(Order.max, a)
 
     ///
@@ -289,20 +289,20 @@ pub mod Array {
     ///
     /// Returns `None` if `a` is empty.
     ///
-    pub def maximumBy(cmp: (a, a) -> Comparison, a: Array[a, r]): Option[a] \ r =
+    pub def maximumBy(cmp: (a, a) -> Comparison, a: Array[a, r]): Option[a] \ Read[r] =
         reduceLeft(Order.maxBy(cmp), a)
 
     ///
     /// Alias for `indexOfLeft`
     ///
-    pub def indexOf(x: a, a: Array[a, r]): Option[Int32] \ r with Eq[a] =
+    pub def indexOf(x: a, a: Array[a, r]): Option[Int32] \ Read[r] with Eq[a] =
         indexOfLeft(x, a)
 
     ///
     /// Optionally returns the position of the first occurrence of `a` in `arr`
     /// searching from left to right.
     ///
-    pub def indexOfLeft(a: a, arr: Array[a, r]): Option[Int32] \ r with Eq[a] =
+    pub def indexOfLeft(a: a, arr: Array[a, r]): Option[Int32] \ Read[r] with Eq[a] =
         def loop(i) = {
             if (i >= length(arr))
                 -1
@@ -318,7 +318,7 @@ pub mod Array {
     /// Optionally returns the position of the first occurrence of `a` in `arr`
     /// searching from right to left.
     ///
-    pub def indexOfRight(a: a, arr: Array[a, r]): Option[Int32] \ r with Eq[a] =
+    pub def indexOfRight(a: a, arr: Array[a, r]): Option[Int32] \ Read[r] with Eq[a] =
         def loop(i) = {
             if (i < 0)
                 -1
@@ -333,7 +333,7 @@ pub mod Array {
     ///
     /// Return the positions of the all the occurrences of `a` in `arr`.
     ///
-    pub def indicesOf(a: a, arr: Array[a, r]): Vector[Int32] \ r with Eq[a] =
+    pub def indicesOf(a: a, arr: Array[a, r]): Vector[Int32] \ Read[r] with Eq[a] =
         findIndices(b -> a == b, arr)
 
     ///
@@ -344,13 +344,13 @@ pub mod Array {
     ///
     /// Alias for `findLeft`.
     ///
-    pub def find(f: a -> Bool \ ef, arr: Array[a, r]): Option[a] \ { ef, r } =
+    pub def find(f: a -> Bool \ ef, arr: Array[a, r]): Option[a] \ { ef, Read[r] } =
         findLeft(f, arr)
 
     ///
     /// Optionally returns the first element of `a` that satisfies the predicate `f` when searching from left to right.
     ///
-    pub def findLeft(f: a -> Bool \ ef, arr: Array[a, r]): Option[a] \ { ef, r } =
+    pub def findLeft(f: a -> Bool \ ef, arr: Array[a, r]): Option[a] \ { ef, Read[r] } =
         match findIndexOfLeft(f, arr) {
             case None    => None
             case Some(i) => Some(get(i, arr))
@@ -359,7 +359,7 @@ pub mod Array {
     ///
     /// Optionally returns the first element of `xs` that satisfies the predicate `f` when searching from right to left.
     ///
-    pub def findRight(f: a -> Bool \ ef, arr: Array[a, r]): Option[a] \ { ef, r } =
+    pub def findRight(f: a -> Bool \ ef, arr: Array[a, r]): Option[a] \ { ef, Read[r] } =
         match findIndexOfRight(x -> f(x), arr) {
             case None    => None
             case Some(i) => Some(get(i, arr))
@@ -370,7 +370,7 @@ pub mod Array {
     ///
     /// Returns `[]` if `b >= e`.
     ///
-    pub def range(rc: Region[r], b: Int32, e: Int32): Array[Int32, r] \ r =
+    pub def range(rc: Region[r], b: Int32, e: Int32): Array[Int32, r] \ Write[r] =
         if (b >= e)
             Array#{} @ rc
         else {
@@ -383,7 +383,7 @@ pub mod Array {
     ///
     /// Returns the empty array if `n <= 0`.
     ///
-    pub def repeat(rc: Region[r], n: Int32, x: a): Array[a, r] \ r =
+    pub def repeat(rc: Region[r], n: Int32, x: a): Array[a, r] \ Write[r] =
         if (n <= 0)
             Array#{} @ rc
         else
@@ -392,7 +392,7 @@ pub mod Array {
     ///
     /// Alias for `scanLeft`.
     ///
-    pub def scan(rc: Region[r], f: (b, a) -> b \ ef, s: b, arr: Array[a, r]): Array[b, r] \ { ef, r } =
+    pub def scan(rc: Region[r], f: (b, a) -> b \ ef, s: b, arr: Array[a, r]): Array[b, r] \ { ef, Read[r], Write[r] } =
         scanLeft(rc, f, s, arr)
 
     ///
@@ -400,7 +400,7 @@ pub mod Array {
     ///
     /// That is, the result is of the form: `[s , f(s, x1), f(f(s, x1), x2), ...]`.
     ///
-    pub def scanLeft(rc: Region[r], f: (b, a) -> b \ ef, s: b, arr: Array[a, r]): Array[b, r] \ { ef, r } =
+    pub def scanLeft(rc: Region[r], f: (b, a) -> b \ ef, s: b, arr: Array[a, r]): Array[b, r] \ { ef, Read[r], Write[r] } =
         let len = length(arr) + 1;
         let b = repeat(rc, len, s);
         def loop(i, acc) = {
@@ -420,7 +420,7 @@ pub mod Array {
     ///
     /// That is, the result is of the form: `[..., f(xn-1, f(xn, s)), f(xn, s), s]`.
     ///
-    pub def scanRight(rc: Region[r], f: (a, b) -> b \ ef, s: b, a: Array[a, r]): Array[b, r] \ { ef, r } =
+    pub def scanRight(rc: Region[r], f: (a, b) -> b \ ef, s: b, a: Array[a, r]): Array[b, r] \ { ef, Read[r], Write[r] } =
         let len = length(a);
         let b = repeat(rc, len + 1, s);
         def loop(i, acc) = {
@@ -438,14 +438,14 @@ pub mod Array {
     ///
     /// Returns the result of applying `f` to every element in `a`.
     ///
-    pub def map(rc1: Region[r1], f: a -> b \ ef, a: Array[a, r]): Array[b, r1] \ { ef, r, r1 } =
+    pub def map(rc1: Region[r1], f: a -> b \ ef, a: Array[a, r]): Array[b, r1] \ { ef, Read[r], Write[r1] } =
         let len = length(a);
         init(rc1, i -> f(get(i, a)), len)
 
     ///
     /// Apply `f` to every element in array `arr`. Array `arr` is mutated.
     ///
-    pub def transform(f: a -> a \ ef, arr: Array[a, r]): Unit \ { ef, r } =
+    pub def transform(f: a -> a \ ef, arr: Array[a, r]): Unit \ { ef, Read[r], Write[r] } =
         let len = length(arr);
         def loop(i) = {
             if (i >= len)
@@ -462,14 +462,14 @@ pub mod Array {
     ///
     /// That is, the result is of the form: `[ f(0, a[0]), f(1, a[1]), ... ]`.
     ///
-    pub def mapWithIndex(rc1: Region[r1], f: (Int32, a) -> b \ ef, a: Array[a, r]): Array[b, r1] \ { ef, r, r1 } =
+    pub def mapWithIndex(rc1: Region[r1], f: (Int32, a) -> b \ ef, a: Array[a, r]): Array[b, r1] \ { ef, Read[r], Write[r1] } =
         let len = length(a);
         init(rc1, i -> f(i, get(i, a)), len)
 
     ///
     /// Apply `f` to every element in array `a` along with that element's index. Array `a` is mutated.
     ///
-    pub def transformWithIndex(f: (Int32, a) -> a \ ef, arr: Array[a, r]): Unit \ { ef, r } =
+    pub def transformWithIndex(f: (Int32, a) -> a \ ef, arr: Array[a, r]): Unit \ { ef, Read[r], Write[r] } =
         let len = length(arr);
         def loop(i) = {
             if (i >= len)
@@ -484,14 +484,14 @@ pub mod Array {
     ///
     /// Returns the result of applying `f` to every element in `a` and concatenating the results.
     ///
-    pub def flatMap(rc1: Region[r1], f: a -> Array[b, r1] \ ef, a: Array[a, r]): Array[b, r1] \ { ef, r, r1 } =
+    pub def flatMap(rc1: Region[r1], f: a -> Array[b, r1] \ ef, a: Array[a, r]): Array[b, r1] \ { ef, Read[r], Read[r1], Write[r1] } =
         let len = length(a);
         init(rc1, i -> f(get(i, a)), len) |> flatten(rc1)
 
     ///
     /// Reverse the array `arr`, mutating it in place.
     ///
-    pub def reverse(arr: Array[a, r]): Unit \ r =
+    pub def reverse(arr: Array[a, r]): Unit \ Read[r] + Write[r] =
         let len = length(arr);
         let halflen = len / 2;
         def loop(i, j) = {
@@ -510,7 +510,7 @@ pub mod Array {
     ///
     /// Rotate the contents of array `arr` by `n` steps to the left.
     ///
-    pub def rotateLeft(rc2: Region[r2], n: Int32, arr: Array[a, r1]): Array[a, r2] \ { r1, r2 } =
+    pub def rotateLeft(rc2: Region[r2], n: Int32, arr: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         let len = length(arr);
         if (len < 1)
             Array#{} @ rc2
@@ -526,7 +526,7 @@ pub mod Array {
     ///
     /// This is an explicit helper to avoid code duplication.
     ///
-    def rotateLeftHelper(rc2: Region[r2], n: Int32, arr: Array[a, r1]): Array[a, r2] \ { r1, r2 } =
+    def rotateLeftHelper(rc2: Region[r2], n: Int32, arr: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         let len = length(arr);
         let f = i -> { let i1 = n + i; get(i1 `Int32.remainder` len, arr) };
         init(rc2, f, len)
@@ -534,7 +534,7 @@ pub mod Array {
     ///
     /// Rotate the contents of array `arr` by `n` steps to the right.
     ///
-    pub def rotateRight(rc2: Region[r2], n: Int32, arr: Array[a, r1]): Array[a, r2] \ { r1, r2 } =
+    pub def rotateRight(rc2: Region[r2], n: Int32, arr: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         if (length(arr) < 1)
             Array#{} @ rc2
         else if (n < 0)
@@ -549,7 +549,7 @@ pub mod Array {
     ///
     /// This is an explicit helper to avoid code duplication.
     ///
-    def rotateRightHelper(rc2: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { r1, r2 } =
+    def rotateRightHelper(rc2: Region[r2], n: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         let len = length(a);
         let n1 = n `Int32.remainder` len;
         let start = len - n1;
@@ -561,7 +561,7 @@ pub mod Array {
     ///
     /// Returns a shallow copy of `a` if `i < 0` or `i > length(xs)-1`.
     ///
-    pub def update(rc1: Region[r1], i: Int32, x: a, a: Array[a, r]): Array[a, r1] \ { r, r1 } =
+    pub def update(rc1: Region[r1], i: Int32, x: a, a: Array[a, r]): Array[a, r1] \ { Read[r], Write[r1] } =
         let len = length(a);
         let f = ix -> if (ix == i) x else get(ix, a);
         init(rc1, f, len)
@@ -569,7 +569,7 @@ pub mod Array {
     ///
     /// Replace every occurrence of `src` by `dst` in the array `a`, mutating it in place.
     ///
-    pub def replace(src: {src = a}, dst: {dst = a}, a: Array[a, r]): Unit \ r with Eq[a] =
+    pub def replace(src: {src = a}, dst: {dst = a}, a: Array[a, r]): Unit \ Read[r] + Write[r] with Eq[a] =
         transform(e -> if (e == src#src) dst#dst else e, a)
 
     ///
@@ -579,7 +579,7 @@ pub mod Array {
     /// If `a` becomes depleted then no further patching is done.
     /// If patching occurs at index `i+j` in `b`, then the element at index `j` in `a` is used.
     ///
-    pub def patch(i: Int32, n: Int32, a: Array[a, r1], b: Array[a, r2]): Unit \ { r1, r2 } = region rc3 {
+    pub def patch(i: Int32, n: Int32, a: Array[a, r1], b: Array[a, r2]): Unit \ { Read[r1], Write[r2] } = region rc3 {
         let len1 = length(a);
         let size = if (n > len1) len1 else n;
         let sub = copyOfRange(rc3, 0, size, a);
@@ -589,7 +589,7 @@ pub mod Array {
     ///
     /// Returns `a` with `x` inserted between every two adjacent elements.
     ///
-    pub def intersperse(rc1: Region[r1], x: a, a: Array[a, r]): Array[a, r1] \ { r, r1 } =
+    pub def intersperse(rc1: Region[r1], x: a, a: Array[a, r]): Array[a, r1] \ { Read[r], Write[r1] } =
         let len1 = length(a);
         let len2 = len1 + len1 - 1;
         if (len2 <= 0)
@@ -604,7 +604,7 @@ pub mod Array {
     ///
     /// Returns the concatenation of the elements in `arrs` with the elements of `sep` inserted between every two adjacent elements.
     ///
-    pub def intercalate(rc1: Region[r1], sep: Array[a, r], arrs: Array[Array[a, r], r]): Array[a, r1] \ { r, r1 } =
+    pub def intercalate(rc1: Region[r1], sep: Array[a, r], arrs: Array[Array[a, r], r]): Array[a, r1] \ { Read[r], Read[r1], Write[r1] } =
         let count = length(arrs);
         let sepLength = length(sep);
         let sepCount = if (count < 2) 0 else count - 1;
@@ -636,7 +636,7 @@ pub mod Array {
     ///
     /// Helper function for `intercalate` which needs to do successive writing.
     ///
-    def arrayWrites(pos: Int32, sub: Array[a, r1], out: Array[a, r2]): Int32 \ { r1, r2 } =
+    def arrayWrites(pos: Int32, sub: Array[a, r1], out: Array[a, r2]): Int32 \ { Read[r1], Write[r2] } =
         updateSequence(pos, sub, out);
         pos + length(sub)
 
@@ -645,7 +645,7 @@ pub mod Array {
     ///
     /// Helper function for `intercalate` and `flatten`.
     ///
-    def sumLengths(arrs: Array[Array[a, r1], r2]): Int32 \ r2 =
+    def sumLengths(arrs: Array[Array[a, r1], r2]): Int32 \ Read[r2] =
         foldLeft((acc, a) -> acc + length(a), 0, arrs)
 
     ///
@@ -653,7 +653,7 @@ pub mod Array {
     ///
     /// Helper function for `intercalate` and `flatten`.
     ///
-    def headArrays(arrs: Array[Array[a, r1], r2]): Option[a] \ { r1, r2 } =
+    def headArrays(arrs: Array[Array[a, r1], r2]): Option[a] \ { Read[r1], Read[r2] } =
         let len = length(arrs);
         def loop(i) = {
             if (i >= len)
@@ -671,7 +671,7 @@ pub mod Array {
     ///
     /// Returns `a` if the dimensions of the elements of `a` are mismatched.
     ///
-    pub def transpose(rc3: Region[r3], a: Array[Array[a, r1], r2]): Array[Array[a, r3], r3] \ { r1, r2, r3 } =
+    pub def transpose(rc3: Region[r3], a: Array[Array[a, r1], r2]): Array[Array[a, r3], r3] \ { Read[r1], Read[r2], Write[r3] } =
         let ilen = length(a);
         if (ilen == 0)
             Array#{} @ rc3
@@ -687,13 +687,13 @@ pub mod Array {
     ///
     /// Helper function for `transpose`.
     ///
-    def uniformHelper(a: Array[Array[a, r1], r2], l: Int32): Bool \ r2 =
+    def uniformHelper(a: Array[Array[a, r1], r2], l: Int32): Bool \ Read[r2] =
         exists(x -> length(x) != l, a)
 
     ///
     /// Returns `true` if and only if `a1` is a prefix of `a2`.
     ///
-    pub def isPrefixOf(a1: Array[a, r1], a2: Array[a, r2]): Bool \ { r1, r2 } with Eq[a] =
+    pub def isPrefixOf(a1: Array[a, r1], a2: Array[a, r2]): Bool \ { Read[r1], Read[r2] } with Eq[a] =
         let len1 = length(a1);
         if (len1 > length(a2))
             false
@@ -711,7 +711,7 @@ pub mod Array {
     ///
     /// Returns `true` if and only if `a1` is an infix of `a2`.
     ///
-    pub def isInfixOf(a1: Array[a, r1], a2: Array[a, r2]): Bool \ { r1, r2 } with Eq[a] =
+    pub def isInfixOf(a1: Array[a, r1], a2: Array[a, r2]): Bool \ { Read[r1], Read[r2] } with Eq[a] =
         let len1 = length(a1);
         let len2 = length(a2);
         if (len1 > len2)
@@ -726,7 +726,7 @@ pub mod Array {
     ///
     /// Precondition: len1 (length of a1) > 0
     ///
-    def isInfixOfSearch(a1: Array[a, r1], a2: Array[a, r2], len1: Int32, len2: Int32, j: Int32): Bool \ { r1, r2 } with Eq[a] =
+    def isInfixOfSearch(a1: Array[a, r1], a2: Array[a, r2], len1: Int32, len2: Int32, j: Int32): Bool \ { Read[r1], Read[r2] } with Eq[a] =
         if (j >= len2)
             false
         else if (get(0, a1) == get(j, a2))
@@ -737,7 +737,7 @@ pub mod Array {
     ///
     /// Helper function for `isInfixOf` - a1 has started matching, scan to see if it all matches.
     ///
-    def isInfixOfCheck(a1: Array[a, r1], a2: Array[a, r2], len1: Int32, len2: Int32, i: Int32, j: Int32): Bool \ { r1, r2 } with Eq[a] =
+    def isInfixOfCheck(a1: Array[a, r1], a2: Array[a, r2], len1: Int32, len2: Int32, i: Int32, j: Int32): Bool \ { Read[r1], Read[r2] } with Eq[a] =
         if (i >= len1)
             // a1 exhausted, so success
             true
@@ -752,7 +752,7 @@ pub mod Array {
     ///
     /// Returns `true` if and only if `a1` is a suffix of `a2`.
     ///
-    pub def isSuffixOf(a1: Array[a, r1], a2: Array[a, r2]): Bool \ { r1, r2 } with Eq[a] =
+    pub def isSuffixOf(a1: Array[a, r1], a2: Array[a, r2]): Bool \ { Read[r1], Read[r2] } with Eq[a] =
         let len1 = length(a1);
         let len2 = length(a2);
         if (len1 > len2)
@@ -771,14 +771,14 @@ pub mod Array {
     ///
     /// Returns the result of applying `combine` to all the elements in `a`, using `empty` as the initial value.
     ///
-    pub def fold(arr: Array[a, r]): a \ r with Monoid[a] = foldLeft(Monoid.combine, Monoid.empty(), arr)
+    pub def fold(arr: Array[a, r]): a \ Read[r] with Monoid[a] = foldLeft(Monoid.combine, Monoid.empty(), arr)
 
     ///
     /// Applies `f` to a start value `s` and all elements in `a` going from left to right.
     ///
     /// That is, the result is of the form: `f(...f(f(s, a[0]), a[1])..., xn)`.
     ///
-    pub def foldLeft(f: (b, a) -> b \ ef, s: b, arr: Array[a, r]): b \ { ef, r } =
+    pub def foldLeft(f: (b, a) -> b \ ef, s: b, arr: Array[a, r]): b \ { ef, Read[r] } =
         let len = length(arr);
         def loop(i, acc) = {
             if (i >= len)
@@ -793,7 +793,7 @@ pub mod Array {
     ///
     /// That is, the result is of the form: `f(a[0], ...f(a[n-1], f(a[n], s))...)`.
     ///
-    pub def foldRight(f: (a, b) -> b \ ef, s: b, arr: Array[a, r]): b \ { ef, r } =
+    pub def foldRight(f: (a, b) -> b \ ef, s: b, arr: Array[a, r]): b \ { ef, Read[r] } =
         def loop(i, acc) = {
             if (i < 0)
                 acc
@@ -805,7 +805,7 @@ pub mod Array {
     ///
     /// Returns the result of mapping each element and combining the results.
     ///
-    pub def foldMap(f: a -> b \ ef, arr: Array[a, r]): b \ { ef, r } with Monoid[b] =
+    pub def foldMap(f: a -> b \ ef, arr: Array[a, r]): b \ { ef, Read[r] } with Monoid[b] =
         foldLeft((acc, x) -> Monoid.combine(acc, f(x)), Monoid.empty(), arr)
 
     ///
@@ -813,7 +813,7 @@ pub mod Array {
     ///
     /// Returns `None` if `a` is empty.
     ///
-    pub def reduceLeft(f: (a, a) -> a \ ef, a: Array[a, r]): Option[a] \ { ef, r } =
+    pub def reduceLeft(f: (a, a) -> a \ ef, a: Array[a, r]): Option[a] \ { ef, Read[r] } =
         let len = length(a);
         def loop(i, acc) = {
             if (i >= len)
@@ -831,7 +831,7 @@ pub mod Array {
     ///
     /// Returns `None` if `arr` is empty.
     ///
-    pub def reduceRight(f: (a, a) -> a \ ef, arr: Array[a, r]): Option[a] \ { ef, r } =
+    pub def reduceRight(f: (a, a) -> a \ ef, arr: Array[a, r]): Option[a] \ { ef, Read[r] } =
         let len = length(arr);
         def loop(i, acc) = {
             if (i < 0)
@@ -847,25 +847,25 @@ pub mod Array {
     ///
     /// Returns the number of elements in `a` that satisfy the predicate `f`.
     ///
-    pub def count(f: a -> Bool \ ef, a: Array[a, r]): Int32 \ { ef, r } =
+    pub def count(f: a -> Bool \ ef, a: Array[a, r]): Int32 \ { ef, Read[r] } =
         foldLeft((b, x) -> if (f(x)) b + 1 else b, 0, a)
 
     ///
     /// Returns the sum of all elements in the array `a`.
     ///
-    pub def sum(a: Array[Int32, r]): Int32 \ r =
+    pub def sum(a: Array[Int32, r]): Int32 \ Read[r] =
         foldLeft((+), 0, a)
 
     ///
     /// Returns the sum of all elements in the array `a` according to the function `f`.
     ///
-    pub def sumWith(f: a -> Int32 \ ef, a: Array[a, r]): Int32 \ { ef, r } =
+    pub def sumWith(f: a -> Int32 \ ef, a: Array[a, r]): Int32 \ { ef, Read[r] } =
         foldLeft((acc, x) -> acc + f(x), 0, a)
 
     ///
     /// Returns the concatenation of the arrays of in the array `arrs`.
     ///
-    pub def flatten(rc1: Region[r1], arrs: Array[Array[a, r], r]): Array[a, r1] \ { r, r1 } =
+    pub def flatten(rc1: Region[r1], arrs: Array[Array[a, r], r]): Array[a, r1] \ { Read[r], Read[r1], Write[r1] } =
         let len = sumLengths(arrs);
         match headArrays(arrs) {
             case None => Array#{} @ rc1
@@ -881,7 +881,7 @@ pub mod Array {
     ///
     /// Returns `false` if `arr` is empty.
     ///
-    pub def exists(f: a -> Bool \ ef, arr: Array[a, r]): Bool \ { ef, r } =
+    pub def exists(f: a -> Bool \ ef, arr: Array[a, r]): Bool \ { ef, Read[r] } =
         let len = length(arr);
         def loop(i) = {
             if (i >= len)
@@ -898,7 +898,7 @@ pub mod Array {
     ///
     /// Returns `true` if `arr` is empty.
     ///
-    pub def forAll(f: a -> Bool \ ef, arr: Array[a, r]): Bool \ { ef, r } =
+    pub def forAll(f: a -> Bool \ ef, arr: Array[a, r]): Bool \ { ef, Read[r] } =
         let len = length(arr);
         def loop(i) = {
             if (i >= len)
@@ -913,7 +913,7 @@ pub mod Array {
     ///
     /// Returns an array of every element in `arr` that satisfies the predicate `f`.
     ///
-    pub def filter(rc1: Region[r1], f: a -> Bool \ ef, arr: Array[a, r]): Array[a, r1] \ { ef, r, r1 } =
+    pub def filter(rc1: Region[r1], f: a -> Bool \ ef, arr: Array[a, r]): Array[a, r1] \ { ef, Read[r], Read[r1], Write[r1] } =
         let len = length(arr);
         if (len < 1) {
             Array#{} @ rc1
@@ -942,7 +942,7 @@ pub mod Array {
     /// `a1` contains all elements of `a` that satisfy the predicate `f`.
     /// `a2` contains all elements of `a` that do not satisfy the predicate `f`.
     ///
-    pub def partition(rc1: Region[r1], rc2: Region[r2], f: a -> Bool \ ef, a: Array[a, r]): (Array[a, r1], Array[a, r2]) \ { ef, r, r1, r2 } =
+    pub def partition(rc1: Region[r1], rc2: Region[r2], f: a -> Bool \ ef, a: Array[a, r]): (Array[a, r1], Array[a, r2]) \ { ef, Read[r], Write[r1], Write[r2] } =
         let step = {
             x -> match (a1, a2) ->
                 if (f(x)) (x :: a1, a2) else (a1, x :: a2)
@@ -956,7 +956,7 @@ pub mod Array {
     /// `a1` is the longest prefix of `a` that satisfies the predicate `f`.
     /// `a2` is the remainder of `a`.
     ///
-    pub def span(rc1: Region[r1], rc2: Region[r2], f: a -> Bool \ ef, a: Array[a, r]): (Array[a, r1], Array[a, r2]) \ { ef, r, r1, r2 } =
+    pub def span(rc1: Region[r1], rc2: Region[r2], f: a -> Bool \ ef, a: Array[a, r]): (Array[a, r1], Array[a, r2]) \ { ef, Read[r], Write[r1], Write[r2] } =
         match findIndexOfLeft(x -> not (f(x)), a) {
             case None    => (takeLeft(rc1, length(a), a), Array#{} @ rc2)
             case Some(i) => (takeLeft(rc1, i, a), dropLeft(rc2, i, a))
@@ -965,7 +965,7 @@ pub mod Array {
     ///
     /// Alias for `dropLeft`.
     ///
-    pub def drop(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { r, r1 } =
+    pub def drop(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { Read[r], Write[r1] } =
         dropLeft(rc1, n, a)
 
     ///
@@ -973,7 +973,7 @@ pub mod Array {
     ///
     /// Returns `[]` if `n > length(a)`.
     ///
-    pub def dropLeft(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { r, r1 } =
+    pub def dropLeft(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { Read[r], Write[r1] } =
         let len = length(a);
         if (n > len)
             Array#{} @ rc1
@@ -987,7 +987,7 @@ pub mod Array {
     ///
     /// Returns `[]` if `n > length(a)`.
     ///
-    pub def dropRight(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { r, r1 } =
+    pub def dropRight(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { Read[r], Write[r1] } =
         let len = length(a);
         if (n >= len)
             Array#{} @ rc1
@@ -999,13 +999,13 @@ pub mod Array {
     ///
     /// Alias for `dropWhileLeft`.
     ///
-    pub def dropWhile(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, r, r1 } =
+    pub def dropWhile(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, Read[r], Write[r1] } =
         dropWhileLeft(rc1, f, a)
 
     ///
     /// Returns copy of array `a` without the longest prefix that satisfies the predicate `f`.
     ///
-    pub def dropWhileLeft(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, r, r1 } =
+    pub def dropWhileLeft(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, Read[r], Write[r1] } =
         match findIndexOfLeft(x -> not (f(x)), a) {
             case None    => Array#{} @ rc1
             case Some(i) => dropLeft(rc1, i, a)
@@ -1014,7 +1014,7 @@ pub mod Array {
     ///
     /// Returns copy of array `a` without the longest suffix that satisfies the predicate `f`.
     ///
-    pub def dropWhileRight(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, r, r1 } =
+    pub def dropWhileRight(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, Read[r], Write[r1] } =
         match findIndexOfRight(x -> not (f(x)), a) {
             case None    => Array#{} @ rc1
             case Some(i) => copyOfRange(rc1, 0, i + 1, a)
@@ -1023,7 +1023,7 @@ pub mod Array {
     ///
     /// Alias for `takeLeft`.
     ///
-    pub def take(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { r, r1 } =
+    pub def take(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { Read[r], Write[r1] } =
         takeLeft(rc1, n, a)
 
     ///
@@ -1031,7 +1031,7 @@ pub mod Array {
     ///
     /// Returns `a` if `n > length(xs)`.
     ///
-    pub def takeLeft(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { r, r1 } =
+    pub def takeLeft(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { Read[r], Write[r1] } =
         if (n <= 0)
             Array#{} @ rc1
         else {
@@ -1045,7 +1045,7 @@ pub mod Array {
     ///
     /// Returns `a` if `n > length(xs)`.
     ///
-    pub def takeRight(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { r, r1 } =
+    pub def takeRight(rc1: Region[r1], n: Int32, a: Array[a, r]): Array[a, r1] \ { Read[r], Write[r1] } =
         if (n <= 0)
             Array#{} @ rc1
         else {
@@ -1057,13 +1057,13 @@ pub mod Array {
     ///
     /// Alias for `takeWhileLeft`.
     ///
-    pub def takeWhile(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, r, r1 } =
+    pub def takeWhile(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, Read[r], Write[r1] } =
         takeWhileLeft(rc1, f, a)
 
     ///
     /// Returns the longest prefix of `a` that satisfies the predicate `f`.
     ///
-    pub def takeWhileLeft(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, r, r1 } =
+    pub def takeWhileLeft(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, Read[r], Write[r1] } =
         match findIndexOfLeft(x -> not (f(x)), a) {
             case None    => copyOfRange(rc1, 0, length(a), a)
             case Some(i) => takeLeft(rc1, i, a)
@@ -1072,7 +1072,7 @@ pub mod Array {
     ///
     /// Returns the longest suffix of `a` that satisfies the predicate `f`.
     ///
-    pub def takeWhileRight(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, r, r1 } =
+    pub def takeWhileRight(rc1: Region[r1], f: a -> Bool \ ef, a: Array[a, r]): Array[a, r1] \ { ef, Read[r], Write[r1] } =
         match findIndexOfRight(x -> not (f(x)), a) {
             case None    => copyOfRange(rc1, 0, length(a), a)
             case Some(i) => copyOfRange(rc1, i + 1, length(a), a)
@@ -1086,7 +1086,7 @@ pub mod Array {
     ///
     /// The function `f` must be pure and define an equivalence relation.
     ///
-    pub def groupWith(rc1: Region[r1], f: (a, a) -> Bool, a: Array[a, r2]): Array[Array[a, r1], r1] \ { r2, r1 } =
+    pub def groupWith(rc1: Region[r1], f: (a, a) -> Bool, a: Array[a, r2]): Array[Array[a, r1], r1] \ { Read[r2], Write[r1] } =
         let xs = toList(a);
         groupByHelper(rc1, f, xs, Nil) |> List.toArray(rc1)
 
@@ -1097,13 +1097,13 @@ pub mod Array {
     /// A subarray is created by iterating through the remaining elements of `a` from left to right and adding an
     /// element to the subarray if and only if doing so creates no conflicts with the elements already in the subarray.
     ///
-    pub def groupBy(rc1: Region[r2], f: a -> b, a: Array[a, r1]): Array[Array[a, r2], r2] \ { r1, r2 } with Eq[b] =
+    pub def groupBy(rc1: Region[r2], f: a -> b, a: Array[a, r1]): Array[Array[a, r2], r2] \ { Read[r1], Write[r2] } with Eq[b] =
         groupWith(rc1, Eq.eq `on` f, a)
 
     ///
     /// Helper function for `groupWith`.
     ///
-    def groupByHelper(rc: Region[r], f: (a, a) -> Bool, xs: List[a], ac: List[Array[a, r]]): List[Array[a, r]] \ r = match xs {
+    def groupByHelper(rc: Region[r], f: (a, a) -> Bool, xs: List[a], ac: List[Array[a, r]]): List[Array[a, r]] \ Write[r] = match xs {
         case Nil => List.reverse(ac)
         case x :: rs =>
             let (rc1, rc2) = extractHelper(rc, f, rs, Nel.singleton(x), Nil);
@@ -1113,7 +1113,7 @@ pub mod Array {
     ///
     /// Helper function for `groupWith`.
     ///
-    def extractHelper(rc: Region[r], f: (a, a) -> Bool, xs: List[a], ps: Nel[a], ns: List[a]): (Array[a, r], List[a]) \ r = match xs {
+    def extractHelper(rc: Region[r], f: (a, a) -> Bool, xs: List[a], ps: Nel[a], ns: List[a]): (Array[a, r], List[a]) \ Write[r] = match xs {
         case Nil => {
             let a = Nel.reverse(ps);
             (Nel.toArray(rc, a), List.reverse(ns))
@@ -1131,7 +1131,7 @@ pub mod Array {
     ///
     /// If either `a` or `b` becomes depleted, then no further elements are added to the resulting array.
     ///
-    pub def zip(rc3: Region[r3], a: Array[a, r1], b: Array[b, r2]): Array[(a, b), r3] \ { r1, r2, r3 } =
+    pub def zip(rc3: Region[r3], a: Array[a, r1], b: Array[b, r2]): Array[(a, b), r3] \ { Read[r1], Read[r2], Write[r3] } =
         let len = Int32.min(length(a), length(b));
         init(rc3, i -> (get(i, a), get(i, b)), len)
 
@@ -1141,7 +1141,7 @@ pub mod Array {
     ///
     /// If either `a` or `b` becomes depleted, then no further elements are added to the resulting array.
     ///
-    pub def zipWith(rc3: Region[r3], f: (a, b) -> c \ ef, a: Array[a, r1], b: Array[b, r2]): Array[c, r3] \ { ef, r1, r2, r3 } =
+    pub def zipWith(rc3: Region[r3], f: (a, b) -> c \ ef, a: Array[a, r1], b: Array[b, r2]): Array[c, r3] \ { ef, Read[r1], Read[r2], Write[r3] } =
         let len = Int32.min(length(a), length(b));
         init(rc3, i -> f(get(i, a), get(i, b)), len)
 
@@ -1149,7 +1149,7 @@ pub mod Array {
     /// Returns a pair of arrays, the first containing all first components in `a`
     /// and the second containing all second components in `a`.
     ///
-    pub def unzip(rc1: Region[r1], rc2: Region[r2], a: Array[(a, b), r3]): (Array[a, r1], Array[b, r2]) \ { r1, r2, r3 } =
+    pub def unzip(rc1: Region[r1], rc2: Region[r2], a: Array[(a, b), r3]): (Array[a, r1], Array[b, r2]) \ { Write[r1], Write[r2], Read[r3] } =
         let len = length(a);
         if (len <= 0)
             (Array#{} @ rc1, Array#{} @ rc2)
@@ -1173,14 +1173,14 @@ pub mod Array {
     ///
     /// Alias for `foldLeft2`.
     ///
-    pub def fold2(f: (c, a, b) -> c \ ef, c: c, a: Array[a, r1], b: Array[b, r2]): c \ { ef, r1, r2 } =
+    pub def fold2(f: (c, a, b) -> c \ ef, c: c, a: Array[a, r1], b: Array[b, r2]): c \ { ef, Read[r1], Read[r2] } =
         foldLeft2(f, c, a, b)
 
     ///
     /// Accumulates the result of applying `f` pairwise to the elements of `a` and `b`
     /// starting with the initial value `c` and going from left to right.
     ///
-    pub def foldLeft2(f: (c, a, b) -> c \ ef, c: c, a: Array[a, r1], b: Array[b, r2]): c \ { ef, r1, r2 } =
+    pub def foldLeft2(f: (c, a, b) -> c \ ef, c: c, a: Array[a, r1], b: Array[b, r2]): c \ { ef, Read[r1], Read[r2] } =
         let lena = length(a);
         let lenb = length(b);
         def loop(i, acc) = {
@@ -1195,7 +1195,7 @@ pub mod Array {
     /// Accumulates the result of applying `f` pairwise to the elements of `a` and `b`
     /// starting with the initial value `c` and going from right to left.
     ///
-    pub def foldRight2(f: (a, b, c) -> c \ ef, c: c, a: Array[a, r1], b: Array[b, r2]): c \ { ef, r1, r2 } =
+    pub def foldRight2(f: (a, b, c) -> c \ ef, c: c, a: Array[a, r1], b: Array[b, r2]): c \ { ef, Read[r1], Read[r2] } =
         def loop(i, j, acc) = {
             if (i < 0 or j < 0)
                 acc
@@ -1209,7 +1209,7 @@ pub mod Array {
     ///
     /// Collects the results of applying the partial function `f` to every element in `a`.
     ///
-    pub def filterMap(rc1: Region[r1], f: a -> Option[b] \ ef, a: Array[a, r]): Array[b, r1] \ { ef, r, r1 } =
+    pub def filterMap(rc1: Region[r1], f: a -> Option[b] \ ef, a: Array[a, r]): Array[b, r1] \ { ef, Read[r], Write[r1] } =
         foldRight(
             (x, xs) -> match f(x) {
                 case None    => xs
@@ -1225,7 +1225,7 @@ pub mod Array {
     ///
     /// Returns `None` if every element of `xs` is `None`.
     ///
-    pub def findMap(f: a -> Option[b] \ ef, a: Array[a, r]): Option[b] \ { ef, r } =
+    pub def findMap(f: a -> Option[b] \ ef, a: Array[a, r]): Option[b] \ { ef, Read[r] } =
         let len = length(a);
         def loop(i) = {
             if (i >= len)
@@ -1242,7 +1242,7 @@ pub mod Array {
     ///
     /// Returns the array `a` as a set.
     ///
-    pub def toSet(a: Array[a, r]): Set[a] \ r with Order[a] =
+    pub def toSet(a: Array[a, r]): Set[a] \ Read[r] with Order[a] =
         foldRight(Set.insert, Set.empty(), a)
 
     ///
@@ -1251,19 +1251,19 @@ pub mod Array {
     /// If `xs` contains multiple mappings with the same key, `toMap` does not
     /// make any guarantees about which mapping will be in the resulting map.
     ///
-    pub def toMap(a: Array[(a, b), r]): Map[a, b] \ r with Order[a] =
+    pub def toMap(a: Array[(a, b), r]): Map[a, b] \ Read[r] with Order[a] =
         foldRight((x, m) -> Map.insert(fst(x), snd(x), m), Map.empty(), a)
 
     ///
     /// Alias for `findIndexOfLeft`.
     ///
-    pub def findIndexOf(f: a -> Bool \ ef, a: Array[a, r]): Option[Int32] \ { ef, r } =
+    pub def findIndexOf(f: a -> Bool \ ef, a: Array[a, r]): Option[Int32] \ { ef, Read[r] } =
         findIndexOfLeft(f, a)
 
     ///
     /// Optionally returns the position of the first element in `x` satisfying `f`.
     ///
-    pub def findIndexOfLeft(f: a -> Bool \ ef, a: Array[a, r]): Option[Int32] \ { ef, r } =
+    pub def findIndexOfLeft(f: a -> Bool \ ef, a: Array[a, r]): Option[Int32] \ { ef, Read[r] } =
         let len = length(a);
         if (len < 1)
             None
@@ -1284,7 +1284,7 @@ pub mod Array {
     /// Optionally returns the position of the first element in `a` satisfying `f`
     /// searching from right to left.
     ///
-    pub def findIndexOfRight(f: a -> Bool \ ef, a: Array[a, r]): Option[Int32] \ { ef, r } =
+    pub def findIndexOfRight(f: a -> Bool \ ef, a: Array[a, r]): Option[Int32] \ { ef, Read[r] } =
         let len = length(a);
         def loop(i) = {
             if (i < 0)
@@ -1300,7 +1300,7 @@ pub mod Array {
     ///
     /// Returns the positions of the all the elements in `a` satisfying `f`.
     ///
-    pub def findIndices(f: a -> Bool \ ef, a: Array[a, r]): Vector[Int32] \ { ef, r } = region rc {
+    pub def findIndices(f: a -> Bool \ ef, a: Array[a, r]): Vector[Int32] \ { ef, Read[r] } = region rc {
         let len = length(a);
         let l = MutList.empty(rc);
         def loop(i) = {
@@ -1318,7 +1318,7 @@ pub mod Array {
     ///
     /// Build an array of length `len` by applying `f` to the successive indices.
     ///
-    pub def init(rc: Region[r], f: Int32 -> a \ ef, len: Int32): Array[a, r] \ { ef, r } =
+    pub def init(rc: Region[r], f: Int32 -> a \ ef, len: Int32): Array[a, r] \ { ef, Write[r] } =
         if (len <= 0)
             Array#{} @ rc
         else {
@@ -1338,7 +1338,7 @@ pub mod Array {
     ///
     /// Returns `true` if arrays `a` and `b` have the same elements in the same order, i.e. are structurally equal.
     ///
-    pub def sameElements(a: Array[a, r1], b: Array[a, r2]): Bool \ { r1, r2 } with Eq[a] =
+    pub def sameElements(a: Array[a, r1], b: Array[a, r2]): Bool \ { Read[r1], Read[r2] } with Eq[a] =
         let alen = length(a);
         let blen = length(b);
         def loop(i) = {
@@ -1365,7 +1365,7 @@ pub mod Array {
     ///
     /// Apply the effectful function `f` to all the elements in the array `a`.
     ///
-    pub def forEach(f: a -> Unit \ ef, a: Array[a, r]): Unit \ { ef, r } =
+    pub def forEach(f: a -> Unit \ ef, a: Array[a, r]): Unit \ { ef, Read[r] } =
         let len = length(a);
         def loop(i) = {
             if (i >= len)
@@ -1380,7 +1380,7 @@ pub mod Array {
     ///
     /// Apply the effectful function `f` to all the elements in the array `a`.
     ///
-    pub def forEachWithIndex(f: (Int32, a) -> Unit \ ef, a: Array[a, r]): Unit \ { ef, r } =
+    pub def forEachWithIndex(f: (Int32, a) -> Unit \ ef, a: Array[a, r]): Unit \ { ef, Read[r] } =
         let len = length(a);
         def loop(i) = {
             if (i >= len)
@@ -1395,7 +1395,7 @@ pub mod Array {
     ///
     /// Update the mutable array `a` with the elements starting at index `i` replaced by `sub`.
     ///
-    pub def updateSequence(i: Int32, sub: Array[a, r1], a: Array[a, r2]): Unit \ { r1, r2 } =
+    pub def updateSequence(i: Int32, sub: Array[a, r1], a: Array[a, r2]): Unit \ { Read[r1], Write[r2] } =
         // The indices of `a` that `sub` covers. The elements of `a` are written, but never read.
         let begin = Int32.max(i, 0);
         let end = Int32.min(i + length(sub), length(a));
@@ -1413,14 +1413,14 @@ pub mod Array {
     /// Returns the concatenation of the string representation
     /// of each element in `a` with `sep` inserted between each element.
     ///
-    pub def join(sep: String, a: Array[a, r]): String \ r with ToString[a] =
+    pub def join(sep: String, a: Array[a, r]): String \ Read[r] with ToString[a] =
         joinWith(ToString.toString, sep, a)
 
     ///
     /// Returns the concatenation of the string representation
     /// of each element in `a` according to `f` with `sep` inserted between each element.
     ///
-    pub def joinWith(f: a -> String \ ef, sep: String, a: Array[a, r]): String \ { ef, r } = region rc {
+    pub def joinWith(f: a -> String \ ef, sep: String, a: Array[a, r]): String \ { ef, Read[r] } = region rc {
         use StringBuilder.append;
         let lastSep = String.length(sep);
         let sb = StringBuilder.empty(rc);
@@ -1436,7 +1436,7 @@ pub mod Array {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sort(a: Array[a, r]): Unit \ r with Order[a] =
+    pub def sort(a: Array[a, r]): Unit \ Read[r] + Write[r] with Order[a] =
         sortWith(Order.compare, a)
 
     ///
@@ -1447,7 +1447,7 @@ pub mod Array {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sortBy(f: a -> b, a: Array[a, r]): Unit \ r with Order[b] =
+    pub def sortBy(f: a -> b, a: Array[a, r]): Unit \ Read[r] + Write[r] with Order[b] =
         sortWith(Order.compare `on` f, a)
 
     ///
@@ -1458,7 +1458,7 @@ pub mod Array {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sortWith(cmp: (a, a) -> Comparison, a: Array[a, r]): Unit \ r =
+    pub def sortWith(cmp: (a, a) -> Comparison, a: Array[a, r]): Unit \ Read[r] + Write[r] =
         sortWithin(cmp, 0, length(a) - 1, a)
 
     ///
@@ -1470,7 +1470,7 @@ pub mod Array {
     ///
     /// The sort implementation is a Quicksort.
     ///
-    pub def sortWithin(cmp: (a, a) -> Comparison, lo: Int32, hi: Int32, a: Array[a, r]): Unit \ r =
+    pub def sortWithin(cmp: (a, a) -> Comparison, lo: Int32, hi: Int32, a: Array[a, r]): Unit \ Read[r] + Write[r] =
         if (lo >= hi)
             ()
         else {
@@ -1484,7 +1484,7 @@ pub mod Array {
     ///
     /// Precondition: `i` and `j` are within bounds.
     ///
-    pub def swap(i: Int32, j: Int32, a: Array[a, r]): Unit \ r =
+    pub def swap(i: Int32, j: Int32, a: Array[a, r]): Unit \ Read[r] + Write[r] =
         let x = get(i, a);
         let y = get(j, a);
         Array.put(y, i, a);
@@ -1493,7 +1493,7 @@ pub mod Array {
     ///
     /// Partition step of the Quicksort algorithm.
     ///
-    def quicksortPartition(cmp: (a, a) -> Comparison, a: Array[a, r], lo: Int32, hi: Int32): Int32 \ r =
+    def quicksortPartition(cmp: (a, a) -> Comparison, a: Array[a, r], lo: Int32, hi: Int32): Int32 \ Read[r] + Write[r] =
         let pivot = get(hi, a);
         let i = forWithAccum(
             lo,
@@ -1534,7 +1534,7 @@ pub mod Array {
     ///
     /// If `a` contains multiple `x`-values then the index of one of them will be returned.
     ///
-    pub def binarySearch(x: a, a: Array[a, r]): Option[Int32] \ r with Order[a] =
+    pub def binarySearch(x: a, a: Array[a, r]): Option[Int32] \ Read[r] with Order[a] =
         def f(lo, hi) = {
             if (lo <= hi) {
                 let mid = (lo + hi) `Int32.rightShift` 1; // Shifting by 1 is slightly faster than dividing by 2.
@@ -1559,15 +1559,15 @@ pub mod Array {
     ///   `dstPos + len` <= `length(dst)`.
     ///
     /// If `src` and `dst` refer to the same array the result will be as though the range was copied to a separate array before pasting to the `dst` array.
-    pub def copyInto(srcPos: {srcPos = Int32}, dstPos: {dstPos = Int32}, len: {len = Int32}, src: {src = Array[a, r1]}, dst: Array[a, r2]): Unit \ { r1, r2 } =
+    pub def copyInto(srcPos: {srcPos = Int32}, dstPos: {dstPos = Int32}, len: {len = Int32}, src: {src = Array[a, r1]}, dst: Array[a, r2]): Unit \ { Read[r1], Write[r2] } =
         let srcObj: Object = checked_cast(src#src);
         let dstObj: Object = checked_cast(dst);
-        unsafe IO as { r1, r2 } { System.arraycopy(srcObj, srcPos#srcPos, dstObj, dstPos#dstPos, len#len) }
+        unsafe IO as { Read[r1], Write[r2] } { System.arraycopy(srcObj, srcPos#srcPos, dstObj, dstPos#dstPos, len#len) }
 
     ///
     /// Returns a shallow copy of the array `a`.
     ///
-    pub def copy(rc: Region[r2], a: Array[a, r1]): Array[a, r2] \ { r1, r2 } =
+    pub def copy(rc: Region[r2], a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         copyOfRange(rc, 0, length(a), a)
 
     ///
@@ -1579,13 +1579,13 @@ pub mod Array {
     /// If the range is valid and greater than the length of `a`, the resulting array will have the length of the range
     /// and include the specified range of `a`.
     ///
-    pub def copyOfRange(rc: Region[r2], b: Int32, e: Int32, a: Array[a, r1]): Array[a, r2] \ { r1, r2 } =
+    pub def copyOfRange(rc: Region[r2], b: Int32, e: Int32, a: Array[a, r1]): Array[a, r2] \ { Read[r1], Write[r2] } =
         %%ARRAY_SLICE%%(rc, a, b, e)
 
     ///
     /// Shuffles `a` using a random permutation.
     ///
-    pub def shuffle(a: Array[a, r]): Unit \ { r, Shuffle } = {
+    pub def shuffle(a: Array[a, r]): Unit \ { Read[r], Write[r], Shuffle } = {
         let len = Array.length(a);
 
         // Compute a random permutation.
