@@ -93,7 +93,7 @@ pub mod BPlusTree.Lock {
         lock: Lock[r],
         onValid: Unit -> a \ ef1,
         onInvalid: Unit -> a \ ef2
-    ): a \ ef1 + ef2 + Read[r] =
+    ): a \ { ef1, ef2, Read[r] } =
         if (valid(stamp, lock))
             onValid()
         else
@@ -113,7 +113,7 @@ pub mod BPlusTree.Lock {
         lock: Lock[r],
         onValid: Unit -> a \ ef1,
         onInvalid: Unit -> a \ ef2
-    ): a \ ef1 + ef2 + Read[r] + Write[r] =
+    ): a \ { ef1, ef2, Read[r], Write[r] } =
         ifValidElseNoYield(
             stamp,
             lock,
@@ -135,7 +135,7 @@ pub mod BPlusTree.Lock {
     ///
     /// This operation is non-blocking.
     ///
-    pub def tryConvertToWrite(stamp: Int64, lock: Lock[r]): Int64 \ Read[r] + Write[r] =
+    pub def tryConvertToWrite(stamp: Int64, lock: Lock[r]): Int64 \ { Read[r], Write[r] } =
         let Lock(l) = lock;
         unsafe IO as { Read[r], Write[r] } { l.tryConvertToWriteLock(stamp) }
 
@@ -154,7 +154,7 @@ pub mod BPlusTree.Lock {
         lock: Lock[r],
         onWrite: Int64 -> a \ ef1,
         onInvalid: Unit -> a \ ef2
-    ): a \ ef1 + ef2 + Read[r] + Write[r] =
+    ): a \ { ef1, ef2, Read[r], Write[r] } =
         let writeStamp = tryConvertToWrite(stamp, lock);
         ifValidElse(writeStamp, lock, () -> onWrite(writeStamp), onInvalid)
 
@@ -192,7 +192,7 @@ pub mod BPlusTree.Lock {
     ///
     /// This operation is blocking.
     ///
-    pub def writeLock(lock: Lock[r]): Int64 \ Read[r] + Write[r] =
+    pub def writeLock(lock: Lock[r]): Int64 \ { Read[r], Write[r] } =
         let Lock(l) = lock;
         unsafe IO as { Read[r], Write[r] } { l.writeLock() }
 }

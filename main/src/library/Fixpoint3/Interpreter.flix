@@ -110,7 +110,7 @@ pub mod Fixpoint3.Interpreter {
         relSym: RelSym,
         search: Vector[Int32],
         tuples: BPlusTree[Tuple, Boxed, r]
-    ): Index[r] \ Read[r] + Write[r] =
+    ): Index[r] \ { Read[r], Write[r] } =
         if (BPlusTree.search(tuples) == search)
             tuples // We can simply use `tuples` as it has the correct order.
         else {
@@ -136,7 +136,7 @@ pub mod Fixpoint3.Interpreter {
     ///
     /// Executes the `RamProgram` in `fst(input)` using the `Boxing` in `snd(input)`.
     ///
-    pub def interpret(rc: Region[r], input: (RamProgram[r], Boxing[r])): (Database[r], Predicates) \ Read[r] + Write[r] =
+    pub def interpret(rc: Region[r], input: (RamProgram[r], Boxing[r])): (Database[r], Predicates) \ { Read[r], Write[r] } =
         let (program, boxing) = input;
         // Create `Indexes` from `program`.
         let RamProgram.Program(_, facts, _, (indexMap, posMap), _, _) = program;
@@ -171,7 +171,7 @@ pub mod Fixpoint3.Interpreter {
         db: Indexes[r],
         boxing: Boxing[r],
         program: RamProgram[r]
-    ): (Database[r], Predicates) \ Read[r] + Write[r] = match program {
+    ): (Database[r], Predicates) \ { Read[r], Write[r] } = match program {
         case RamProgram.Program(stmt, _, predState, (_, indexPos), (arities, constWrites), typeInfo) =>
             let minEnv = arities |> Vector.map(x -> Array.repeat(rc, x, Int64.minValue()));
             let maxEnv = arities |> Vector.map(x -> Array.repeat(rc, x, Int64.maxValue()));
@@ -202,7 +202,7 @@ pub mod Fixpoint3.Interpreter {
         indexPos: Map[(RelSym, Int32), Int32],
         predTrack: Predicates,
         typeInfo: TypeInformation
-    ): Database[r] \ Read[r] + Write[r] + IO =
+    ): Database[r] \ { Read[r], Write[r], IO } =
         let res = MutMap.empty(rc);
         foreach (relSym <- allFullRelSyms(predTrack)) {
             let innerMap = BPlusTree.empty(Static);
@@ -236,7 +236,7 @@ pub mod Fixpoint3.Interpreter {
         ctx: Context[r],
         parLevel: Int32,
         stmt: RamStmt
-    ): Unit \ Read[r] + Write[r] = match stmt {
+    ): Unit \ { Read[r], Write[r] } = match stmt {
         case RamStmt.Insert(relOp) =>
             evalOp(rc, ctx, parLevel, relOp)
         case RamStmt.MergeInto(srcIndex, dstIndex, Relational) =>
@@ -296,7 +296,7 @@ pub mod Fixpoint3.Interpreter {
     ///
     /// Purges and swaps of indexes in `db` cannot happen.
     ///
-    def evalOp(rc: Region[r], ctx: Context[r], parLevel: Int32, op: RelOp): Unit \ Read[r] + Write[r] =
+    def evalOp(rc: Region[r], ctx: Context[r], parLevel: Int32, op: RelOp): Unit \ { Read[r], Write[r] } =
         let (db, env, boxing) = ctx;
         match op {
             case RelOp.Search(tuplePos, searchIndex, _, Relational, writes, body) =>
@@ -419,7 +419,7 @@ pub mod Fixpoint3.Interpreter {
     ///
     /// After copying, only `db` and `boxing` are shared.
     ///
-    def copyCtx(rc: Region[r], ctx: Context[r]): Context[r] \ Read[r] + Write[r] = {
+    def copyCtx(rc: Region[r], ctx: Context[r]): Context[r] \ { Read[r], Write[r] } = {
         let (db, (minEnv, maxEnv, tupleEnv, latEnv), boxing) = ctx;
         let threadMinEnv = Vector.map(Array.copy(rc), minEnv);
         let threadMaxEnv = Vector.map(Array.copy(rc), maxEnv);
@@ -447,7 +447,7 @@ pub mod Fixpoint3.Interpreter {
         parLevel: Int32,
         t: Tuple,
         _: Boxed
-    ): Unit \ Read[r] + Write[r] =
+    ): Unit \ { Read[r], Write[r] } =
         let (_, env, _) = ctx;
         let (minEnv, maxEnv, tupleEnv, _) = env;
         bindTuple(t, writes, minEnv, maxEnv, tuplePos, tupleEnv);
@@ -474,7 +474,7 @@ pub mod Fixpoint3.Interpreter {
         parLevel: Int32,
         t: Tuple,
         ignored: Boxed
-    ): Unit \ Read[r] + Write[r] =
+    ): Unit \ { Read[r], Write[r] } =
         evalSearchOrQueryOp(rc, tuplePos, writes, body, copyCtx(rc, ctx), parLevel, t, ignored)
 
     ///
@@ -499,7 +499,7 @@ pub mod Fixpoint3.Interpreter {
         parLevel: Int32,
         t: Tuple,
         l: Boxed
-    ): Unit \ Read[r] + Write[r] =
+    ): Unit \ { Read[r], Write[r] } =
         let (_, env, _) = ctx;
         let (minEnv, maxEnv, tupleEnv, latEnv) = env;
         bindTuple(t, writes, minEnv, maxEnv, tuplePos, tupleEnv);
@@ -540,13 +540,13 @@ pub mod Fixpoint3.Interpreter {
         parLevel: Int32,
         t: Tuple,
         l: Boxed
-    ): Unit \ Read[r] + Write[r] =
+    ): Unit \ { Read[r], Write[r] } =
         evalSearchOrQueryOpLattice(rc, tuplePos, meetWith, bot, leq, glb, writes, body, copyCtx(rc, ctx), parLevel, t, l)
 
     ///
     /// Evaluates `terms` except the last term.
     ///
-    def evalTermsWithLat(ctx: Context[r], terms: Vector[RamTerm]): Tuple \ Read[r] + Write[r] =
+    def evalTermsWithLat(ctx: Context[r], terms: Vector[RamTerm]): Tuple \ { Read[r], Write[r] } =
         let (_, env, boxing) = ctx;
         let evalT = evalTerm(env, boxing);
         let len = Vector.length(terms);
@@ -555,7 +555,7 @@ pub mod Fixpoint3.Interpreter {
     ///
     /// Evaluate `boolExp` under context `ctx` and returns true iff `boolExp` is `true`.
     ///
-    def evalBoolExp(ctx: Context[r], boolExp: BoolExp): Bool \ Read[r] + Write[r] =
+    def evalBoolExp(ctx: Context[r], boolExp: BoolExp): Bool \ { Read[r], Write[r] } =
         let (db, env, boxing) = ctx;
         let evalT = evalTerm(env, boxing);
         let evalBoxedT = evalBoxedTerm(env, boxing);
@@ -611,7 +611,7 @@ pub mod Fixpoint3.Interpreter {
     /// Evaluate `exps` under context `ctx` and returns true iff all `BoolExp` in `exps`
     /// are `true`.
     ///
-    def evalBoolExps(ctx: Context[r], exps: Vector[BoolExp]): Bool \ Read[r] + Write[r] =
+    def evalBoolExps(ctx: Context[r], exps: Vector[BoolExp]): Bool \ { Read[r], Write[r] } =
         Vector.forAll(evalBoolExp(ctx), exps)
 
     ///
@@ -619,7 +619,7 @@ pub mod Fixpoint3.Interpreter {
     ///
     /// Returns the result as a `Boxed`.
     ///
-    def evalBoxedTerm(env: SearchEnv[r], boxing: Boxing[r], term: RamTerm): Boxed \ Read[r] + Write[r] =
+    def evalBoxedTerm(env: SearchEnv[r], boxing: Boxing[r], term: RamTerm): Boxed \ { Read[r], Write[r] } =
         let evalT = evalBoxedTerm(env, boxing);
         match term {
             case RamTerm.Lit(_, b) => b
@@ -667,7 +667,7 @@ pub mod Fixpoint3.Interpreter {
     ///
     /// Returns the result as the `Int64` representing the computed value.
     ///
-    def evalTerm(env: SearchEnv[r], boxing: Boxing[r], term: RamTerm): Int64 \ Read[r] + Write[r] =
+    def evalTerm(env: SearchEnv[r], boxing: Boxing[r], term: RamTerm): Int64 \ { Read[r], Write[r] } =
         let evalBoxedT = evalBoxedTerm(env, boxing);
         match term {
             case RamTerm.Lit(v, _) => v

@@ -65,12 +65,12 @@ mod Fs.InMemoryFs {
     // ─── Timestamp helpers (private) ─────────────────────────────────
 
     /// Sets all three timestamps to now (for newly created entries).
-    def touchNew(norm: String, o: Fs.InMemoryFs[r]): Unit \ Read[r] + Write[r] + Clock =
+    def touchNew(norm: String, o: Fs.InMemoryFs[r]): Unit \ { Read[r], Write[r], Clock } =
         let t = Clock.now();
         o->times = Map.insert(norm, {atime = t, ctime = t, mtime = t}, o->times)
 
     /// Updates atime and mtime to now, preserving ctime (for modifications).
-    def touchModify(norm: String, o: Fs.InMemoryFs[r]): Unit \ Read[r] + Write[r] + Clock =
+    def touchModify(norm: String, o: Fs.InMemoryFs[r]): Unit \ { Read[r], Write[r], Clock } =
         let t = Clock.now();
         let ts = match Map.get(norm, o->times) {
             case Some(prev) => {atime = t, ctime = prev#ctime, mtime = t}
@@ -79,7 +79,7 @@ mod Fs.InMemoryFs {
         o->times = Map.insert(norm, ts, o->times)
 
     /// Updates atime to now, preserving ctime and mtime (for reads).
-    def touchAccess(norm: String, o: Fs.InMemoryFs[r]): Unit \ Read[r] + Write[r] + Clock =
+    def touchAccess(norm: String, o: Fs.InMemoryFs[r]): Unit \ { Read[r], Write[r], Clock } =
         let t = Clock.now();
         let ts = match Map.get(norm, o->times) {
             case Some(prev) => {atime = t, ctime = prev#ctime, mtime = prev#mtime}
@@ -167,7 +167,7 @@ mod Fs.InMemoryFs {
     // ─── Read ops ────────────────────────────────────────────────────
 
     /// Returns the contents of the file `path` in `o` as a string.
-    pub def read(path: String, o: Fs.InMemoryFs[r]): Result[IoError, String] \ Read[r] + Write[r] + Clock =
+    pub def read(path: String, o: Fs.InMemoryFs[r]): Result[IoError, String] \ { Read[r], Write[r], Clock } =
         let norm = normalize(path);
         match Map.get(norm, o->files) {
             case Some(Entry.TextEntry(s))   => touchAccess(norm, o); Ok(s)
@@ -176,14 +176,14 @@ mod Fs.InMemoryFs {
         }
 
     /// Returns the lines of the file `path` in `o`.
-    pub def readLines(path: String, o: Fs.InMemoryFs[r]): Result[IoError, List[String]] \ Read[r] + Write[r] + Clock =
+    pub def readLines(path: String, o: Fs.InMemoryFs[r]): Result[IoError, List[String]] \ { Read[r], Write[r], Clock } =
         match read(path, o) {
             case Ok(s)  => Ok(String.lines(s))
             case Err(e) => Err(e)
         }
 
     /// Returns the contents of the file `path` in `o` as a vector of bytes.
-    pub def readBytes(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Vector[Int8]] \ Read[r] + Write[r] + Clock =
+    pub def readBytes(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Vector[Int8]] \ { Read[r], Write[r], Clock } =
         let norm = normalize(path);
         match Map.get(norm, o->files) {
             case Some(Entry.BinaryEntry(b)) => touchAccess(norm, o); Ok(b)
@@ -194,7 +194,7 @@ mod Fs.InMemoryFs {
     // ─── Write ops ───────────────────────────────────────────────────
 
     /// Writes the string `data` to the file `path` in `o`, replacing any existing contents.
-    pub def write(path: String, data: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def write(path: String, data: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         let norm = normalize(path);
         let existed = Map.memberOf(norm, o->times);
         o->files = Map.insert(norm, Entry.TextEntry(data), o->files);
@@ -202,11 +202,11 @@ mod Fs.InMemoryFs {
         Ok(())
 
     /// Writes the given lines to the file `path` in `o`, replacing any existing contents.
-    pub def writeLines(path: String, lines: List[String], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def writeLines(path: String, lines: List[String], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         write(path, String.intercalate(String.lineSeparator(), lines), o)
 
     /// Writes the bytes `data` to the file `path` in `o`, replacing any existing contents.
-    pub def writeBytes(path: String, data: Vector[Int8], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def writeBytes(path: String, data: Vector[Int8], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         let norm = normalize(path);
         let existed = Map.memberOf(norm, o->times);
         o->files = Map.insert(norm, Entry.BinaryEntry(data), o->files);
@@ -216,7 +216,7 @@ mod Fs.InMemoryFs {
     // ─── Append ops ──────────────────────────────────────────────────
 
     /// Appends the string `data` to the file `path` in `o`, creating it if it does not exist.
-    pub def append(path: String, data: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def append(path: String, data: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         let norm = normalize(path);
         let current = match Map.get(norm, o->files) {
             case Some(Entry.TextEntry(s))   => s
@@ -226,12 +226,12 @@ mod Fs.InMemoryFs {
         write(path, current + data, o)
 
     /// Appends the given lines to the file `path` in `o`, creating it if it does not exist.
-    pub def appendLines(path: String, lines: List[String], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def appendLines(path: String, lines: List[String], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         let suffix = String.intercalate(String.lineSeparator(), lines);
         append(path, suffix, o)
 
     /// Appends the bytes `data` to the file `path` in `o`, creating it if it does not exist.
-    pub def appendBytes(path: String, data: Vector[Int8], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def appendBytes(path: String, data: Vector[Int8], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         let norm = normalize(path);
         let current = match Map.get(norm, o->files) {
             case Some(Entry.BinaryEntry(b)) => b
@@ -243,14 +243,14 @@ mod Fs.InMemoryFs {
     // ─── Other write ops ─────────────────────────────────────────────
 
     /// Truncates the existing file `path` in `o` to zero length.
-    pub def truncate(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def truncate(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         if (hasFile(path, o))
             write(path, "", o)
         else
             notFound(path)
 
     /// Copies the file `src` to `dst` in `o` using the given copy options `opts`.
-    pub def copy(src: String, dst: String, opts: Set[Fs.CopyOption], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def copy(src: String, dst: String, opts: Set[Fs.CopyOption], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         let normSrc = normalize(src);
         let normDst = normalize(dst);
         match Map.get(normSrc, o->files) {
@@ -272,7 +272,7 @@ mod Fs.InMemoryFs {
         }
 
     /// Moves the file `src` to `dst` in `o` using the given move options `opts`.
-    pub def move(src: String, dst: String, opts: Set[Fs.MoveOption], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def move(src: String, dst: String, opts: Set[Fs.MoveOption], o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let normSrc = normalize(src);
         let normDst = normalize(dst);
         match Map.get(normSrc, o->files) {
@@ -294,7 +294,7 @@ mod Fs.InMemoryFs {
         }
 
     /// Deletes the file or directory `path` from `o`.
-    pub def delete(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] =
+    pub def delete(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r] } =
         let norm = normalize(path);
         if (hasEntry(path, o)) {
             o->files = Map.remove(norm, o->files);
@@ -305,7 +305,7 @@ mod Fs.InMemoryFs {
             notFound(path)
 
     /// Creates the directory `path` in `o`, failing if it already exists.
-    pub def mkDir(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def mkDir(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         let norm = normalize(path);
         if (hasEntry(path, o))
             alreadyExists(path)
@@ -316,7 +316,7 @@ mod Fs.InMemoryFs {
         }
 
     /// Creates the directory `path` and any missing parent directories in `o`.
-    pub def mkDirs(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ Read[r] + Write[r] + Clock =
+    pub def mkDirs(path: String, o: Fs.InMemoryFs[r]): Result[IoError, Unit] \ { Read[r], Write[r], Clock } =
         let norm = normalize(path);
         let alreadyExisted = Set.memberOf(norm, o->dirs);
         o->dirs = Set.insert(norm, o->dirs);
@@ -328,7 +328,7 @@ mod Fs.InMemoryFs {
         }
 
     /// Creates a new temporary directory in `o` whose name starts with `prefix` and returns its path.
-    pub def mkTempDir(prefix: String, o: Fs.InMemoryFs[r]): Result[IoError, String] \ Read[r] + Write[r] + Clock =
+    pub def mkTempDir(prefix: String, o: Fs.InMemoryFs[r]): Result[IoError, String] \ { Read[r], Write[r], Clock } =
         let n = o->counter;
         o->counter = n + 1;
         let name = "${prefix}inmemory-${n}";

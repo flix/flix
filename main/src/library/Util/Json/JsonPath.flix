@@ -224,7 +224,7 @@ pub mod Util.Json.JsonPath {
     /// `n`, appending decoded characters to `sb` and resolving the RFC 6901 escapes
     /// `~0` -> `~` and `~1` -> `/`. Returns `None` on a malformed `~` escape.
     ///
-    def unescapeLoop(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Option[String] \ Read[r] + Write[r] =
+    def unescapeLoop(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Option[String] \ { Read[r], Write[r] } =
         if (i >= n) Some(StringBuilder.toString(sb))
         else {
             let c = String.charAt(i, s);

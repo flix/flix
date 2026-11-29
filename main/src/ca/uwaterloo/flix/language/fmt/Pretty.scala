@@ -419,6 +419,7 @@ object Pretty {
     case DisplayType.Or(tpes) => sep(text(" ") ++ kw("or") ++ text(" "), tpes.map(delimit))
     case DisplayType.Complement(tpe) => op("~") ++ delimit(tpe)
     case DisplayType.Union(tpes) => text("{") ++ sep(", ", tpes.map(visit)) ++ text("}")
+    case DisplayType.EffectSet(tpes) => text("{ ") ++ sep(", ", tpes.map(visit)) ++ text(" }")
     case DisplayType.Plus(tpes) => sep(text(" ") ++ op("+") ++ text(" "), tpes.map(delimit))
     case DisplayType.Intersection(tpes) => sep(text(" ") ++ op("&") ++ text(" "), tpes.map(delimit))
     case DisplayType.SymmetricDiff(tpes) => sep(text(" ") ++ op("⊕") ++ text(" "), tpes.map(delimit))

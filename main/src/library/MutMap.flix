@@ -21,9 +21,9 @@ pub mod MutMap {
     instance Indexable[MutMap[k, v, r]] with Order[k] {
         type Idx = k
         type Elm = v
-        type Aef = Read[r] + KeyNotFound
+        type Aef = { Read[r], KeyNotFound }
 
-        pub def get(t: MutMap[k, v, r], i: k): v \ Read[r] + KeyNotFound = {
+        pub def get(t: MutMap[k, v, r], i: k): v \ { Read[r], KeyNotFound } = {
             match MutMap.get(i, t) {
                 case Some(v) => v
                 case None    => KeyNotFound.keyNotFound("key not found")
@@ -32,28 +32,28 @@ pub mod MutMap {
     }
 
     instance IndexableMut[MutMap[k, v, r]] with Order[k] {
-        type Aef = Read[r] + Write[r]
+        type Aef = { Read[r], Write[r] }
 
-        pub def put(t: MutMap[k, v, r], i: k, v: v): Unit \ Read[r] + Write[r] = MutMap.put(i, v, t)
+        pub def put(t: MutMap[k, v, r], i: k, v: v): Unit \ { Read[r], Write[r] } = MutMap.put(i, v, t)
     }
 
     instance Iterable[MutMap[k, v, r1]] {
         type Elm = (k, v)
         type Aef = Read[r1]
-        pub def iterator(rc: Region[r2], m: MutMap[k, v, r1]): Iterator[(k, v), Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) =
+        pub def iterator(rc: Region[r2], m: MutMap[k, v, r1]): Iterator[(k, v), { Read[r1], Read[r2], Write[r2] }, r2] \ { Read[r1], Write[r2] } =
             MutMap.iterator(rc, m)
     }
 
     instance ForEach[MutMap[k, v, r]] {
         type Elm = (k, v)
         type Aef = Read[r]
-        pub def forEach(f: ((k, v)) -> Unit \ ef, m: MutMap[k, v, r]): Unit \ ef + Read[r] = MutMap.forEach(k -> v -> f((k, v)), m)
+        pub def forEach(f: ((k, v)) -> Unit \ ef, m: MutMap[k, v, r]): Unit \ { ef, Read[r] } = MutMap.forEach(k -> v -> f((k, v)), m)
     }
 
     instance Formattable[MutMap[k, v, r]] with Formattable[k], Formattable[v] {
-        type Aef = Formattable.Aef[k] + Formattable.Aef[v] + Read[r]
+        type Aef = { Formattable.Aef[k], Formattable.Aef[v], Read[r] }
 
-        pub def format(x: MutMap[k, v, r]): RichString \ (Formattable.Aef[k] + Formattable.Aef[v] + Read[r]) =
+        pub def format(x: MutMap[k, v, r]): RichString \ { Formattable.Aef[k], Formattable.Aef[v], Read[r] } =
             use RichString.{fromString, joinWith};
             let kvs = MutMap.toList(x) |> List.map(match (k, v) -> Formattable.format(k) + fromString(" => ") + Formattable.format(v));
             fromString("MutMap#{") + joinWith(identity, fromString(", "), kvs) + fromString("}")
@@ -207,19 +207,19 @@ pub mod MutMap {
     ///
     /// Aborts if the key is not present.
     ///
-    pub def getOrAbort(k: k, m: MutMap[k, v, r]): v \ (Abort + Read[r]) with Order[k] =
+    pub def getOrAbort(k: k, m: MutMap[k, v, r]): v \ { Read[r], Abort } with Order[k] =
         Map.getOrAbort(k, m->inner)
 
     ///
     /// Updates the mutable map `m` with the binding `k -> v`. Replaces any existing binding.
     ///
-    pub def put(k: k, v: v, m: MutMap[k, v, r]): Unit \ Read[r] + Write[r] with Order[k] =
+    pub def put(k: k, v: v, m: MutMap[k, v, r]): Unit \ { Read[r], Write[r] } with Order[k] =
         m->inner = Map.insert(k, v, m->inner)
 
     ///
     /// Adds all key-value pairs in the collection `kvs` to the mutable map `m`.
     ///
-    pub def putAll(kvs: f[(k, v)], m: MutMap[k, v, r]): Unit \ (Read[r] + Write[r] + Foldable.Aef[f]) with Order[k], Foldable[f] =
+    pub def putAll(kvs: f[(k, v)], m: MutMap[k, v, r]): Unit \ { Foldable.Aef[f], Read[r], Write[r] } with Order[k], Foldable[f] =
         Foldable.forEach(match (k, v) -> put(k, v, m), kvs)
 
     ///
@@ -265,7 +265,7 @@ pub mod MutMap {
     ///
     /// Otherwise updates the mutable map `m` with a new mapping `k -> d` and returns d.
     ///
-    pub def getOrElsePut(k: k, d: v, m: MutMap[k, v, r]): v \ Read[r] + Write[r] with Order[k] =
+    pub def getOrElsePut(k: k, d: v, m: MutMap[k, v, r]): v \ { Read[r], Write[r] } with Order[k] =
         match Map.get(k, m->inner) {
             case None    => m->inner = Map.insert(k, d, m->inner); d
             case Some(v) => v
@@ -296,7 +296,7 @@ pub mod MutMap {
     ///
     /// The function `f` must be pure.
     ///
-    pub def refine(f: v -> Bool, m: MutMap[k, v, r]): Unit \ Read[r] + Write[r] with Order[k] =
+    pub def refine(f: v -> Bool, m: MutMap[k, v, r]): Unit \ { Read[r], Write[r] } with Order[k] =
         refineWithKey(_ -> f, m)
 
     ///
@@ -304,7 +304,7 @@ pub mod MutMap {
     ///
     /// The function `f` must be pure.
     ///
-    pub def refineWithKey(f: (k, v) -> Bool, m: MutMap[k, v, r]): Unit \ Read[r] + Write[r] with Order[k] =
+    pub def refineWithKey(f: (k, v) -> Bool, m: MutMap[k, v, r]): Unit \ { Read[r], Write[r] } with Order[k] =
         m->inner = Map.filterWithKey(f, m->inner)
 
     ///
@@ -312,7 +312,7 @@ pub mod MutMap {
     ///
     /// Leaves the map unchanged if the mutable map `m` does not contain any mapping for `k`.
     ///
-    pub def remove(k: k, m: MutMap[k, v, r]): Unit \ Read[r] + Write[r] with Order[k] =
+    pub def remove(k: k, m: MutMap[k, v, r]): Unit \ { Read[r], Write[r] } with Order[k] =
         m->inner = Map.remove(k, m->inner)
 
     ///
@@ -535,19 +535,19 @@ pub mod MutMap {
     ///
     /// Returns an iterator over all key-value pairs in `m`.
     ///
-    pub def iterator(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[(k, v), Read[r1] + Write[r1] + Read[r2], r1] \ { Write[r1], Read[r2] } =
+    pub def iterator(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[(k, v), { Read[r1], Write[r1], Read[r2] }, r1] \ { Write[r1], Read[r2] } =
         Map.iterator(rc, m->inner) |> Iterator.map(x -> x)
 
     ///
     /// Returns an iterator over keys in `m`.
     ///
-    pub def iteratorKeys(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[k, Read[r1] + Write[r1] + Read[r2], r1] \ { Write[r1], Read[r2] } =
+    pub def iteratorKeys(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[k, { Read[r1], Write[r1], Read[r2] }, r1] \ { Write[r1], Read[r2] } =
         Map.iteratorKeys(rc, m->inner) |> Iterator.map(x -> x)
 
     ///
     /// Returns an iterator over values in `m`.
     ///
-    pub def iteratorValues(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[v, Read[r1] + Write[r1] + Read[r2], r1] \ { Write[r1], Read[r2] } =
+    pub def iteratorValues(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[v, { Read[r1], Write[r1], Read[r2] }, r1] \ { Write[r1], Read[r2] } =
         Map.iteratorValues(rc, m->inner) |> Iterator.map(x -> x)
 
     ///

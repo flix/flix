@@ -212,7 +212,16 @@ object DisplayType {
   case class Union(tpes: List[DisplayType]) extends DisplayType
 
   /**
-    * A chain of types connected by `&`.
+    * A union of effects written as a set, e.g. `{ ef, Read[r] }`.
+    *
+    * It is written in braces, so unlike an operator it needs no parentheses when nested. A union
+    * with an operator among its members, e.g. `(ef - A) + B`, is a [[Plus]] instead.
+    */
+  case class EffectSet(tpes: List[DisplayType]) extends DisplayType
+
+  /**
+    * A chain of types connected by `+`: a union of effects with an operator among its members, or a
+    * union of cases.
     */
   case class Plus(tpes: List[DisplayType]) extends Operator
 
@@ -635,14 +644,14 @@ object DisplayType {
           }
 
         case TypeConstructor.Union =>
-          // collapse into a chain of pluses
-          t.typeArguments.map(visit).map(splitPluses) match {
-            // Case 1: No args. ? + ?
-            case Nil => Plus(Hole :: Hole :: Nil)
-            // Case 2: One arg. Take the left and put a hole at the end: tpe1 + tpe2 + ?
-            case args :: Nil => Plus(args :+ Hole)
-            // Case 3: Multiple args. Concatenate them: tpe1 + tpe2 + tpe3 + tpe4
-            case args1 :: args2 :: Nil => mkPlus(args1 ++ args2)
+          // collapse into one union
+          t.typeArguments.map(visit).map(splitUnion) match {
+            // Case 1: No args. { ?, ? }
+            case Nil => mkUnionOf(Hole :: Hole :: Nil)
+            // Case 2: One arg. Take the left and put a hole at the end: { tpe1, tpe2, ? }
+            case args :: Nil => mkUnionOf(args :+ Hole)
+            // Case 3: Multiple args. Concatenate them: { tpe1, tpe2, tpe3, tpe4 }
+            case args1 :: args2 :: Nil => mkUnion(args1 ++ args2)
             // Case 4: Too many args. Apply the type to the rest.
             case _ :: _ :: _ :: _ => overApplied(t, 2)
           }
@@ -779,10 +788,10 @@ object DisplayType {
     * Only the union is simplified. A member that is an intersection, a difference or a complement
     * is kept as it is.
     */
-  private def mkPlus(tpes: List[DisplayType]): DisplayType = {
+  private def mkUnion(tpes: List[DisplayType]): DisplayType = {
     if (tpes.contains(Hole)) {
       // A hole stands for a missing argument, so two holes are not the same member.
-      Plus(tpes)
+      mkUnionOf(tpes)
     } else if (tpes.contains(Univ)) {
       Univ
     } else {
@@ -790,19 +799,27 @@ object DisplayType {
       distinct.filterNot(tpe => liesInside(tpe, distinct.filterNot(_ == tpe))) match {
         case Nil => Pure
         case tpe :: Nil => tpe
-        case members => Plus(members)
+        case members => mkUnionOf(members)
       }
     }
   }
 
   /**
+    * Returns the union of the given `members`, as they are: an effect set, unless one of them is an
+    * operator, e.g. `ef - A`, in which case it is a chain of `+`.
+    */
+  private def mkUnionOf(members: List[DisplayType]): DisplayType =
+    if (members.exists(_.isInstanceOf[Operator])) Plus(members) else EffectSet(members)
+
+  /**
     * Returns `true` if `tpe` lies inside the union of the given `members`, by what it is built
-    * from: `ef & A` and `ef - A` lie inside `ef`, and `ef1 + ef2` lies inside a union that has both.
+    * from: `ef & A` and `ef - A` lie inside `ef`, and `{ ef1, ef2 }` lies inside a union that has both.
     *
     * It is `false` when the two would have to be compared by what they hold.
     */
   private def liesInside(tpe: DisplayType, members: List[DisplayType]): Boolean =
     members.contains(tpe) || (tpe match {
+      case EffectSet(tpes) => tpes.forall(liesInside(_, members))
       case Plus(tpes) => tpes.forall(liesInside(_, members))
       case Intersection(tpes) => tpes.exists(liesInside(_, members))
       case Difference(base :: _) => liesInside(base, members)
@@ -844,7 +861,7 @@ object DisplayType {
 
   /**
     * Returns the difference of the given `tpes`, the first minus the rest, with its concrete effects
-    * resolved: two different effects have nothing in common, so `(ef + A + B) - A` is `(ef - A) + B`
+    * resolved: two different effects have nothing in common, so `{ ef, A, B } - A` is `(ef - A) + B`
     * and `A - A` is pure.
     *
     * Only a concrete effect is resolved. A variable, an alias or an associated effect may hold
@@ -854,8 +871,8 @@ object DisplayType {
   private def mkDifference(tpes: List[DisplayType]): DisplayType = tpes match {
     case Nil => Difference(tpes)
     case base :: subtracted =>
-      val (effects, others) = subtracted.flatMap(splitPluses).distinct.partition(isConcrete)
-      val members = splitPluses(base)
+      val (effects, others) = subtracted.flatMap(splitUnion).distinct.partition(isConcrete)
+      val members = splitUnion(base)
 
       // A member is settled if it is a concrete effect, and each subtracted effect either is that
       // effect or has nothing in common with it.
@@ -869,7 +886,7 @@ object DisplayType {
         // effects subtracted from them.
         val rest = members.filterNot(isSettled) match {
           case tpe :: Nil => tpe
-          case unsettled => mkPlus(unsettled)
+          case unsettled => mkUnion(unsettled)
         }
         val first = members.indexWhere(tpe => !isSettled(tpe))
         val resolved = members.zipWithIndex.flatMap {
@@ -877,7 +894,7 @@ object DisplayType {
           case (_, i) if i == first => List(Difference(splitDifference(rest) ++ effects))
           case _ => Nil
         }
-        mkPlus(resolved) match {
+        mkUnion(resolved) match {
           case Pure => Pure
           case tpe if others.isEmpty => tpe
           case tpe => Difference(splitDifference(tpe) ++ others)
@@ -993,10 +1010,11 @@ object DisplayType {
   }
 
   /**
-    * Splits `t1 + t2` into `t1 :: t2 :: Nil`,
-    * and leaves non-plus types as singletons.
+    * Splits the union `{ t1, t2 }` or `t1 + t2` into `t1 :: t2 :: Nil`,
+    * and leaves other types as singletons.
     */
-  private def splitPluses(tpe: DisplayType): List[DisplayType] = tpe match {
+  private def splitUnion(tpe: DisplayType): List[DisplayType] = tpe match {
+    case EffectSet(tpes) => tpes
     case Plus(tpes) => tpes
     case t => List(t)
   }

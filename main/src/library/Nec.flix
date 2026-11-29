@@ -140,7 +140,7 @@ pub mod Nec {
 
     instance Iterable[Nec[a]] {
         type Elm = a
-        pub def iterator(rc: Region[r], l: Nec[a]): Iterator[a, Read[r] + Write[r], r] \ Write[r] = Nec.iterator(rc, l)
+        pub def iterator(rc: Region[r], l: Nec[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] = Nec.iterator(rc, l)
     }
 
     instance ForEach[Nec[a]] {
@@ -806,13 +806,13 @@ pub mod Nec {
     ///
     /// Returns an iterator over `c`.
     ///
-    pub def iterator(rc: Region[r], c: Nec[a]): Iterator[a, Read[r] + Write[r], r] \ Write[r] =
+    pub def iterator(rc: Region[r], c: Nec[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         iteratorHelper(rc, Some(viewLeft(c)))
 
     ///
     /// Returns an iterator over `l`.
     ///
-    def iteratorHelper(rc: Region[r], vl: Option[ViewLeft[a]]): Iterator[a, Read[r] + Write[r], r] \ Write[r] =
+    def iteratorHelper(rc: Region[r], vl: Option[ViewLeft[a]]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let cursor = Ref.fresh(rc, vl);
         let next = () -> match (Ref.get(cursor)) {
             case None => None

@@ -153,7 +153,7 @@ pub mod Fixpoint3.TypeInfo {
     ///
     /// Returns the size of the output of the functional with assigned identifier `id`.
     ///
-    def computeSizeOfFunctional(id: Int64, count: Int32, typeUnifier: TypeUnifier[r]): Int32 \ Read[r] + Write[r] =
+    def computeSizeOfFunctional(id: Int64, count: Int32, typeUnifier: TypeUnifier[r]): Int32 \ { Read[r], Write[r] } =
         match MutDisjointSets.find((id, count), typeUnifier) {
             case None    => count
             case Some(_) => computeSizeOfFunctional(id, count + 1, typeUnifier)
@@ -176,7 +176,7 @@ pub mod Fixpoint3.TypeInfo {
     ///
     /// Unifies the types of `rule`.
     ///
-    def typeConstraint(rule: Constraint, typeUnifier: TypeUnifier[r], counter: Counter[r]): Unit \ Read[r] + Write[r] = match rule {
+    def typeConstraint(rule: Constraint, typeUnifier: TypeUnifier[r], counter: Counter[r]): Unit \ { Read[r], Write[r] } = match rule {
         case Constraint.Constraint(head, body) => region rc {
             let varSymUnifier = MutMap.empty(rc);
             typeHead(head, varSymUnifier, typeUnifier);
@@ -187,7 +187,7 @@ pub mod Fixpoint3.TypeInfo {
     ///
     /// Unifies the types of `head`.
     ///
-    def typeHead(head: HeadPredicate, varSymUnifier: VarSymUnifier[r1], typeUnifier: TypeUnifier[r2]): Unit \ Read[r1] + Write[r1] + Read[r2] + Write[r2] =
+    def typeHead(head: HeadPredicate, varSymUnifier: VarSymUnifier[r1], typeUnifier: TypeUnifier[r2]): Unit \ { Read[r1], Write[r1], Read[r2], Write[r2] } =
         let HeadPredicate.HeadAtom(PredSym(_, id), _, terms) = head;
         foreach ((i, t) <- ForEach.withIndex(terms)) {
             match t {
@@ -200,7 +200,7 @@ pub mod Fixpoint3.TypeInfo {
     ///
     /// Unifies the types of `bodyPred`.
     ///
-    def typeBodyPred(bodyPred: BodyPredicate, varSymUnifier: VarSymUnifier[r1], typeUnifier: TypeUnifier[r2], counter: Counter[r2]): Unit \ Read[r1] + Write[r1] + Read[r2] + Write[r2] = match bodyPred {
+    def typeBodyPred(bodyPred: BodyPredicate, varSymUnifier: VarSymUnifier[r1], typeUnifier: TypeUnifier[r2], counter: Counter[r2]): Unit \ { Read[r1], Write[r1], Read[r2], Write[r2] } = match bodyPred {
         case BodyPredicate.BodyAtom(PredSym(_, id), _, _, _, terms) =>
             Vector.forEachWithIndex(index -> term -> typeBodyTerm(id, index, term, varSymUnifier, typeUnifier), terms)
         case BodyPredicate.Functional(outVars, _, _inVars) =>
@@ -212,7 +212,7 @@ pub mod Fixpoint3.TypeInfo {
     ///
     /// Register that `(id, index) == sym`.
     ///
-    def typeVar(id: Int64, index: Int32, sym: String, varSymUnifier: VarSymUnifier[r1], typeUnifier: TypeUnifier[r2]): Unit \ Read[r1] + Write[r1] + Read[r2] + Write[r2] = {
+    def typeVar(id: Int64, index: Int32, sym: String, varSymUnifier: VarSymUnifier[r1], typeUnifier: TypeUnifier[r2]): Unit \ { Read[r1], Write[r1], Read[r2], Write[r2] } = {
         let (repId, repIndex) = MutMap.getOrElsePut(sym, (id, index), varSymUnifier);
         if (id == repId and repIndex == index) {
             MutDisjointSets.makeSet((repId, repIndex), typeUnifier)
@@ -224,7 +224,7 @@ pub mod Fixpoint3.TypeInfo {
     ///
     /// Register that `(id, index) == term`.
     ///
-    def typeBodyTerm(id: Int64, index: Int32, term: BodyTerm, varSymUnifier: VarSymUnifier[r1], typeUnifier: TypeUnifier[r2]): Unit \ Read[r1] + Write[r1] + Read[r2] + Write[r2] = match term {
+    def typeBodyTerm(id: Int64, index: Int32, term: BodyTerm, varSymUnifier: VarSymUnifier[r1], typeUnifier: TypeUnifier[r2]): Unit \ { Read[r1], Write[r1], Read[r2], Write[r2] } = match term {
         case BodyTerm.Wild                    => ()
         case BodyTerm.Lit(_)                  => ()
         case BodyTerm.Var(VarSym.VarSym(sym)) => typeVar(id, index, sym, varSymUnifier, typeUnifier)

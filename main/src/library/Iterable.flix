@@ -32,7 +32,7 @@ pub mod Iterable {
         ///
         /// Returns an iterator over `t`.
         ///
-        pub def iterator(rc: Region[r], t: t): Iterator[Iterable.Elm[t], Read[r] + Write[r] + aef, r] \ (Write[r] + aef) where Iterable.Aef[t] ~ aef
+        pub def iterator(rc: Region[r], t: t): Iterator[Iterable.Elm[t], { aef, Read[r], Write[r] }, r] \ { aef, Write[r] } where Iterable.Aef[t] ~ aef
 
     }
 

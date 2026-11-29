@@ -132,7 +132,7 @@ pub mod Fixpoint3.Phase.IndexSelection {
     ///
     /// For details about memory positions see `lookupIndex`.
     ///
-    def indexStmt(stmt: RamStmt, constructedIndexes: Indexes, indexState: UniqueInts[(RelSym, Int32), r]): RamStmt \ Read[r] + Write[r] = match stmt {
+    def indexStmt(stmt: RamStmt, constructedIndexes: Indexes, indexState: UniqueInts[(RelSym, Int32), r]): RamStmt \ { Read[r], Write[r] } = match stmt {
         case RamStmt.Insert(op)            => RamStmt.Insert(indexOp(op, constructedIndexes, indexState))
         case RamStmt.MergeInto(_, _)       => stmt
         case RamStmt.Swap(_, _)            => stmt
@@ -185,7 +185,7 @@ pub mod Fixpoint3.Phase.IndexSelection {
     ///
     /// For details about memory positions see `lookupIndex`.
     ///
-    def indexOp(op: RelOp, constructedIndexes: Indexes, indexState: UniqueInts[(RelSym, Int32), r]): RelOp \ Read[r] + Write[r] = match op {
+    def indexOp(op: RelOp, constructedIndexes: Indexes, indexState: UniqueInts[(RelSym, Int32), r]): RelOp \ { Read[r], Write[r] } = match op {
         case RelOp.Search(rowVar, relSym, t, body) =>
             RelOp.Search(rowVar, relSym, t, indexOp(body, constructedIndexes, indexState))
         case RelOp.Query(rowVar, relSym, boolExps, _, t, body) =>
@@ -218,7 +218,7 @@ pub mod Fixpoint3.Phase.IndexSelection {
     /// Note: The only index type currently available is `BPlusTree`, which only uses
     /// `Eq`, but future data-structures may make use of `NotMemberOf`, `Leq`, etc.
     ///
-    def searchesOfStmt(indexes: PrimitiveSearches[r], stmt: RamStmt): RamStmt \ Read[r] + Write[r] = match stmt {
+    def searchesOfStmt(indexes: PrimitiveSearches[r], stmt: RamStmt): RamStmt \ { Read[r], Write[r] } = match stmt {
         case RamStmt.Insert(op)            => RamStmt.Insert(searchesOfOp(op, indexes, Set.empty()))
         case RamStmt.MergeInto(_, _)       => stmt
         case RamStmt.Swap(_, _)            => stmt
@@ -243,7 +243,7 @@ pub mod Fixpoint3.Phase.IndexSelection {
         op: RelOp,
         indexes: PrimitiveSearches[r],
         seenTuples: Set[RowVar]
-    ): RelOp \ Read[r] + Write[r] = match op {
+    ): RelOp \ { Read[r], Write[r] } = match op {
         case RelOp.Search(rowVar, relSym, t, body) =>
             let extendedSeenTuples = Set.insert(rowVar, seenTuples);
             RelOp.Search(rowVar, relSym, t, searchesOfOp(body, indexes, extendedSeenTuples))
@@ -294,7 +294,7 @@ pub mod Fixpoint3.Phase.IndexSelection {
     ///
     /// Returns the search `Search` for `relSym` to `indexes`.
     ///
-    def searchOf(relSym: RelSym, search: Search, indexes: PrimitiveSearches[r]): Unit \ Read[r] + Write[r] =
+    def searchOf(relSym: RelSym, search: Search, indexes: PrimitiveSearches[r]): Unit \ { Read[r], Write[r] } =
         if (not Vector.isEmpty(search)) {
             let searches = MutMap.getWithDefault(relSym, List.empty(), indexes);
             if (not List.memberOf(search, searches)) {

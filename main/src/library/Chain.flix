@@ -119,7 +119,7 @@ pub mod Chain {
 
     instance Iterable[Chain[a]] {
         type Elm = a
-        pub def iterator(rc: Region[r], c: Chain[a]): Iterator[a, Read[r] + Write[r], r] \ Write[r] = Chain.iterator(rc, c)
+        pub def iterator(rc: Region[r], c: Chain[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] = Chain.iterator(rc, c)
     }
 
     instance ForEach[Chain[a]] {
@@ -816,7 +816,7 @@ pub mod Chain {
     ///
     /// Returns an iterator over `c`.
     ///
-    pub def iterator(rc: Region[r], c: Chain[a]): Iterator[a, Read[r] + Write[r], r] \ Write[r] =
+    pub def iterator(rc: Region[r], c: Chain[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let cursor = Ref.fresh(rc, viewLeft(c));
         let next = () -> match (Ref.get(cursor)) {
             case ViewLeft.NoneLeft => None

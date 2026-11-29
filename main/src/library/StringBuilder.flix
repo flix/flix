@@ -25,7 +25,7 @@ pub mod StringBuilder {
 
         type Aef = Write[r1]
 
-        pub def write(buffer: Array[Char, r2], sb: StringBuilder[r1]): Result[IoError, Int32] \ Read[r2] + Write[r1] =
+        pub def write(buffer: Array[Char, r2], sb: StringBuilder[r1]): Result[IoError, Int32] \ { Write[r1], Read[r2] } =
             let len = Array.length(buffer);
             Array.forEach(c -> StringBuilder.append(c, sb), buffer);
             Ok(len)
@@ -89,7 +89,7 @@ pub mod StringBuilder {
     ///
     /// Appends `f(x)` for each x in the foldable collection `t` to the string builder `sb`.
     ///
-    pub def appendLinesWith(f: a -> String \ ef, t: t[a], sb: StringBuilder[r]): Unit \ (ef + Write[r] + Foldable.Aef[t]) with Foldable[t] =
+    pub def appendLinesWith(f: a -> String \ ef, t: t[a], sb: StringBuilder[r]): Unit \ { ef, Foldable.Aef[t], Write[r] } with Foldable[t] =
         Foldable.forEach(x -> appendLineWith(f, x, sb), t)
 
     ///
@@ -108,7 +108,7 @@ pub mod StringBuilder {
     ///
     /// Returns an iterator over `sb`.
     ///
-    pub def iterator(rc: Region[r1], sb: StringBuilder[r2]): Iterator[Char, Read[r1] + Write[r1] + Read[r2], r1] \ { Write[r1], Read[r2] } =
+    pub def iterator(rc: Region[r1], sb: StringBuilder[r2]): Iterator[Char, { Read[r1], Write[r1], Read[r2] }, r1] \ { Write[r1], Read[r2] } =
         let StringBuilder(msb) = sb;
         Iterator.range(rc, 0, length(sb)) |> Iterator.map(i -> unsafe IO as Read[r2] { msb.charAt(i) })
 
