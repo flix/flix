@@ -15,7 +15,7 @@ pub mod Iterator {
     /// Type of lazy iterators scoped to a region.
     ///
     pub enum Iterator[a: Type, ef: Eff, r: Region] {
-        case Iterator(Region[r], Unit -> Iterator.Step[a] \ { Read[r], Write[r], ef })
+        case Iterator(Region[r], Unit -> Iterator.Step[a] \ ef)
     }
 
     ///
@@ -101,7 +101,7 @@ pub mod Iterator {
     ///
     /// Consumes the head element of `iter`.
     ///
-    pub def next(iter: Iterator[a, ef, r]): Option[a] \ { ef, Read[r], Write[r] } =
+    pub def next(iter: Iterator[a, ef, r]): Option[a] \ ef =
         let Iterator(_, iterF) = iter;
         def loop() = match iterF() {
             case Ans(a) => Some(a)
@@ -150,7 +150,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def sum(iter: Iterator[Int32, ef, r]): Int32 \ { ef, Read[r], Write[r] } =
+    pub def sum(iter: Iterator[Int32, ef, r]): Int32 \ ef =
         foldLeft((+), 0, iter)
 
     ///
@@ -158,7 +158,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def sumWith(f: a -> Int32 \ ef2, iter: Iterator[a, ef1, r]): Int32 \ { ef1, ef2, Read[r], Write[r] } =
+    pub def sumWith(f: a -> Int32 \ ef2, iter: Iterator[a, ef1, r]): Int32 \ { ef1, ef2 } =
         foldLeft((acc, x) -> acc + f(x), 0, iter)
 
     ///
@@ -166,7 +166,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def toArray(rc: Region[r1], iter: Iterator[a, ef, r2]): Array[a, r1] \ { ef, Read[r2], Write[r2], Write[r1] } = region rc1 {
+    pub def toArray(rc: Region[r1], iter: Iterator[a, ef, r2]): Array[a, r1] \ { ef, Write[r1] } = region rc1 {
         let m = MutList.empty(rc1);
         forEach(a -> MutList.push(a, m), iter);
         MutList.toArray(rc, m)
@@ -177,7 +177,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def toVector(iter: Iterator[a, ef, r]): Vector[a] \ { ef, Read[r], Write[r] } = region rc {
+    pub def toVector(iter: Iterator[a, ef, r]): Vector[a] \ ef = region rc {
         let m = MutList.empty(rc);
         forEach(a -> MutList.push(a, m), iter);
         MutList.toVector(m)
@@ -188,7 +188,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def toList(iter: Iterator[a, ef, r]): List[a] \ { ef, Read[r], Write[r] } =
+    pub def toList(iter: Iterator[a, ef, r]): List[a] \ ef =
         foldRight((a, acc) -> a :: acc, Nil, iter)
 
     ///
@@ -196,7 +196,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def toChain(iter: Iterator[a, ef, r]): Chain[a] \ { ef, Read[r], Write[r] } =
+    pub def toChain(iter: Iterator[a, ef, r]): Chain[a] \ ef =
         foldLeft(Chain.snoc, Chain.empty(), iter)
 
     ///
@@ -204,7 +204,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def toMap(iter: Iterator[(k, v), ef, r]): Map[k, v] \ { ef, Read[r], Write[r] } with Order[k] =
+    pub def toMap(iter: Iterator[(k, v), ef, r]): Map[k, v] \ ef with Order[k] =
         foldLeft((acc, a) -> (match (k, v) -> Map.insert(k, v, acc))(a), Map.empty(), iter)
 
     ///
@@ -212,7 +212,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def toNel(iter: Iterator[a, ef, r]): Option[Nel[a]] \ { ef, Read[r], Write[r] } =
+    pub def toNel(iter: Iterator[a, ef, r]): Option[Nel[a]] \ ef =
         toList(iter) |> List.toNel
 
     ///
@@ -220,7 +220,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def toNec(iter: Iterator[a, ef, r]): Option[Nec[a]] \ { ef, Read[r], Write[r] } = match next(iter) {
+    pub def toNec(iter: Iterator[a, ef, r]): Option[Nec[a]] \ ef = match next(iter) {
         case Some(a) => foldLeft(Nec.snoc, Nec.singleton(a), iter) |> Some
         case None    => None
     }
@@ -228,7 +228,7 @@ pub mod Iterator {
     ///
     /// Returns the contents of `iter` as a set. Consumes the entire iterator.
     ///
-    pub def toSet(iter: Iterator[a, ef, r]): Set[a] \ { ef, Read[r], Write[r] } with Order[a] =
+    pub def toSet(iter: Iterator[a, ef, r]): Set[a] \ ef with Order[a] =
         foldLeft((acc, a) -> Set.insert(a, acc), Set.empty(), iter)
 
     ///
@@ -236,7 +236,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def forEach(f: a -> Unit \ ef2, iter: Iterator[a, ef1, r]): Unit \ { ef1, ef2, Read[r], Write[r] } =
+    pub def forEach(f: a -> Unit \ ef2, iter: Iterator[a, ef1, r]): Unit \ { ef1, ef2 } =
         let Iterator(_, iterF) = iter;
         def loop() = match iterF() {
             case Skip   => loop()
@@ -250,7 +250,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def forEachWithIndex(f: (Int32, a) -> Unit \ ef2, iter: Iterator[a, ef1, r]): Unit \ { ef1, ef2, Read[r], Write[r] } =
+    pub def forEachWithIndex(f: (Int32, a) -> Unit \ ef2, iter: Iterator[a, ef1, r]): Unit \ { ef1, ef2 } =
         let Iterator(_, iterF) = iter;
         def loop(i) = match iterF() {
             case Skip   => loop(i)
@@ -298,7 +298,7 @@ pub mod Iterator {
     ///
     /// Does *not* consume any elements from the iterator.
     ///
-    pub def mapWithIndex(f: (Int32, a) -> b \ ef2, iter: Iterator[a, ef1, r]): Iterator[b, ef1 + ef2, r] \ Write[r] =
+    pub def mapWithIndex(f: (Int32, a) -> b \ ef2, iter: Iterator[a, ef1, r]): Iterator[b, { ef1, ef2, Read[r], Write[r] }, r] \ Write[r] =
         let Iterator(rc, iterF) = iter;
         let ix = Ref.fresh(rc, 0);
         let step = x -> match x {
@@ -418,7 +418,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def foldLeft(f: (b, a) -> b \ ef2, s: b, iter: Iterator[a, ef1, r]): b \ { ef1, ef2, Read[r], Write[r] } =
+    pub def foldLeft(f: (b, a) -> b \ ef2, s: b, iter: Iterator[a, ef1, r]): b \ { ef1, ef2 } =
         let Iterator(_, iterF) = iter;
         def loop(acc) = match iterF() {
             case Skip   => loop(acc)
@@ -434,7 +434,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def foldRight(f: (a, b) -> b \ ef2, s: b, iter: Iterator[a, ef1, r]): b \ { ef1, ef2, Read[r], Write[r] } =
+    pub def foldRight(f: (a, b) -> b \ ef2, s: b, iter: Iterator[a, ef1, r]): b \ { ef1, ef2 } =
         let Iterator(_, iterF) = iter;
         def loop(k) = match iterF() {
             case Skip   => loop(k)
@@ -446,7 +446,7 @@ pub mod Iterator {
     ///
     /// Returns the result of mapping each element and combining the results.
     ///
-    pub def foldMap(f: a -> b \ ef2, iter: Iterator[a, ef1, r]): b \ { ef1, ef2, Read[r], Write[r] } with Monoid[b] =
+    pub def foldMap(f: a -> b \ ef2, iter: Iterator[a, ef1, r]): b \ { ef1, ef2 } with Monoid[b] =
         foldLeft((acc, x) -> Monoid.combine(acc, f(x)), Monoid.empty(), iter)
 
     ///
@@ -458,7 +458,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def reduceLeft(f: (a, a) -> a \ ef2, iter: Iterator[a, ef1, r]): Option[a] \ { ef1, ef2, Read[r], Write[r] } =
+    pub def reduceLeft(f: (a, a) -> a \ ef2, iter: Iterator[a, ef1, r]): Option[a] \ { ef1, ef2 } =
         match next(iter) {
             case Some(x) => foldLeft(f, x, iter) |> Some
             case None    => None
@@ -650,7 +650,8 @@ pub mod Iterator {
         let step = innerIter -> {
             if (Ref.get(start)) {
                 Ref.put(false, start);
-                innerIter
+                // Appended to an empty iterator so that both branches have the same effect.
+                append(polymorphicEmpty(rc), innerIter)
             } else {
                 append(ofList(rc, sepL), innerIter)
             }
@@ -660,10 +661,7 @@ pub mod Iterator {
     ///
     /// Helper for `intercalate`.
     ///
-    /// Note - this is not the "best" return type. Ideally it should be `Iterator[a, r, r]` but
-    /// then `intercalate` fails.
-    ///
-    def ofList(rc: Region[r], xs: List[a]): Iterator[a, {}, r] \ Write[r] =
+    def ofList(rc: Region[r], xs: List[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let ls = Ref.fresh(rc, xs);
         let next = () -> {
             match (Ref.get(ls)) {
@@ -679,7 +677,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def join(sep: String, iter: Iterator[a, ef, r]): String \ { ef, Read[r], Write[r] } with ToString[a] =
+    pub def join(sep: String, iter: Iterator[a, ef, r]): String \ ef with ToString[a] =
         joinWith(ToString.toString, sep, iter)
 
     ///
@@ -688,7 +686,7 @@ pub mod Iterator {
     ///
     /// Consumes the entire iterator.
     ///
-    pub def joinWith(f: a -> String \ ef2, sep: String, iter: Iterator[a, ef1, r]): String \ { ef1, ef2, Read[r], Write[r] } = region rc {
+    pub def joinWith(f: a -> String \ ef2, sep: String, iter: Iterator[a, ef1, r]): String \ { ef1, ef2 } = region rc {
         let sb = StringBuilder.empty(rc);
         match next(iter) {
             case Some(a) => {
@@ -729,7 +727,7 @@ pub mod Iterator {
     ///
     /// The original iterator `iter` should *not* be reused.
     ///
-    pub def cons(x: a, iter: Iterator[a, ef, r]): Iterator[a, ef, r] \ Write[r] =
+    pub def cons(x: a, iter: Iterator[a, ef, r]): Iterator[a, { ef, Read[r], Write[r] }, r] \ Write[r] =
         let Iterator(rc, iterF) = iter;
         let first = Ref.fresh(rc, true);
         let f = () -> {

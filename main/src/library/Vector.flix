@@ -110,7 +110,7 @@ instance Monoid[Vector[a]] {
 
 instance Collectable[Vector[a]] {
     type Elm = a
-    pub def collect(iter: Iterator[a, ef, r]): Vector[a] \ { ef, Read[r], Write[r] } = Iterator.toVector(iter)
+    pub def collect(iter: Iterator[a, ef, r]): Vector[a] \ ef = Iterator.toVector(iter)
 }
 
 instance Iterable[Vector[a]] {
