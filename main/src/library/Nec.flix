@@ -121,7 +121,7 @@ pub mod Nec {
         redef memberOf(a: a, l: Nec[a]): Bool with Eq[a] = Nec.memberOf(a, l)
         redef dropWhile(f: a -> Bool \ ef, l: Nec[a]): List[a] \ ef = Nec.dropWhileLeft(f, l)
         redef takeWhile(f: a -> Bool \ ef, l: Nec[a]): List[a] \ ef = Nec.takeWhileLeft(f, l)
-        redef toArray(rc: Region[r], l: Nec[a]): Array[a, r] \ Read[r] + Write[r] = Nec.toArray(rc, l)
+        redef toArray(rc: Region[r], l: Nec[a]): Array[a, r] \ Write[r] = Nec.toArray(rc, l)
         redef toVector(l: Nec[a]): Vector[a] = Nec.toVector(l)
         redef toList(l: Nec[a]): List[a] = Nec.toList(l)
     }

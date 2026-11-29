@@ -244,10 +244,11 @@ pub mod Reducible {
         ///
         /// Returns `t` as an array.
         ///
-        pub def toArray(rc: Region[r], t: t[a]): Array[a, r] \ (Read[r] + Write[r] + Reducible.Aef[t]) =
-            let v = MutList.empty(rc);
-            Reducible.foldLeft((_, a) -> MutList.push(a, v), (), t);
-            MutList.toArray(rc, v)
+        pub def toArray(rc: Region[r], t: t[a]): Array[a, r] \ (Write[r] + Reducible.Aef[t]) = region rc2 {
+            let l = MutList.empty(rc2);
+            Reducible.foldLeft((_, a) -> MutList.push(a, l), (), t);
+            MutList.toArray(rc, l)
+        }
 
         ///
         /// Returns `t` as a vector.

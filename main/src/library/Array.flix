@@ -243,7 +243,7 @@ pub mod Array {
     ///
     /// Return a new array, appending the elements `b` to elements of `a`.
     ///
-    pub def append(rc3: Region[r3], a: Array[a, r1], b: Array[a, r2]): Array[a, r3] \ { Read[r1], Read[r2], Read[r3], Write[r3] } =
+    pub def append(rc3: Region[r3], a: Array[a, r1], b: Array[a, r2]): Array[a, r3] \ { Read[r1], Read[r2], Write[r3] } =
         let len1 = length(a);
         let len2 = length(b);
         if (len1 == 0)
@@ -579,7 +579,7 @@ pub mod Array {
     /// If `a` becomes depleted then no further patching is done.
     /// If patching occurs at index `i+j` in `b`, then the element at index `j` in `a` is used.
     ///
-    pub def patch(i: Int32, n: Int32, a: Array[a, r1], b: Array[a, r2]): Unit \ { Read[r1], Read[r2], Write[r2] } = region rc3 {
+    pub def patch(i: Int32, n: Int32, a: Array[a, r1], b: Array[a, r2]): Unit \ { Read[r1], Write[r2] } = region rc3 {
         let len1 = length(a);
         let size = if (n > len1) len1 else n;
         let sub = copyOfRange(rc3, 0, size, a);
@@ -636,7 +636,7 @@ pub mod Array {
     ///
     /// Helper function for `intercalate` which needs to do successive writing.
     ///
-    def arrayWrites(pos: Int32, sub: Array[a, r1], out: Array[a, r2]): Int32 \ { Read[r1], Read[r2], Write[r2] } =
+    def arrayWrites(pos: Int32, sub: Array[a, r1], out: Array[a, r2]): Int32 \ { Read[r1], Write[r2] } =
         updateSequence(pos, sub, out);
         pos + length(sub)
 
@@ -1395,16 +1395,19 @@ pub mod Array {
     ///
     /// Update the mutable array `a` with the elements starting at index `i` replaced by `sub`.
     ///
-    pub def updateSequence(i: Int32, sub: Array[a, r1], a: Array[a, r2]): Unit \ { Read[r1], Read[r2], Write[r2] } =
-        let end = i + length(sub);
-        let f = {
-            (ix, _) ->
-                if (ix >= i and ix < end)
-                    Array.put(get(ix - i, sub), ix, a)
-                else
-                    ()
+    pub def updateSequence(i: Int32, sub: Array[a, r1], a: Array[a, r2]): Unit \ { Read[r1], Write[r2] } =
+        // The indices of `a` that `sub` covers. The elements of `a` are written, but never read.
+        let begin = Int32.max(i, 0);
+        let end = Int32.min(i + length(sub), length(a));
+        def loop(ix) = {
+            if (ix >= end)
+                ()
+            else {
+                Array.put(get(ix - i, sub), ix, a);
+                loop(ix + 1)
+            }
         };
-        forEachWithIndex(f, a)
+        loop(begin)
 
     ///
     /// Returns the concatenation of the string representation
