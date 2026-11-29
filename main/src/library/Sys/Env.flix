@@ -117,7 +117,7 @@ pub mod Sys.Env {
             f(x)
         } with handler Env {
             def getArgs(k) =
-                k(Array.toList(Host.getArgs()))
+                k(unsafe Read[Global] as IO { Array.toList(Host.getArgs()) })
 
             def getEnv(k) = region rc {
                 try {

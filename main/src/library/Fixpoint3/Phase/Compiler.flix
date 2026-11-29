@@ -100,24 +100,26 @@ pub mod Fixpoint3.Phase.Compiler {
     ///
     def compileFacts(facts: Vector[Constraint], db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]], predicates: Predicates): (Facts, Facts) \ IO = region rc {
         let newFacts = MutMap.empty(rc);
-        foreach (Constraint(headAtom, _) <- facts) {
-            let HeadAtom(_, den, headTerms) = headAtom;
-            let x = Vector.map(getLitOrCrash, headTerms);
-            match den {
-                case Relational =>
-                    let sym = Predicate.headAtomToRelSym(headAtom, Full, predicates);
-                    let newFactsTree = MutMap.getOrElsePut(sym, BPlusTree.emptyWithArity(Static, usedArity()), newFacts);
-                    BPlusTree.put(x, Boxed.NoValue, newFactsTree)
-                case Latticenal(bot, leq, lub, _) =>
-                    // Remove p(;bot) from the facts
-                    let latVal = Vector.get(Vector.length(x) - 1, x);
-                    if (latVal `leq` bot) {
-                        ()
-                    } else {
+        unsafe { Read[Global], Write[Global] } as IO {
+            foreach (Constraint(headAtom, _) <- facts) {
+                let HeadAtom(_, den, headTerms) = headAtom;
+                let x = Vector.map(getLitOrCrash, headTerms);
+                match den {
+                    case Relational =>
                         let sym = Predicate.headAtomToRelSym(headAtom, Full, predicates);
                         let newFactsTree = MutMap.getOrElsePut(sym, BPlusTree.emptyWithArity(Static, usedArity()), newFacts);
-                        BPlusTree.putWith(lub, Vector.dropRight(1, x), latVal, newFactsTree)
-                    }
+                        BPlusTree.put(x, Boxed.NoValue, newFactsTree)
+                    case Latticenal(bot, leq, lub, _) =>
+                        // Remove p(;bot) from the facts
+                        let latVal = Vector.get(Vector.length(x) - 1, x);
+                        if (latVal `leq` bot) {
+                            ()
+                        } else {
+                            let sym = Predicate.headAtomToRelSym(headAtom, Full, predicates);
+                            let newFactsTree = MutMap.getOrElsePut(sym, BPlusTree.emptyWithArity(Static, usedArity()), newFacts);
+                            BPlusTree.putWith(lub, Vector.dropRight(1, x), latVal, newFactsTree)
+                        }
+                }
             }
         };
         (db, MutMap.toMap(newFacts))

@@ -30,7 +30,7 @@ pub mod Util.Codec {
     ///
     pub def decodeBase64(s: String): Result[String, Vector[Int8]] =
         try {
-            unsafe IO {
+            unsafe { Read[Global], IO } {
                 let decoder = JBase64.getDecoder();
                 Ok(Array.toVector(decoder.decode(s)))
             }
@@ -65,7 +65,7 @@ pub mod Util.Codec {
     ///
     pub def decodeHex(s: String): Result[String, Vector[Int8]] =
         try {
-            unsafe IO {
+            unsafe { Read[Global], IO } {
                 Ok(Array.toVector(HexFormat.of().parseHex(s)))
             }
         } catch {

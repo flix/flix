@@ -111,7 +111,7 @@ pub mod DecodingReader {
         let byteBuffer = ByteBuffer.wrap(src);
         let charBuffer = CharBuffer.wrap(dest);
         reader->decoder.decode(byteBuffer, charBuffer, endOfInput);
-        reader->leftovers = Array.slice(reader->rc, start = byteBuffer.position(), end = byteBuffer.limit(), byteBuffer.array());
+        reader->leftovers = unsafe Read[Global] as IO { Array.slice(reader->rc, start = byteBuffer.position(), end = byteBuffer.limit(), byteBuffer.array()) };
         checked_ecast(charBuffer.position())
 
 }

@@ -182,7 +182,7 @@ pub mod Sys.Console {
         if (not sawNewline and bytes.size() == 0)
             None
         else {
-            let s = String.fromBytes(Array.toVector(bytes.toByteArray()));
+            let s = String.fromBytes(unsafe Read[Global] as IO { Array.toVector(bytes.toByteArray()) });
             Some(Option.getWithDefault(s, String.stripSuffix(substr = "\r", s)))
         }
 

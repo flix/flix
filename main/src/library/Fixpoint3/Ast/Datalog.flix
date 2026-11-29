@@ -95,7 +95,7 @@ pub mod Fixpoint3.Ast.Datalog {
                 if (not Fixpoint3.Options.enableDebugPrintFacts()) {
                     "Printing facts disabled."
                 } else {
-                    unsafe IO {
+                    unsafe { Read[Global], IO } {
                         let builder = StringBuilder.empty(rc);
                         foreach ((relSym, innerMap) <- db) {
                             foreach ((tuple, lat) <- innerMap) {
@@ -115,7 +115,7 @@ pub mod Fixpoint3.Ast.Datalog {
                 "${d1}${lineSep}${d2}${lineSep}"
             }
             case Datalog.Provenance(_, db) => region rc {
-                unsafe IO {
+                unsafe { Read[Global], IO } {
                     let indent = String.repeat(4, " ");
                     Map.joinWith(
                         predSym -> facts -> {
