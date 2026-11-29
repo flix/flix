@@ -77,12 +77,12 @@ When compilation finishes, the phase label in the top-left corner changes to `do
 
 With `--json`, `--top` also writes the profile to `./build/top/`:
 
-- `summary.json` — wall time, threads, heap, and the observed and unobserved time.
+- `summary.json` — the dashboard: `elapsed`, `threads`, `heap`, and the `observed` and `blind` time.
 - `phases.json` — one row per phase, in pipeline order.
 - `modules.json` — one row per module, slowest first.
 - `defs.json` — one row per def, slowest first.
 
-The files hold every row of every table with no filter applied. Times are in nanoseconds and sizes in bytes. Each table has one row per line, so `head -21 build/top/defs.json` shows the 20 slowest defs. A def is identified by `sym`, `source` and `line` together, since instance defs share a name.
+The fields are named after the TUI columns (`time`, `alloc`, `cns`, `mono`, ...), which the `?` help screen explains. The files hold every row of every table with no filter applied. Times are in whole milliseconds and sizes in bytes, and there are no percentages. Each table has one row per line, so `head -21 build/top/defs.json` shows the 20 slowest defs. A def is identified by `def`, `source` and `line` together, since instance defs share a name.
 
 The files are written when the label changes to `done`, before `q` is pressed, and replace those of the previous run. A compilation that fails, crashes or is abandoned with `q` writes nothing and leaves the old files in place.
 

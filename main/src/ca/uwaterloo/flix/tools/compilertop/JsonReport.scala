@@ -21,8 +21,8 @@ import java.nio.file.Path
 /**
   * Writes the compiler profile as JSON files (see `--top --json`).
   *
-  * The files hold what the TUI shows, but every row of every table, with no filter applied.
-  * All times are in nanoseconds and all sizes are in bytes.
+  * The files hold what the TUI shows, under the names of its columns, but every row of every table,
+  * with no filter applied. All times are in milliseconds and all sizes are in bytes.
   */
 object JsonReport {
 
@@ -35,97 +35,93 @@ object JsonReport {
     */
   def write(dir: Path, profiler: Profiler, phaseTimers: Vector[PhaseTime], threads: Int): Unit = {
     // Read the clock and the heap first: building and writing the rows takes time and memory.
-    val wallNanos = System.nanoTime() - profiler.startNanos
+    val elapsedNanos = System.nanoTime() - profiler.startNanos
     val runtime = Runtime.getRuntime
-    val heapUsedBytes = runtime.totalMemory() - runtime.freeMemory()
-    val heapMaxBytes = runtime.maxMemory()
+    val heap = runtime.totalMemory() - runtime.freeMemory()
+    val heapMax = runtime.maxMemory()
 
     val defs = profiler.snapshot().sortBy(s => (-s.totalNanos, s.sym.toString))
-    val modules = aggregateByModule(defs, Sort.Time)
-    val defsPerModule = defs.groupMapReduce(moduleName)(_ => 1)(_ + _)
+    val mods = aggregateByModule(defs, Sort.Time)
+    val defsPerMod = defs.groupMapReduce(moduleName)(_ => 1)(_ + _)
     val pipeline = phaseTimers.map(_.phase).distinct
     val phases = aggregateByPhase(defs, phaseTimers, PhaseFilter.All, threads).sortBy(p => pipeline.indexOf(p.phase))
     val coverage = computeCoverage(defs, phaseTimers, PhaseFilter.All, threads)
 
     val summary =
-      ("wallNanos" -> wallNanos) ~
+      ("elapsed" -> millis(elapsedNanos)) ~
         ("threads" -> threads) ~
-        ("heapUsedBytes" -> heapUsedBytes) ~
-        ("heapMaxBytes" -> heapMaxBytes) ~
-        ("observedNanos" -> coverage.accountedNanos) ~
-        ("unobservedNanos" -> coverage.unaccountedNanos) ~
+        ("heap" -> heap) ~
+        ("heapMax" -> heapMax) ~
+        ("observed" -> millis(coverage.accountedNanos)) ~
+        ("blind" -> millis(coverage.unaccountedNanos)) ~
         ("phases" -> phases.length) ~
-        ("modules" -> modules.length) ~
+        ("mods" -> mods.length) ~
         ("defs" -> defs.length)
 
     FileOps.writeJSON(dir.resolve("summary.json"), summary)
     writeRows(dir.resolve("phases.json"), phases.map(phaseRow))
-    writeRows(dir.resolve("modules.json"), modules.map(m => moduleRow(m, defsPerModule(m.module), pipeline)))
-    writeRows(dir.resolve("defs.json"), defs.map(defRow(_, pipeline)))
+    writeRows(dir.resolve("modules.json"), mods.map(m => modRow(m, defsPerMod(m.module))))
+    writeRows(dir.resolve("defs.json"), defs.map(defRow))
   }
 
-  /** Returns the row of the phase `p`. */
-  private def phaseRow(p: PhaseStats): JObject =
+  /**
+    * Returns the row of the phase `p`.
+    *
+    * `par` is `null` for a phase without profiled defs, where the TUI shows a dash.
+    */
+  private def phaseRow(p: PhaseStats): JObject = {
+    val par = if (p.threadSummedNanos <= 0L) JNull else JDouble(math.round(10.0 * p.threadSummedNanos / p.wallNanos.max(1L)) / 10.0)
     ("phase" -> p.phase) ~
       ("frontend" -> FrontendPhases.contains(p.phase)) ~
-      ("attributable" -> !NonAttributablePhases.contains(p.phase)) ~
-      ("wallNanos" -> p.wallNanos) ~
-      ("threadNanos" -> p.threadSummedNanos) ~
-      ("attributedWallNanos" -> p.attributedWallNanos) ~
-      ("allocBytes" -> p.allocBytes)
+      ("time" -> millis(p.wallNanos)) ~
+      ("blind" -> millis((p.wallNanos - p.attributedWallNanos).max(0L))) ~
+      ("alloc" -> p.allocBytes) ~
+      ("par" -> par)
+  }
 
   /** Returns the row of the module `m`, which has `defs` defs. */
-  private def moduleRow(m: ModuleStats, defs: Int, pipeline: Vector[String]): JObject =
-    ("module" -> m.module) ~
+  private def modRow(m: ModuleStats, defs: Int): JObject =
+    ("mod" -> m.module) ~
       ("defs" -> defs) ~
       ("lines" -> m.totalLines) ~
-      ("nanos" -> m.totalNanos) ~
-      ("allocBytes" -> m.totalAllocBytes) ~
-      ("constraints" -> m.totalCns) ~
-      ("typeVars" -> m.totalTvars) ~
-      ("effectVars" -> m.totalEvars) ~
-      ("monos" -> sumPhaseCounts(m.byPhaseCount, MonoCountPhases)) ~
-      ("inlined" -> m.totalInlined) ~
-      ("classes" -> sumPhaseCounts(m.byPhaseCount, ClsCountPhases)) ~
-      ("classBytes" -> m.totalClassBytes) ~
-      ("phases" -> phaseBreakdown(m.byPhase, m.byPhaseAlloc, m.byPhaseCount, pipeline))
+      ("phase" -> phaseOrNull(m.dominantPhase)) ~
+      ("alloc" -> m.totalAllocBytes) ~
+      ("time" -> millis(m.totalNanos)) ~
+      ("cns" -> m.totalCns) ~
+      ("tv" -> m.totalTvars) ~
+      ("ev" -> m.totalEvars) ~
+      ("mono" -> sumPhaseCounts(m.byPhaseCount, MonoCountPhases)) ~
+      ("inl" -> m.totalInlined) ~
+      ("cls" -> sumPhaseCounts(m.byPhaseCount, ClsCountPhases)) ~
+      ("size" -> m.totalClassBytes)
 
   /**
     * Returns the row of the def `s`.
     *
-    * The symbol alone does not identify a def, since instance defs share a name. The source and line do.
+    * The name alone does not identify a def, since instance defs share a name. The source and line do.
     * They are `null` for a def without a real source location.
     */
-  private def defRow(s: DefnStats, pipeline: Vector[String]): JObject =
-    ("sym" -> s.sym.toString) ~
-      ("module" -> moduleName(s)) ~
+  private def defRow(s: DefnStats): JObject =
+    ("def" -> s.sym.toString) ~
       ("source" -> (if (s.loc.isReal) JString(s.loc.source.name) else JNull)) ~
       ("line" -> (if (s.loc.isReal) JInt(s.loc.startLine) else JNull)) ~
       ("lines" -> lineCount(s.loc)) ~
-      ("nanos" -> s.totalNanos) ~
-      ("allocBytes" -> s.allocBytes) ~
-      ("constraints" -> s.cns) ~
-      ("typeVars" -> s.tvars) ~
-      ("effectVars" -> s.evars) ~
-      ("monos" -> sumPhaseCounts(s.byPhaseCount, MonoCountPhases)) ~
-      ("inlined" -> s.inlined) ~
-      ("classes" -> sumPhaseCounts(s.byPhaseCount, ClsCountPhases)) ~
-      ("classBytes" -> s.classBytes) ~
-      ("phases" -> phaseBreakdown(s.byPhase, s.byPhaseAlloc, s.byPhaseCount, pipeline))
+      ("phase" -> phaseOrNull(s.dominantPhase)) ~
+      ("alloc" -> s.allocBytes) ~
+      ("time" -> millis(s.totalNanos)) ~
+      ("cns" -> s.cns) ~
+      ("tv" -> s.tvars) ~
+      ("ev" -> s.evars) ~
+      ("mono" -> sumPhaseCounts(s.byPhaseCount, MonoCountPhases)) ~
+      ("inl" -> s.inlined) ~
+      ("cls" -> sumPhaseCounts(s.byPhaseCount, ClsCountPhases)) ~
+      ("size" -> s.classBytes)
 
-  /**
-    * Returns an object with one field per phase, in pipeline order, that holds the time, allocation and
-    * number of profiled calls of the phase.
-    */
-  private def phaseBreakdown(nanos: Map[String, Long], allocBytes: Map[String, Long], calls: Map[String, Long], pipeline: Vector[String]): JObject = {
-    val (known, unknown) = (nanos.keySet ++ allocBytes.keySet ++ calls.keySet).toVector.sorted.partition(pipeline.contains)
-    val fields = (known.sortBy(pipeline.indexOf) ++ unknown).map { phase =>
-      phase -> (("nanos" -> nanos.getOrElse(phase, 0L)) ~
-        ("allocBytes" -> allocBytes.getOrElse(phase, 0L)) ~
-        ("calls" -> calls.getOrElse(phase, 0L)): JValue)
-    }
-    JObject(fields.toList)
-  }
+  /** Returns the phase a row spent the most time in, or `null` for a row without profiled time. */
+  private def phaseOrNull(phase: Option[String]): JValue = phase.map(JString(_)).getOrElse(JNull)
+
+  /** Returns `nanos` in whole milliseconds, rounded down as the TUI does. */
+  private def millis(nanos: Long): Long = nanos / 1_000_000L
 
   /**
     * Writes `rows` to the file `p` as a JSON array with one row per line.
