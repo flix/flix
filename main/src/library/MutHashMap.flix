@@ -24,10 +24,10 @@ pub mod MutHashMap {
         mut size:    Int32 // Number of entries
     }
 
-    instance Iterable[MutHashMap[k, v, r]] {
+    instance Iterable[MutHashMap[k, v, r1]] {
         type Elm = (k, v)
-        type Aef = Read[r]
-        pub def iterator(rc: Region[r1], m: MutHashMap[k, v, r]): Iterator[(k, v), Read[r] + Read[r1] + Write[r1], r1] \ (Read[r] + Write[r1]) =
+        type Aef = Read[r1]
+        pub def iterator(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[(k, v), Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) =
             MutHashMap.iterator(rc, m)
     }
 
@@ -584,7 +584,7 @@ pub mod MutHashMap {
     ///
     /// Returns an iterator over key-value pairs in `m` in insertion order.
     ///
-    pub def iterator(rc: Region[r2], m: MutHashMap[k, v, r]): Iterator[(k, v), Read[r2] + Write[r2] + Read[r], r2] \ { Read[r], Write[r2] } =
+    pub def iterator(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[(k, v), Read[r2] + Write[r2] + Read[r1], r2] \ { Read[r1], Write[r2] } =
         let curr = Ref.fresh(rc, m->head);
         def next() = match Ref.get(curr) {
             case None => None
@@ -597,13 +597,13 @@ pub mod MutHashMap {
     ///
     /// Returns an iterator over keys in `m` in insertion order.
     ///
-    pub def iteratorKeys(rc: Region[r2], m: MutHashMap[k, v, r]): Iterator[k, Read[r2] + Write[r2] + Read[r], r2] \ { Read[r], Write[r2] } =
+    pub def iteratorKeys(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[k, Read[r2] + Write[r2] + Read[r1], r2] \ { Read[r1], Write[r2] } =
         iterator(rc, m) |> Iterator.map(fst)
 
     ///
     /// Returns an iterator over values in `m` in insertion order.
     ///
-    pub def iteratorValues(rc: Region[r2], m: MutHashMap[k, v, r]): Iterator[v, Read[r2] + Write[r2] + Read[r], r2] \ { Read[r], Write[r2] } =
+    pub def iteratorValues(rc: Region[r2], m: MutHashMap[k, v, r1]): Iterator[v, Read[r2] + Write[r2] + Read[r1], r2] \ { Read[r1], Write[r2] } =
         iterator(rc, m) |> Iterator.map(snd)
 
     ///
@@ -809,7 +809,7 @@ pub mod MutHashMap {
     ///
     /// Returns an array of all key-value pairs in `m` in insertion order.
     ///
-    pub def toArray(rc: Region[r2], m: MutHashMap[k, v, r]): Array[(k, v), r2] \ { Read[r], Write[r2] } =
+    pub def toArray(rc: Region[r2], m: MutHashMap[k, v, r1]): Array[(k, v), r2] \ { Read[r1], Write[r2] } =
         let len = size(m);
         let arr = Array.empty(rc, len);
         forEachWithIndex((i, k, v) -> Array.put((k, v), i, arr), m);

@@ -51,11 +51,11 @@ mod Test.Dec.AssocType {
         pub def iterator(rc: Region[r], x: String): Iterator[Char, r, r] \ r = String.iterator(rc, x)
     }
 
-    instance Iterable2[MutList[a, r]] {
-        type Eff[MutList[a, r]] = r
-        type Elem[MutList[a, r]] = a
+    instance Iterable2[MutList[a, r1]] {
+        type Eff[MutList[a, r1]] = r1
+        type Elem[MutList[a, r1]] = a
 
-        pub def iterator(rc: Region[r2], x: MutList[a, r]): Iterator[a, r + r2, r2] \ r + r2 = MutList.iterator(rc, x)
+        pub def iterator(rc: Region[r2], x: MutList[a, r1]): Iterator[a, r1 + r2, r2] \ r1 + r2 = MutList.iterator(rc, x)
     }
 
     trait C[a] {

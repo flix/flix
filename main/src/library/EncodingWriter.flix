@@ -70,12 +70,12 @@ pub mod EncodingWriter {
     ///
     /// Returns an array of the encoded bytes whose size is the number of bytes encoded.
     ///
-    def encode(rc: Region[r1], src: Array[Char, r], encoder: CharsetEncoder): Array[Int8, r1] \ Read[r1] + Write[r1] + Read[r] =
+    def encode(rc: Region[r2], src: Array[Char, r1], encoder: CharsetEncoder): Array[Int8, r2] \ Read[r2] + Write[r2] + Read[r1] =
         // Encoding is effectively a pure operation, so IO is casted away
         def do() = {
             let numChars = Array.length(src);
             let maxBytesPerChar = encoder.maxBytesPerChar() |> Float32.ceil |> Float32.clampToInt32(min = 1, max = Int32.maxValue(), nanValue = 4);
-            let dest: Array[Int8, r1] = Array.empty(rc, numChars * maxBytesPerChar);
+            let dest: Array[Int8, r2] = Array.empty(rc, numChars * maxBytesPerChar);
             let charBuffer = CharBuffer.wrap(src);
             let byteBuffer = ByteBuffer.wrap(dest);
             encoder |> encodeBuffered(rc, charBuffer, byteBuffer)

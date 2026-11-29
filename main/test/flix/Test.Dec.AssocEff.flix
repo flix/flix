@@ -71,7 +71,7 @@ mod Test.Dec.AssocEff {
     instance Iterable[MutList[a, r1]] {
         type Elm = a
         type Aef = r1
-        pub def iterator(rc: Region[r], l: MutList[a, r1]): Iterator[a, r + r1, r] \ r + r1 = {
+        pub def iterator(rc: Region[r2], l: MutList[a, r1]): Iterator[a, r2 + r1, r2] \ r2 + r1 = {
             MutList.iterator(rc, l)
         }
     }
@@ -87,7 +87,7 @@ mod Test.Dec.AssocEff {
     instance Iterable[MutMap[k, v, r1]] {
         type Elm = (k, v)
         type Aef = r1
-        pub def iterator(rc: Region[r], l: MutMap[k, v, r1]): Iterator[(k, v), r + r1, r] \ r + r1 = {
+        pub def iterator(rc: Region[r2], l: MutMap[k, v, r1]): Iterator[(k, v), r2 + r1, r2] \ r2 + r1 = {
             MutMap.iterator(rc, l)
         }
     }

@@ -24,10 +24,10 @@ pub mod MutList {
         mut length: Int32
     }
 
-    instance Iterable[MutList[a, r]] {
+    instance Iterable[MutList[a, r1]] {
         type Elm = a
-        type Aef = Read[r]
-        pub def iterator(rc: Region[r1], l: MutList[a, r]): Iterator[a, Read[r] + Read[r1] + Write[r1], r1] \ (Read[r] + Write[r1]) = MutList.iterator(rc, l)
+        type Aef = Read[r1]
+        pub def iterator(rc: Region[r2], l: MutList[a, r1]): Iterator[a, Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) = MutList.iterator(rc, l)
     }
 
     instance ForEach[MutList[a, r]] {
@@ -404,7 +404,7 @@ pub mod MutList {
     ///
     /// Apply `f` to every element in `v`.
     ///
-    pub def map(rc1: Region[r1], f: a -> b \ ef, v: MutList[a, r]): MutList[b, r1] \ { ef, Read[r], Write[r1] } =
+    pub def map(rc1: Region[r2], f: a -> b \ ef, v: MutList[a, r1]): MutList[b, r2] \ { ef, Read[r1], Write[r2] } =
         if (isEmpty(v))
             MutList.empty(rc1)
         else {
@@ -425,7 +425,7 @@ pub mod MutList {
     ///
     /// Concatenates all the contained MutLists.
     ///
-    pub def flatten(rc1: Region[r1], v: MutList[MutList[a, r], r]): MutList[a, r1] \ { Read[r], Read[r1], Write[r1] } =
+    pub def flatten(rc1: Region[r2], v: MutList[MutList[a, r1], r1]): MutList[a, r2] \ { Read[r1], Read[r2], Write[r2] } =
         let rdestIndex = Ref.fresh(rc1, 0);
         let size = MutList.sumWith(MutList.length, v);
         let destArray = Array.empty(rc1, Int32.max(size, minCapacity()));
@@ -441,13 +441,13 @@ pub mod MutList {
     ///
     /// The result is a new mutable list.
     ///
-    pub def flatMap(rc1: Region[r1], f: a -> MutList[b, r1] \ ef, v: MutList[a, r]): MutList[b, r1] \ { ef, Read[r], Read[r1], Write[r1] } =
+    pub def flatMap(rc1: Region[r2], f: a -> MutList[b, r2] \ ef, v: MutList[a, r1]): MutList[b, r2] \ { ef, Read[r1], Read[r2], Write[r2] } =
         map(rc1, f, v) |> flatten(rc1)
 
     ///
     /// Returns the result of applying `f` to every element in `v` along with that element's index.
     ///
-    pub def mapWithIndex(rc1: Region[r1], f: (Int32, a) -> b \ ef, v: MutList[a, r]): MutList[b, r1] \ { ef, Read[r], Write[r1] } =
+    pub def mapWithIndex(rc1: Region[r2], f: (Int32, a) -> b \ ef, v: MutList[a, r1]): MutList[b, r2] \ { ef, Read[r1], Write[r2] } =
         if (isEmpty(v))
             MutList.empty(rc1)
         else {
@@ -575,7 +575,7 @@ pub mod MutList {
     /// Returns a shallow copy of the given mutable list `v`.
     /// The capacity of the copy is equal to the length of the list.
     ///
-    pub def copy(rc1: Region[r1], v: MutList[a, r]): MutList[a, r1] \ { Read[r], Write[r1] } =
+    pub def copy(rc1: Region[r2], v: MutList[a, r1]): MutList[a, r2] \ { Read[r1], Write[r2] } =
         if (v->length > minCapacity())
             new MutList @ rc1 {r = rc1, values = Array.copyOfRange(rc1, 0, v->length, v->values), length = v->length}
         else

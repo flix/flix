@@ -26,10 +26,10 @@ pub mod MutPriorityQueue {
         mut size:   Int32
     }
 
-    instance Iterable[MutPriorityQueue[a, r]] {
+    instance Iterable[MutPriorityQueue[a, r1]] {
         type Elm = a
-        type Aef = Read[r]
-        pub def iterator(rc: Region[r1], q: MutPriorityQueue[a, r]): Iterator[a, Read[r] + Read[r1] + Write[r1], r1] \ (Read[r] + Write[r1]) = MutPriorityQueue.iterator(rc, q)
+        type Aef = Read[r1]
+        pub def iterator(rc: Region[r2], q: MutPriorityQueue[a, r1]): Iterator[a, Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) = MutPriorityQueue.iterator(rc, q)
     }
 
     instance ForEach[MutPriorityQueue[a, r]] {

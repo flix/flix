@@ -37,10 +37,10 @@ pub mod MutMap {
         pub def put(t: MutMap[k, v, r], i: k, v: v): Unit \ Read[r] + Write[r] = MutMap.put(i, v, t)
     }
 
-    instance Iterable[MutMap[k, v, r]] {
+    instance Iterable[MutMap[k, v, r1]] {
         type Elm = (k, v)
-        type Aef = Read[r]
-        pub def iterator(rc: Region[r1], m: MutMap[k, v, r]): Iterator[(k, v), Read[r] + Read[r1] + Write[r1], r1] \ (Read[r] + Write[r1]) =
+        type Aef = Read[r1]
+        pub def iterator(rc: Region[r2], m: MutMap[k, v, r1]): Iterator[(k, v), Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) =
             MutMap.iterator(rc, m)
     }
 
@@ -368,7 +368,7 @@ pub mod MutMap {
     ///
     /// Purity reflective: Runs in parallel when given a pure function `f`.
     ///
-    pub def map(rc1: Region[r1], f: v1 -> v2 \ ef, m: MutMap[k, v1, r]): MutMap[k, v2, r1] \ { ef, Read[r], Write[r1] } =
+    pub def map(rc1: Region[r2], f: v1 -> v2 \ ef, m: MutMap[k, v1, r1]): MutMap[k, v2, r2] \ { ef, Read[r1], Write[r2] } =
         mapWithKey(rc1, _ -> f, m)
 
     ///
@@ -376,7 +376,7 @@ pub mod MutMap {
     ///
     /// Purity reflective: Runs in parallel when given a pure function `f`.
     ///
-    pub def mapWithKey(rc: Region[r1], f: (k, v1) -> v2 \ ef, m: MutMap[k, v1, r]): MutMap[k, v2, r1] \ { ef, Read[r], Write[r1] } =
+    pub def mapWithKey(rc: Region[r2], f: (k, v1) -> v2 \ ef, m: MutMap[k, v1, r1]): MutMap[k, v2, r2] \ { ef, Read[r1], Write[r2] } =
         new MutMap @ rc {rc = rc, inner = Map.mapWithKey(f, m->inner)}
 
     ///
@@ -484,7 +484,7 @@ pub mod MutMap {
     ///
     /// Returns a shallow copy of the mutable map `m`.
     ///
-    pub def copy(rc: Region[r1], m: MutMap[k, v, r]): MutMap[k, v, r1] \ { Read[r], Write[r1] } =
+    pub def copy(rc: Region[r2], m: MutMap[k, v, r1]): MutMap[k, v, r2] \ { Read[r1], Write[r2] } =
         new MutMap @ rc {rc = rc, inner = m->inner}
 
     ///
@@ -508,7 +508,7 @@ pub mod MutMap {
     ///
     /// Returns the mutable map `m` as an array of key-value pairs.
     ///
-    pub def toArray(rc1: Region[r1], m: MutMap[k, v, r]): Array[(k, v), r1] \ { Read[r], Write[r1] } =
+    pub def toArray(rc1: Region[r2], m: MutMap[k, v, r1]): Array[(k, v), r2] \ { Read[r1], Write[r2] } =
         Map.toArray(rc1, m->inner)
 
     ///

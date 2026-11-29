@@ -253,7 +253,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def map(rc1: Region[r1], f: v1 -> v2 \ ef, t: BPlusTree[k, v1, r]): BPlusTree[k, v2, r1] \ ef + Read[r] + Read[r1] + Write[r1] with Order[k] =
+    pub def map(rc1: Region[r2], f: v1 -> v2 \ ef, t: BPlusTree[k, v1, r1]): BPlusTree[k, v2, r2] \ ef + Read[r1] + Read[r2] + Write[r2] with Order[k] =
         mapWithKey(rc1, _ -> v -> f(v), t)
 
     ///
@@ -261,7 +261,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: Builds the result by traversing the live leaf chain of `t`.
     ///
-    pub def mapWithKey(rc1: Region[r1], f: k -> v1 -> v2 \ ef, t: BPlusTree[k, v1, r]): BPlusTree[k, v2, r1] \ ef + Read[r] + Read[r1] + Write[r1] with Order[k] = {
+    pub def mapWithKey(rc1: Region[r2], f: k -> v1 -> v2 \ ef, t: BPlusTree[k, v1, r1]): BPlusTree[k, v2, r2] \ ef + Read[r1] + Read[r2] + Write[r2] with Order[k] = {
         let t1 = BPlusTree.emptyWithArity(rc1, BPlusTree.arity(t));
         foreach ((k, v) <- t) {
             BPlusTree.put(k, f(k, v), t1)
@@ -290,7 +290,7 @@ pub mod BPlusTree {
     ///
     /// Not thread-safe: The iterator reads from the live leaf chain of `t`.
     ///
-    pub def iterator(rc1: Region[r1], t: BPlusTree[k, v, r]): Iterator[(k, v), Read[r] + Read[r1] + Write[r1], r1] \ Read[r] + Write[r1] = {
+    pub def iterator(rc1: Region[r2], t: BPlusTree[k, v, r1]): Iterator[(k, v), Read[r1] + Read[r2] + Write[r2], r2] \ Read[r1] + Write[r2] = {
         let nodeRef = Ref.fresh(rc1, Node.leftMostLeafUnconditional(t->root));
         let indexRef = Ref.fresh(rc1, 0);
         def next() = {

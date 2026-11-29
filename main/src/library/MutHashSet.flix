@@ -24,10 +24,10 @@ pub mod MutHashSet {
             MutHashSet.forEach(f, s)
     }
 
-    instance Iterable[MutHashSet[a, r]] {
+    instance Iterable[MutHashSet[a, r1]] {
         type Elm = a
-        type Aef = Read[r]
-        pub def iterator(rc: Region[r1], s: MutHashSet[a, r]): Iterator[a, Read[r] + Read[r1] + Write[r1], r1] \ (Read[r] + Write[r1]) =
+        type Aef = Read[r1]
+        pub def iterator(rc: Region[r2], s: MutHashSet[a, r1]): Iterator[a, Read[r1] + Read[r2] + Write[r2], r2] \ (Read[r1] + Write[r2]) =
             MutHashSet.iterator(rc, s)
     }
 
@@ -80,13 +80,13 @@ pub mod MutHashSet {
     ///
     /// Returns a shallow copy of the mutable set `s`.
     ///
-    pub def copy(rc: Region[r1], s: MutHashSet[t, r]): MutHashSet[t, r1] \ { Read[r], Read[r1], Write[r1] } with Eq[t], Hash[t] =
+    pub def copy(rc: Region[r2], s: MutHashSet[t, r1]): MutHashSet[t, r2] \ { Read[r1], Read[r2], Write[r2] } with Eq[t], Hash[t] =
         new MutHashSet @ rc {inner = MutHashMap.copy(rc, s->inner)}
 
     ///
     /// Returns an iterator over `s`.
     ///
-    pub def iterator(rc: Region[r1], s: MutHashSet[t, r]): Iterator[t, Read[r] + Read[r1] + Write[r1], r1] \ { Read[r], Write[r1] } =
+    pub def iterator(rc: Region[r2], s: MutHashSet[t, r1]): Iterator[t, Read[r1] + Read[r2] + Write[r2], r2] \ { Read[r1], Write[r2] } =
         MutHashMap.iteratorKeys(rc, s->inner)
 
     ///
@@ -251,7 +251,7 @@ pub mod MutHashSet {
     ///
     /// Returns the mutable set `s` as an array.
     ///
-    pub def toArray(rc: Region[r1], s: MutHashSet[t, r]): Array[t, r1] \ { Read[r], Write[r1] } =
+    pub def toArray(rc: Region[r2], s: MutHashSet[t, r1]): Array[t, r2] \ { Read[r1], Write[r2] } =
         let len = size(s);
         let arr = Array.empty(rc, len);
         forEachWithIndex((i, x) -> Array.put(x, i, arr), s);
