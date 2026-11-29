@@ -57,21 +57,21 @@ mod Test.Dec.AssocEff {
     trait Iterable[t: Type] {
         type Elm: Type
         type Aef: Eff
-        pub def iterator(rc: Region[r], t: t): Iterator[Iterable.Elm[t], r + Iterable.Aef[t], r] \ r + Iterable.Aef[t]
+        pub def iterator(rc: Region[r], t: t): Iterator[Iterable.Elm[t], Read[r] + Write[r] + Iterable.Aef[t], r] \ Write[r] + Iterable.Aef[t]
     }
 
     instance Iterable[List[a]] {
         type Elm = a
         type Aef = {}
-        pub def iterator(rc: Region[r], l: List[a]): Iterator[a, r, r] \ r = {
+        pub def iterator(rc: Region[r], l: List[a]): Iterator[a, Read[r] + Write[r], r] \ Write[r] = {
             List.iterator(rc, l)
         }
     }
 
     instance Iterable[MutList[a, r1]] {
         type Elm = a
-        type Aef = r1
-        pub def iterator(rc: Region[r2], l: MutList[a, r1]): Iterator[a, r2 + r1, r2] \ r2 + r1 = {
+        type Aef = Read[r1]
+        pub def iterator(rc: Region[r2], l: MutList[a, r1]): Iterator[a, Read[r2] + Write[r2] + Read[r1], r2] \ Read[r1] + Write[r2] = {
             MutList.iterator(rc, l)
         }
     }
@@ -79,15 +79,15 @@ mod Test.Dec.AssocEff {
     instance Iterable[Map[k, v]] {
         type Elm = (k, v)
         type Aef = {}
-        pub def iterator(rc: Region[r], l: Map[k, v]): Iterator[(k, v), r, r] \ r = {
+        pub def iterator(rc: Region[r], l: Map[k, v]): Iterator[(k, v), Read[r] + Write[r], r] \ Write[r] = {
             Map.iterator(rc, l)
         }
     }
 
     instance Iterable[MutMap[k, v, r1]] {
         type Elm = (k, v)
-        type Aef = r1
-        pub def iterator(rc: Region[r2], l: MutMap[k, v, r1]): Iterator[(k, v), r2 + r1, r2] \ r2 + r1 = {
+        type Aef = Read[r1]
+        pub def iterator(rc: Region[r2], l: MutMap[k, v, r1]): Iterator[(k, v), Read[r2] + Write[r2] + Read[r1], r2] \ Read[r1] + Write[r2] = {
             MutMap.iterator(rc, l)
         }
     }
@@ -108,13 +108,13 @@ mod Test.Dec.AssocEff {
     trait DeepIterable[a] {
         type Elm
         type Aef: Eff
-        pub def iterator(rc: Region[r], x: a): Iterator[DeepIterable.Elm[a], r + DeepIterable.Aef[a], r] \ r + DeepIterable.Aef[a]
+        pub def iterator(rc: Region[r], x: a): Iterator[DeepIterable.Elm[a], Read[r] + Write[r] + DeepIterable.Aef[a], r] \ Write[r] + DeepIterable.Aef[a]
     }
 
     instance DeepIterable[Int32] {
         type Elm = Int32
         type Aef = {}
-        pub def iterator(rc: Region[r], x: Int32): Iterator[Int32, r, r] \ r = Iterator.singleton(rc, x)
+        pub def iterator(rc: Region[r], x: Int32): Iterator[Int32, Read[r] + Write[r], r] \ Write[r] = Iterator.singleton(rc, x)
     }
 
     enum LoudInt32(Int32) with Eq
@@ -122,7 +122,7 @@ mod Test.Dec.AssocEff {
     instance DeepIterable[LoudInt32] {
         type Elm = Int32
         type Aef = Console
-        pub def iterator(rc: Region[r], x: LoudInt32): Iterator[Int32, r + Console, r] \ r + Console = {
+        pub def iterator(rc: Region[r], x: LoudInt32): Iterator[Int32, Read[r] + Write[r] + Console, r] \ Console + Write[r] = {
             let LoudInt32.LoudInt32(i) = x;
             Console.println("${i}!");
             Iterator.singleton(rc, i) |> Iterator.map(y -> {Console.println("${y}!"); y})
@@ -132,7 +132,7 @@ mod Test.Dec.AssocEff {
     instance DeepIterable[List[a]] with DeepIterable[a] {
         type Elm = DeepIterable.Elm[a]
         type Aef = DeepIterable.Aef[a]
-        pub def iterator(rc: Region[r], x: List[a]): Iterator[DeepIterable.Elm[a], r + DeepIterable.Aef[a], r] \ r + DeepIterable.Aef[a] = {
+        pub def iterator(rc: Region[r], x: List[a]): Iterator[DeepIterable.Elm[a], Read[r] + Write[r] + DeepIterable.Aef[a], r] \ DeepIterable.Aef[a] + Write[r] = {
             // this is needed because the nested Aef isn't actually executed when we flatMap
             let _ = (checked_ecast(123): _ \ DeepIterable.Aef[a]);
             List.iterator(rc, x) |> Iterator.flatMap(DeepIterable.iterator(rc))

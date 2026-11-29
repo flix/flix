@@ -21,7 +21,7 @@ mod Test.Handler.Gen.Unit {
             }
         }
 
-    def getAndInc(r: Ref[Int32, r]): Int32 \ r =
+    def getAndInc(r: Ref[Int32, r]): Int32 \ Read[r] + Write[r] =
         let i = Ref.get(r);
         Ref.put(i + 1, r);
         i

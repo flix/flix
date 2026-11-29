@@ -41,21 +41,21 @@ mod Test.Dec.AssocType {
         type Eff[a]: Eff
         type Elem[a]: Type
 
-        pub def iterator(rc: Region[r], x: a): Iterator[Iterable2.Elem[a], Iterable2.Eff[a] + r, r] \ Iterable2.Eff[a] + r
+        pub def iterator(rc: Region[r], x: a): Iterator[Iterable2.Elem[a], Iterable2.Eff[a] + Read[r] + Write[r], r] \ Iterable2.Eff[a] + Write[r]
     }
 
     instance Iterable2[String] {
         type Eff[String] = {}
         type Elem[String] = Char
 
-        pub def iterator(rc: Region[r], x: String): Iterator[Char, r, r] \ r = String.iterator(rc, x)
+        pub def iterator(rc: Region[r], x: String): Iterator[Char, Read[r] + Write[r], r] \ Write[r] = String.iterator(rc, x)
     }
 
     instance Iterable2[MutList[a, r1]] {
-        type Eff[MutList[a, r1]] = r1
+        type Eff[MutList[a, r1]] = Read[r1]
         type Elem[MutList[a, r1]] = a
 
-        pub def iterator(rc: Region[r2], x: MutList[a, r1]): Iterator[a, r1 + r2, r2] \ r1 + r2 = MutList.iterator(rc, x)
+        pub def iterator(rc: Region[r2], x: MutList[a, r1]): Iterator[a, Read[r1] + Read[r2] + Write[r2], r2] \ Read[r1] + Write[r2] = MutList.iterator(rc, x)
     }
 
     trait C[a] {

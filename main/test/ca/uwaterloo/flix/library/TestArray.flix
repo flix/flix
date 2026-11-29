@@ -3852,7 +3852,7 @@ mod TestArray {
         assertTrue(unzip05Aux(rc1, Array#{(1, "1"), (2, "2"), (3, "3")} @ rc2) `Array.sameElements` (Array#{1, 2, 3} @ rc2))
     }}
 
-    def unzip05Aux(rc1: Region[r1], a: Array[(a, b), r2]): Array[a, r1] \ { r1, r2 } =
+    def unzip05Aux(rc1: Region[r1], a: Array[(a, b), r2]): Array[a, r1] \ Read[r2] + Write[r1] =
         region rc3 {
             // snd is local, fst is for caller
             Array.unzip(rc1, rc3, a) |> fst
@@ -4858,7 +4858,7 @@ mod TestArray {
     // sort                                                                    //
     /////////////////////////////////////////////////////////////////////////////
 
-    def testSortVsSortWith(a: Array[Int32, r]): Bool \ r = region rc1 {
+    def testSortVsSortWith(a: Array[Int32, r]): Bool \ Read[r] = region rc1 {
         let b = Array.slice(rc1, start = 0, end = Array.length(a), a);
         let c = Array.slice(rc1, start = 0, end = Array.length(a), a);
         Array.sort(b);

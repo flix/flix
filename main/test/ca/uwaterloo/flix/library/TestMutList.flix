@@ -2124,7 +2124,7 @@ mod TestMutList {
     // sort                                                                    //
     /////////////////////////////////////////////////////////////////////////////
 
-    def testSortSortWith(a: MutList[Int32, r]): Bool \ r = region rc1 {
+    def testSortSortWith(a: MutList[Int32, r]): Bool \ Read[r] = region rc1 {
         let b = MutList.copy(rc1, a);
         let c = MutList.copy(rc1, a);
         MutList.sort(b);

@@ -21,7 +21,7 @@ mod Test.Handler.Gen.Float32 {
             }
         }
 
-    def getAndInc(r: Ref[Float32, r]): Float32 \ r =
+    def getAndInc(r: Ref[Float32, r]): Float32 \ Read[r] + Write[r] =
         let i = Ref.get(r);
         Ref.put(i + 1.0f32, r);
         i
