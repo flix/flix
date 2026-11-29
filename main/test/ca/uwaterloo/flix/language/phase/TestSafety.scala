@@ -556,6 +556,32 @@ class TestSafety extends AnyFunSuite with TestUtils {
     expectError[SafetyError.PrimitiveEffectInRunWith](result)
   }
 
+  test("TestBaseEffectInRunWith.03") {
+    // A heap effect cannot be handled.
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Int32 =
+        |    run g(a) with handler Read {}
+        |
+        |def g(_a: Array[Int32, r]): Int32 \ Read[r] = ???
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[SafetyError.PrimitiveEffectInRunWith](result)
+  }
+
+  test("TestBaseEffectInRunWith.04") {
+    // A heap effect cannot be handled.
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Unit =
+        |    run g(a) with handler Write {}
+        |
+        |def g(_a: Array[Int32, r]): Unit \ Write[r] = ???
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[SafetyError.PrimitiveEffectInRunWith](result)
+  }
+
   test("ImpossibleCast.01") {
     val input =
       """

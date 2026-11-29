@@ -61,7 +61,7 @@ object Resolver {
     "Bool" -> Kind.Bool,
     "Eff" -> Kind.Eff,
     "Type" -> Kind.Star,
-    "Region" -> Kind.Eff,
+    "Region" -> Kind.Region,
     "RecordRow" -> Kind.RecordRow,
     "SchemaRow" -> Kind.SchemaRow,
     "Predicate" -> Kind.Predicate
@@ -2521,6 +2521,7 @@ object Resolver {
         case "Array" => UnkindedType.Cst(TypeConstructor.Array, loc)
         case "Vector" => UnkindedType.Cst(TypeConstructor.Vector, loc)
         case "Region" => UnkindedType.Cst(TypeConstructor.RegionToStar, loc)
+        case "Global" => UnkindedType.Cst(TypeConstructor.Global, loc)
 
         // Disambiguate type.
         case _ => // typeName

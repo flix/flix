@@ -790,7 +790,7 @@ object ConstraintGen {
       InferredAst.Expr.RecordRestrict(label, e, resTpe, resEff, loc)
 
     case Expr.ArrayLit(exps, exp, loc) =>
-      val regionVar = freshVar(Kind.Eff, loc)
+      val regionVar = freshVar(Kind.Region, loc)
       val regionType = Type.mkRegionToStar(regionVar, loc)
       val es = exps.map(visitExp)
       val tpes = es.map(_.tpe)
@@ -804,7 +804,7 @@ object ConstraintGen {
       InferredAst.Expr.ArrayLit(es, e, resTpe, resEff, loc)
 
     case Expr.ArrayNew(exp1, exp2, exp3, loc) =>
-      val regionVar = freshVar(Kind.Eff, loc)
+      val regionVar = freshVar(Kind.Region, loc)
       val regionType = Type.mkRegionToStar(regionVar, loc)
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
@@ -817,7 +817,7 @@ object ConstraintGen {
 
     case Expr.ArrayLoad(exp1, exp2, loc) =>
       val elmVar = freshVar(Kind.Star, loc)
-      val regionVar = freshVar(Kind.Eff, loc)
+      val regionVar = freshVar(Kind.Region, loc)
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
       c.expectType(expected = Type.mkArray(elmVar, regionVar, loc), actual = e1.tpe, exp1.loc)
@@ -828,7 +828,7 @@ object ConstraintGen {
 
     case Expr.ArrayStore(exp1, exp2, exp3, loc) =>
       val elmVar = freshVar(Kind.Star, loc)
-      val regionVar = freshVar(Kind.Eff, loc)
+      val regionVar = freshVar(Kind.Region, loc)
       val arrayType = Type.mkArray(elmVar, regionVar, loc)
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
@@ -841,7 +841,7 @@ object ConstraintGen {
 
     case Expr.ArrayLength(exp, loc) =>
       val elmVar = freshVar(Kind.Star, loc)
-      val regionVar = freshVar(Kind.Eff, loc)
+      val regionVar = freshVar(Kind.Region, loc)
       val e = visitExp(exp)
       c.expectType(Type.mkArray(elmVar, regionVar, loc), e.tpe, exp.loc)
       val resEff = e.eff
@@ -849,8 +849,8 @@ object ConstraintGen {
 
     case Expr.ArraySlice(exp1, exp2, exp3, exp4, loc) =>
       val elmVar = freshVar(Kind.Star, loc)
-      val srcRegionVar = freshVar(Kind.Eff, loc)
-      val dstRegionVar = freshVar(Kind.Eff, loc)
+      val srcRegionVar = freshVar(Kind.Region, loc)
+      val dstRegionVar = freshVar(Kind.Region, loc)
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
       val e3 = visitExp(exp3)
@@ -1144,7 +1144,7 @@ object ConstraintGen {
       // Γ ⊢ spawn e1 @ e2 : Unit \ (ef1 ∩ allowed) ∪ ef2
       //
       // where allowed = prims ∪ Read[Global] ∪ Write[Global]
-      val regionVar = freshVar(Kind.Eff, loc)
+      val regionVar = freshVar(Kind.Region, loc)
       val regionType = Type.mkRegionToStar(regionVar, loc)
       val anyEff = freshVar(Kind.Eff, loc)
       val e1 = visitExp(exp1)
@@ -1552,8 +1552,8 @@ object ConstraintGen {
       case Some(tparam) => tparam
       case None => throw InternalCompilerException(s"Unexpected struct '$sym' without a region parameter", struct.loc)
     }
-    if (regionTparam.sym.kind != Kind.Eff) {
-      throw InternalCompilerException(s"Unexpected kind ${regionTparam.sym.kind} of the region parameter of struct '$sym'. Expected `${Kind.Eff}`", struct.loc)
+    if (regionTparam.sym.kind != Kind.Region) {
+      throw InternalCompilerException(s"Unexpected kind ${regionTparam.sym.kind} of the region parameter of struct '$sym'. Expected `${Kind.Region}`", struct.loc)
     }
     val (_, _, tpe, substMap) = Scheme.instantiate(struct.sc, struct.loc)
     val subst = Substitution(substMap)

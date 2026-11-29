@@ -214,6 +214,31 @@ object KindError {
   }
 
   /**
+    * An error raised when a region variable of a signature only occurs in effects.
+    *
+    * @param name the name of the region variable.
+    * @param loc  the location of the region variable.
+    */
+  case class RegionOnlyInEffect(name: String, loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3471
+
+    def summary: String = s"The region variable '$name' only occurs in effects."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> The region variable '${red(name)}' only occurs in effects.
+         |
+         |${highlight(loc, "region variable only occurs in effects", fmt)}
+         |
+         |${underline("Explanation:")} A region variable of a signature must occur outside effects,
+         |for example in the type of a parameter such as 'Array[a, $name]' or 'Region[$name]'.
+         |A region is determined by the types at a call, never by an effect, so no call
+         |can determine '$name'. Use an effect variable instead.
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised when an effect is found where a type is expected.
     *
     * @param loc the location where the error occurred.

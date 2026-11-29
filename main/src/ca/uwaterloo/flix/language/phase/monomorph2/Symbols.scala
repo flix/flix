@@ -122,7 +122,7 @@ private[monomorph2] object Symbols {
   object Types {
     object Concurrent {
       object Channel {
-        lazy val Mpmc: Type = Type.Cst(TypeConstructor.Enum(Enums.Concurrent.Channel.Mpmc, Kind.Star ->: Kind.Eff ->: Kind.Star), SourceLocation.Unknown)
+        lazy val Mpmc: Type = Type.Cst(TypeConstructor.Enum(Enums.Concurrent.Channel.Mpmc, Kind.Star ->: Kind.Region ->: Kind.Star), SourceLocation.Unknown)
         lazy val MpmcAdmin: Type = Type.mkEnum(Enums.Concurrent.Channel.MpmcAdmin, Nil, SourceLocation.Unknown)
       }
 

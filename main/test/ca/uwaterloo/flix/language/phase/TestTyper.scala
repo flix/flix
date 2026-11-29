@@ -3767,6 +3767,91 @@ class TestTyper extends AnyFunSuite with TestUtils {
     expectError[TypeError.MismatchedTypes](result)
   }
 
+  test("TypeError.UnpinnedRegion.01") {
+    // A lambda over an array that is never applied.
+    val input =
+      """
+        |def f(): Unit = {
+        |    let _g = a -> Array.get(0, a);
+        |    ()
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError.UnpinnedRegion](result)
+  }
+
+  test("TypeError.UnpinnedRegion.02") {
+    // A fold over the empty list whose function reads an array.
+    val input =
+      """
+        |def f(): Int32 = List.foldLeft((acc, a) -> acc + Array.get(0, a), 0, Nil)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError.UnpinnedRegion](result)
+  }
+
+  test("TypeError.UnpinnedRegion.03") {
+    // The check runs per scope: the lambda is inside a region.
+    val input =
+      """
+        |def f(): Int32 = region rc {
+        |    let a = Array#{1, 2, 3} @ rc;
+        |    let _g = b -> Array.put(1, 0, b);
+        |    Array.get(0, a)
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError.UnpinnedRegion](result)
+  }
+
+  test("TypeError.HeapEffect.ReadIsNotWrite.01") {
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Unit \ Read[r] = Array.put(1, 0, a)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError](result)
+  }
+
+  test("TypeError.HeapEffect.WriteIsNotRead.01") {
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Int32 \ Write[r] = Array.get(0, a)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError](result)
+  }
+
+  test("TypeError.HeapEffect.DistinctRegions.01") {
+    // `Read[r1]` and `Read[r2]` are different effects.
+    val input =
+      """
+        |def f(_a: Array[Int32, r1], b: Array[Int32, r2]): Int32 \ Read[r1] = Array.get(0, b)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError.MismatchedEffects](result)
+  }
+
+  test("TypeError.HeapEffect.GlobalIsNotIO.01") {
+    // Access to the global region is not `IO`.
+    val input =
+      """
+        |def f(): Int32 \ IO = Ref.get(Ref.fresh(Static, 1))
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError](result)
+  }
+
+  test("TypeError.HeapEffect.JavaArray.01") {
+    // A Java array is in the global region, and `unsafe IO` does not remove the read.
+    val input =
+      """
+        |def f(s: String): List[String] = unsafe IO { Array.toList(s.split(",")) }
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError](result)
+  }
+
   test("TypeError.HeapEffect.Spawn.01") {
     // A spawned thread may not write a local region.
     val input =

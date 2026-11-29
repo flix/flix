@@ -9,6 +9,7 @@ package ca.uwaterloo.flix.language.phase.typer
 import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.{Kind, RigidityEnv, SourceLocation, Symbol, Type, TypeConstructor}
+import ca.uwaterloo.flix.language.errors.TypeError
 import ca.uwaterloo.flix.language.phase.typer.TypeConstraint.Provenance
 import ca.uwaterloo.flix.language.phase.typer.TypeReduction2.reduce
 import ca.uwaterloo.flix.language.phase.unification.*
@@ -136,7 +137,9 @@ object ConstraintSolver2 {
     val soup = new Soup(constrs, initialSubst)
     val progress = Progress()
     val res = soup.exhaustively(progress)(solveOne)
-    res.get
+    val (leftovers, tree) = res.get
+    // Performance: Nothing is undetermined if everything is solved.
+    if (leftovers.isEmpty) (leftovers, tree) else (reportUndeterminedRegions(leftovers), tree)
   }
 
   /**
@@ -193,6 +196,8 @@ object ConstraintSolver2 {
         // representative is stored in canonical form.
         val app = app0.renew(visitType(tpe1), visitType(tpe2), loc)
         app.baseType match {
+          // A heap effect is identified by its region too, so `Read[r1]` and `Read[r2]` may both occur.
+          case Type.Cst(TypeConstructor.Effect(sym, _), _) if Symbol.isHeapEff(sym) => app
           case Type.Cst(tc@TypeConstructor.Effect(sym, _), _) if app.kind == Kind.Eff =>
             representatives.get(sym) match {
               case None =>
@@ -671,8 +676,18 @@ object ConstraintSolver2 {
     }
     val hasEffConstrs = eqConstrs.nonEmpty || subConstrs.nonEmpty
 
+    // Effect unification never binds a region: a block with a flexible region in a heap effect is deferred.
+    val isDeferred = eqConstrs.exists(isUndetermined) || subConstrs.exists(isUndetermined)
+
     // First solve all the top-level constraints together
-    val (leftovers1, subst1) = EffUnification3.unifyAll(eqConstrs.toList, subConstrs.toList, scope, renv) match {
+    val (leftovers1, subst1) = if (isDeferred) {
+      // The only step taken on a deferred block is variable elimination, which needs no atoms.
+      val (leftovers, subst) = eliminateEffVars(eqConstrs.toList ::: subConstrs.toList)
+      if (!subst.isEmpty) {
+        progress.markProgress()
+      }
+      (leftovers, subst)
+    } else EffUnification3.unifyAll(eqConstrs.toList, subConstrs.toList, scope, renv) match {
       case Result.Ok(subst) =>
         // If we solved everything, then we can use the new substitution.
         // We only mark progress if there was something to solve.
@@ -732,6 +747,100 @@ object ConstraintSolver2 {
     val constrs = leftovers1 ++ rest
 
     (constrs, tree)
+  }
+
+  /**
+    * Returns `true` if `constr` is an effect constraint with a heap effect whose region is a flexible variable.
+    */
+  private def isUndetermined(constr: TypeConstraint)(implicit scope: RegionScope, renv: RigidityEnv): Boolean = constr match {
+    case TypeConstraint.Equality(tpe1, tpe2, _) =>
+      EffUnification3.hasFlexibleHeapRegion(tpe1) || EffUnification3.hasFlexibleHeapRegion(tpe2)
+    case TypeConstraint.SubEff(eff1, eff2, _) =>
+      EffUnification3.hasFlexibleHeapRegion(eff1) || EffUnification3.hasFlexibleHeapRegion(eff2)
+    case _ => false
+  }
+
+  /**
+    * Eliminates the equations of the form `x ~ φ` in `constrs0`, where `x` is a flexible effect variable
+    * that does not occur in `φ`: the equation becomes the binding `x ↦ φ`, which is applied to the rest.
+    *
+    * The binding is a most general unifier of the equation whatever `φ` is, so the step is valid for
+    * a deferred block, in which `φ` may hold a heap effect of a region that is not yet determined.
+    * For example, `ef ~ Read[x]` is solved by `ef ↦ Read[x]` without knowing what `x` is.
+    *
+    * Returns the remaining constraints and the bindings.
+    */
+  private def eliminateEffVars(constrs0: List[TypeConstraint])(implicit scope: RegionScope, renv: RigidityEnv): (List[TypeConstraint], Substitution) = {
+    def canEliminate(sym: Symbol.KindedTypeVarSym, tpe: Type): Boolean =
+      sym.kind == Kind.Eff && renv.isFlexible(sym) && tpe.kind == Kind.Eff && !tpe.typeVars.exists(_.sym == sym) && !Type.hasJvmType(tpe)
+
+    var constrs = constrs0
+    var subst = Substitution.empty
+    var changed = true
+    while (changed) {
+      val binding = constrs.collectFirst {
+        case eq@TypeConstraint.Equality(Type.Var(sym, _), tpe, _) if canEliminate(sym, tpe) => (eq, sym, tpe)
+        case eq@TypeConstraint.Equality(tpe, Type.Var(sym, _), _) if canEliminate(sym, tpe) => (eq, sym, tpe)
+      }
+      binding match {
+        case Some((eq, sym, tpe)) =>
+          val tree = SubstitutionTree.singleton(sym, tpe)
+          constrs = constrs.filterNot(_ eq eq).map(tree.apply)
+          subst = tree.root @@ subst
+        case None =>
+          changed = false
+      }
+    }
+    (constrs, subst)
+  }
+
+  /**
+    * Reports the regions that nothing determines.
+    *
+    * When the solver has reached its fixed point, an effect block that is still deferred has a heap
+    * effect whose region variable is flexible and occurs in no remaining type equation that could
+    * determine it. The effect constraints of such a block were never solved, so they are replaced
+    * by one error per undetermined heap effect.
+    *
+    * The check runs per scope: inside a nested `region` scope the variables of the enclosing scopes
+    * are rigid, so only the variables introduced in the scope itself can be undetermined there.
+    */
+  private def reportUndeterminedRegions(constrs0: List[TypeConstraint])(implicit scope: RegionScope, renv: RigidityEnv): List[TypeConstraint] = {
+    def isEffConstr(constr: TypeConstraint): Boolean = constr match {
+      case TypeConstraint.Equality(tpe1, _, _) => tpe1.kind == Kind.Eff
+      case TypeConstraint.SubEff(_, _, _) => true
+      case _ => false
+    }
+
+    // The heap effects of `constr` with an undetermined region, each with the location of the constraint.
+    def flexibleHeapEffects(constr: TypeConstraint): List[(Type, SourceLocation)] = constr match {
+      case TypeConstraint.Equality(tpe1, tpe2, prov) if tpe1.kind == Kind.Eff =>
+        (EffUnification3.flexibleHeapEffects(tpe1) ::: EffUnification3.flexibleHeapEffects(tpe2)).map(eff => (eff, prov.loc))
+      case TypeConstraint.SubEff(eff1, eff2, prov) =>
+        (EffUnification3.flexibleHeapEffects(eff1) ::: EffUnification3.flexibleHeapEffects(eff2)).map(eff => (eff, prov.loc))
+      case _ => Nil
+    }
+
+    // Nested scopes first.
+    val constrs = ListOps.mapWithReuse(constrs0) {
+      case c@TypeConstraint.Purification(sym, eff1, eff2, prov, nested0) =>
+        val nested = reportUndeterminedRegions(nested0)(scope.enter(sym), renv)
+        if (nested eq nested0) c else TypeConstraint.Purification(sym, eff1, eff2, prov, nested)
+      case c => c
+    }
+
+    val undetermined = constrs.flatMap(flexibleHeapEffects)
+    if (undetermined.isEmpty) {
+      constrs
+    } else {
+      // One error per region variable, at the smallest constraint that mentions it.
+      val errors = undetermined.groupBy { case (eff, _) => Type.heapEffRegionVars(eff).map(_.sym) }.values.toList.map {
+        occurrences =>
+          val (eff, loc) = occurrences.minBy { case (_, l) => (l.end.lineOneIndexed - l.start.lineOneIndexed, l.end.colOneIndexed - l.start.colOneIndexed) }
+          TypeConstraint.EffConflicted(TypeError.UnpinnedRegion(eff, loc))
+      }.sortBy(c => (c.error.loc.start.lineOneIndexed, c.error.loc.start.colOneIndexed))
+      errors ::: constrs.filterNot(isEffConstr)
+    }
   }
 
   /**
