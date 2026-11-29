@@ -343,7 +343,7 @@ object TypeConstructor {
     /**
       * The shape of an array is `Array[t, l]`.
       */
-    val kind: Kind = Kind.Star ->: Kind.Eff ->: Kind.Star
+    val kind: Kind = Kind.Star ->: Kind.Region ->: Kind.Star
   }
 
   /**
@@ -523,7 +523,7 @@ object TypeConstructor {
     * A type constructor that represents a region.
     */
   case class Region(sym: Symbol.RegionSym) extends TypeConstructor {
-    def kind: Kind = Kind.Eff
+    def kind: Kind = Kind.Region
   }
 
   /**
@@ -542,7 +542,7 @@ object TypeConstructor {
     /**
       * The shape of a star-kind region is Region[l].
       */
-    val kind: Kind = Kind.Eff ->: Kind.Star
+    val kind: Kind = Kind.Region ->: Kind.Star
   }
 
   /**

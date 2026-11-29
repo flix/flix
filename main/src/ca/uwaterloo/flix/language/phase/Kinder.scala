@@ -20,6 +20,7 @@ import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.collection.immutable.SortedSet
+import scala.collection.mutable
 import scala.jdk.CollectionConverters.CollectionHasAsScala
 
 /**
@@ -124,8 +125,8 @@ object Kinder {
       val kenv = if (!isMutable) {
         kenv0
       } else {
-        // The last add is simply to verify that the last tparam was marked as Eff
-        kenv0.+(tparams1.last.sym, Kind.Eff)
+        // The last add is simply to verify that the last tparam was marked as Region
+        kenv0.+(tparams1.last.sym, Kind.Region)
       }
       val tparams = tparams1.map(visitTypeParam(_, kenv))
       val fields = fields0.map(visitStructField(_, kenv, root))
@@ -415,7 +416,52 @@ object Kinder {
       val allQuantifiers = quantifiers ::: tparams.map(_.sym)
       val base = Type.mkUncurriedArrowWithEffect(fparams.map(_.tpe), eff.getOrElse(Type.Pure), tpe, tpe.loc)
       val sc = Scheme(allQuantifiers, tconstrs, econstrs, base)
+      checkRegionsOccurOutsideEffects(tparams, tpe :: fparams.toList.map(_.tpe))
       KindedAst.Spec(doc, ann, mod, tparams, fparams, sc, tpe, eff, tconstrs, econstrs)
+  }
+
+  /**
+    * Reports an error for every region type parameter in `tparams` that does not occur outside effects in `tpes`.
+    *
+    * A region is determined by ordinary unification of types, never by an effect. Hence a region variable
+    * that only occurs in effects, as `r` in `def f(g: Unit -> Unit \ Read[r]): Unit \ Read[r]`, can never
+    * be determined by a call.
+    */
+  private def checkRegionsOccurOutsideEffects(tparams: List[KindedAst.TypeParam], tpes: List[Type])(implicit sctx: SharedContext): Unit = {
+    val regionParams = tparams.filter(_.sym.kind == Kind.Region)
+    if (regionParams.nonEmpty) {
+      val determined = mutable.Set.empty[Symbol.KindedTypeVarSym]
+      tpes.foreach(collectDeterminedRegions(_, determined))
+      for (tparam <- regionParams if !determined.contains(tparam.sym)) {
+        sctx.errors.add(KindError.RegionOnlyInEffect(tparam.name.name, tparam.loc))
+      }
+    }
+  }
+
+  /**
+    * Adds to `acc` the region variables in `tpe` that occur outside effects (and other formulas).
+    *
+    * These are the positions that ordinary unification reaches: `r` in `Array[a, r]` is determined
+    * when the array type is unified, whereas `r` in `Read[r]` is not. Associated types are not
+    * injective, so their arguments do not count.
+    */
+  private def collectDeterminedRegions(tpe: Type, acc: mutable.Set[Symbol.KindedTypeVarSym]): Unit = tpe match {
+    case Type.Var(sym, _) => if (sym.kind == Kind.Region) acc += sym
+    case Type.Cst(_, _) => ()
+    case Type.Apply(tpe1, tpe2, _) =>
+      Kind.resultKind(tpe.kind) match {
+        case Kind.Eff => ()
+        case Kind.Bool => ()
+        case Kind.CaseSet(_) => ()
+        case _ =>
+          collectDeterminedRegions(tpe1, acc)
+          collectDeterminedRegions(tpe2, acc)
+      }
+    case Type.Alias(_, _, t, _) => collectDeterminedRegions(t, acc)
+    case Type.AssocType(_, _, _, _) => ()
+    case Type.JvmToType(_, _) => ()
+    case Type.JvmToEff(_, _) => ()
+    case Type.UnresolvedJvmType(_, _) => ()
   }
 
   /**
@@ -1081,7 +1127,14 @@ object Kinder {
     *   - Kind errors may be discovered here as they may not have been found during inference (or inference may not have happened at all).
     */
   private def visitType(tpe0: UnkindedType, expectedKind: Kind, kenv: KindEnv, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): Type = tpe0 match {
-    case tvar: UnkindedType.Var => visitTypeVar(tvar, expectedKind, kenv)
+    case tvar: UnkindedType.Var =>
+      kenv.map.get(tvar.sym) match {
+        case Some(Kind.Region) if expectedKind == Kind.Eff =>
+          // A region variable used as an effect. Recover with an error type, which the type checker ignores.
+          sctx.errors.add(KindError.RegionAsEffect(tvar.loc))
+          Type.freshError(Kind.Eff, tvar.loc)
+        case _ => visitTypeVar(tvar, expectedKind, kenv)
+      }
 
     case UnkindedType.Cst(cst, loc) =>
       val kind = cst.kind
@@ -1346,6 +1399,15 @@ object Kinder {
   }
 
   /**
+    * Returns `true` if one of the two kinds is `Region` and the other is `Eff`.
+    */
+  private def isRegionAndEff(k1: Kind, k2: Kind): Boolean = (k1, k2) match {
+    case (Kind.Region, Kind.Eff) => true
+    case (Kind.Eff, Kind.Region) => true
+    case _ => false
+  }
+
+  /**
     * Creates the appropriate kind error for an unexpected kind.
     * Returns specialized errors for Type/Eff mismatches.
     */
@@ -1353,6 +1415,8 @@ object Kinder {
     (expectedKind, actualKind) match {
       case (Kind.Star, Kind.Eff) => KindError.UnexpectedEffect(loc)
       case (Kind.Eff, Kind.Star) => KindError.UnexpectedType(loc)
+      case (Kind.Eff, Kind.Region) => KindError.RegionAsEffect(loc)
+      case (Kind.Region, Kind.Eff) => KindError.EffectAsRegion(loc)
       case _ => KindError.UnexpectedKind(expectedKind, actualKind, loc)
     }
   }
@@ -1672,12 +1736,12 @@ object Kinder {
   }
 
   /**
-    * Gets a kind environment from the type param, defaulting to `Kind.Eff` if it is unspecified
+    * Gets a kind environment from the type param, defaulting to `Kind.Region` if it is unspecified
     */
   private def getKindEnvFromRegion(tparam0: ResolvedAst.TypeParam): KindEnv = tparam0 match {
     case ResolvedAst.TypeParam.Kinded(_, sym, kind, _) => KindEnv.singleton(sym -> kind)
-    case ResolvedAst.TypeParam.Unkinded(_, sym, _) => KindEnv.singleton(sym -> Kind.Eff)
-    case ResolvedAst.TypeParam.Implicit(_, sym, _) => KindEnv.singleton(sym -> Kind.Eff)
+    case ResolvedAst.TypeParam.Unkinded(_, sym, _) => KindEnv.singleton(sym -> Kind.Region)
+    case ResolvedAst.TypeParam.Implicit(_, sym, _) => KindEnv.singleton(sym -> Kind.Region)
   }
 
   /**
@@ -1798,8 +1862,11 @@ object Kinder {
           case Some(minKind) if minKind == kind0 => this
           case Some(minKind) => KindEnv(map + (tvar -> minKind))
           case None =>
-            val e = KindError.MismatchedKinds(kind0, kind, tvar.loc)
-            sctx.errors.add(e)
+            // A variable used as both a region and an effect is reported where it is used at the other kind.
+            if (!isRegionAndEff(kind0, kind)) {
+              val e = KindError.MismatchedKinds(kind0, kind, tvar.loc)
+              sctx.errors.add(e)
+            }
             // We keep the existing kind0 mapping, so the environment is unchanged.
             this
         }

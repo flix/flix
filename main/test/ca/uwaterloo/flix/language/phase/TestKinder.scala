@@ -1878,4 +1878,79 @@ class TestKinder extends AnyFunSuite with TestUtils {
     expectError[KindError](result)
   }
 
+  test("KindError.RegionOnlyInEffect.01") {
+    // No call can determine `r`: a region is determined by a type, never by an effect.
+    val input =
+      """
+        |def f(g: Unit -> Unit \ Read[r]): Unit \ Read[r] = g()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.RegionOnlyInEffect](result)
+  }
+
+  test("KindError.RegionOnlyInEffect.02") {
+    val input =
+      """
+        |def f(): Unit \ Write[r] = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.RegionOnlyInEffect](result)
+  }
+
+  test("KindError.RegionOnlyInEffect.03") {
+    // The alias is expanded: `r` only occurs in the effect of the function type.
+    val input =
+      """
+        |type alias Thunk[r: Region] = Unit -> Unit \ Read[r] + Write[r]
+        |def f(g: Thunk[r]): Unit \ Read[r] + Write[r] = g()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.RegionOnlyInEffect](result)
+  }
+
+  test("KindError.RegionOnlyInEffect.04") {
+    // An associated type is not injective, so its argument does not determine `r`.
+    val input =
+      """
+        |trait C[t] {
+        |    type T: Type
+        |}
+        |def f(x: C.T[Array[Int32, r]]): Unit \ Read[r] = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.RegionOnlyInEffect](result)
+  }
+
+  test("KindError.RegionAsEffect.01") {
+    // A region is not an effect.
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Int32 \ r = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.RegionAsEffect](result)
+    // The region variable is reported once.
+    assert(result._2.count(_.isInstanceOf[KindError]) == 1)
+  }
+
+  test("KindError.RegionAsEffect.02") {
+    // The global region is not an effect.
+    val input =
+      """
+        |def f(): Int32 \ Global = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.RegionAsEffect](result)
+  }
+
+  test("KindError.EffectAsRegion.01") {
+    // An effect is not a region.
+    val input =
+      """
+        |def f(a: Array[Int32, IO]): Int32 = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.EffectAsRegion](result)
+  }
+
 }
