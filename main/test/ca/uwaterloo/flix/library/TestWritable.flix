@@ -7,8 +7,8 @@ mod TestWritable {
 
     instance Writable[TestWriter[rw]] {
         type Elm = Char
-        type Aef = rw
-        pub def write(buffer: Array[Char, rb], writer: TestWriter[rw]): Result[IoError, Int32] \ rb + rw = TestWriter.write(buffer, writer)
+        type Aef = Read[rw] + Write[rw]
+        pub def write(buffer: Array[Char, rb], writer: TestWriter[rw]): Result[IoError, Int32] \ Read[rb] + Read[rw] + Write[rw] = TestWriter.write(buffer, writer)
     }
 
     mod TestWriter {
@@ -16,14 +16,14 @@ mod TestWritable {
 
         import java.lang.String
 
-        pub def empty(rc: Region[r]): TestWriter[r] \ r = TestWriter(rc, MutList.empty(rc))
+        pub def empty(rc: Region[r]): TestWriter[r] \ Write[r] = TestWriter(rc, MutList.empty(rc))
 
-        pub def write(buffer: Array[Char, rb], writer: TestWriter[rw]): Result[IoError, Int32] \ rb + rw =
+        pub def write(buffer: Array[Char, rb], writer: TestWriter[rw]): Result[IoError, Int32] \ Read[rb] + Read[rw] + Write[rw] =
             let TestWriter.TestWriter(_, mutList) = writer;
             mutList |> MutList.pushAll(buffer |> Array.toList);
             Ok(buffer |> Array.size)
 
-        pub def contents(writer: TestWriter[r]): String \ r + IO =
+        pub def contents(writer: TestWriter[r]): String \ IO + Read[r] + Write[r] =
             let TestWriter.TestWriter(rc, mutList) = writer;
             new String(mutList |> MutList.toArray(rc))
 

@@ -313,7 +313,7 @@ mod Test.Eff.SubEffecting {
     }
 
     mod Callbacks {
-        pub def make(rc: Region[r]): Callbacks[r] \ r = new Callbacks @ rc { cb = x -> x + 1 }
+        pub def make(rc: Region[r]): Callbacks[r] \ Write[r] = new Callbacks @ rc { cb = x -> x + 1 }
 
         pub def call(c: Callbacks[r]): Int32 \ IO = (c->cb)(1)
     }
@@ -489,7 +489,7 @@ mod Test.Eff.SubEffecting {
         Ref.get(r)
     }
 
-    def requiresRegionIO(_rc: Region[r], f: Int32 -> Unit \ {IO, r}): Unit \ {IO, r} = f(1)
+    def requiresRegionIO(_rc: Region[r], f: Int32 -> Unit \ {IO, Read[r], Write[r]}): Unit \ IO + Read[r] + Write[r] = f(1)
 
     @Test
     def testRegionAbsorbsIO01(): Unit \ Assert + IO =

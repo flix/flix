@@ -21,14 +21,14 @@ mod Test.Exp.UncheckedTypeCast {
     @CompileTest
     def testUncheckedTypeCast05(): Serializable = region rc {
         let _ = rc;
-        let sb = unchecked_cast ((new StringBuilder(): _ \ IO) as _ \ rc);
+        let sb = unchecked_cast ((new StringBuilder(): _ \ IO) as _ \ Read[rc] + Write[rc]);
         unchecked_cast(sb as Serializable)
     }
 
     @CompileTest
     def testUncheckedTypeCast06(): Object = region rc {
         let _ = rc;
-        let sb = unchecked_cast ((new StringBuilder(): _ \ IO) as _ \ rc);
+        let sb = unchecked_cast ((new StringBuilder(): _ \ IO) as _ \ Read[rc] + Write[rc]);
         unchecked_cast(sb as Object)
     }
 

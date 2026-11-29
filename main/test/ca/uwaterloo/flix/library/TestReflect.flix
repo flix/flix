@@ -113,36 +113,36 @@ mod TestReflect {
     /// Selects the overload of `Arrays.copyOfRange` by reflecting on the element type.
     /// If `Reflect.reflectType` returns the wrong type, the cast of `a` fails at runtime.
     ///
-    def copyOfRange(_: Region[r2], b: Int32, e: Int32, a: Array[a, r1]): Array[a, r2] \ { r1, r2 } = {
+    def copyOfRange(_: Region[r2], b: Int32, e: Int32, a: Array[a, r1]): Array[a, r2] \ Read[r1] + Read[r2] + Write[r1] + Write[r2] = {
         use Reflect.JvmType;
         match Reflect.reflectType((Proxy.Proxy: Proxy[a])) {
             case JvmType.JvmBool =>
                 let arr = unchecked_cast(a as Array[Bool, r1]);
-                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { r1, r2 })
+                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { Read[r1], Write[r1], Read[r2], Write[r2] })
             case JvmType.JvmChar =>
                 let arr = unchecked_cast(a as Array[Char, r1]);
-                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { r1, r2 })
+                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { Read[r1], Write[r1], Read[r2], Write[r2] })
             case JvmType.JvmInt8 =>
                 let arr = unchecked_cast(a as Array[Int8, r1]);
-                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { r1, r2 })
+                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { Read[r1], Write[r1], Read[r2], Write[r2] })
             case JvmType.JvmInt16 =>
                 let arr = unchecked_cast(a as Array[Int16, r1]);
-                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { r1, r2 })
+                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { Read[r1], Write[r1], Read[r2], Write[r2] })
             case JvmType.JvmInt32 =>
                 let arr = unchecked_cast(a as Array[Int32, r1]);
-                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { r1, r2 })
+                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { Read[r1], Write[r1], Read[r2], Write[r2] })
             case JvmType.JvmInt64 =>
                 let arr = unchecked_cast(a as Array[Int64, r1]);
-                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { r1, r2 })
+                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { Read[r1], Write[r1], Read[r2], Write[r2] })
             case JvmType.JvmFloat32 =>
                 let arr = unchecked_cast(a as Array[Float32, r1]);
-                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { r1, r2 })
+                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { Read[r1], Write[r1], Read[r2], Write[r2] })
             case JvmType.JvmFloat64 =>
                 let arr = unchecked_cast(a as Array[Float64, r1]);
-                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { r1, r2 })
+                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { Read[r1], Write[r1], Read[r2], Write[r2] })
             case JvmType.JvmObject =>
                 let arr = unchecked_cast(a as Array[JObject, r1]);
-                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { r1, r2 })
+                unchecked_cast(Arrays.copyOfRange(arr, b, e) as Array[a, r2] \ { Read[r1], Write[r1], Read[r2], Write[r2] })
         }
     }
 

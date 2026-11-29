@@ -228,7 +228,7 @@ mod Test.Exp.LocalDef {
     ///
     @Test
     def testLocalDefAscribed03(): Unit \ Assert = region rc {
-        def incr(x): Unit \ rc = Ref.put(Ref.get(x) + 1, x);
+        def incr(x): Unit \ Read[rc] + Write[rc] = Ref.put(Ref.get(x) + 1, x);
         let r = Ref.fresh(rc, 1);
         incr(r);
         assertEq(expected = 2, Ref.get(r))

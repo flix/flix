@@ -122,7 +122,7 @@ mod Test.Exp.Apply.Tail {
         case x => ping(x - 1, z -> c(z + 1))
     }
 
-    def stmtRecursion(n: Ref[Int32, r]): Bool \ r = {
+    def stmtRecursion(n: Ref[Int32, r]): Bool \ Read[r] + Write[r] = {
         Ref.put(Ref.get(n) - 1, n);
         if (Ref.get(n) == 0) true else stmtRecursion(n)
     }

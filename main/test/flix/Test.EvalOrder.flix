@@ -12,7 +12,7 @@ mod Test.EvalOrder {
     /// The value returned by the n-th call is `n - 1`, hence the values
     /// returned by `next` reveal the order in which the calls were evaluated.
     ///
-    def next(c: Ref[Int32, r]): Int32 \ r =
+    def next(c: Ref[Int32, r]): Int32 \ Read[r] + Write[r] =
         let n = Ref.get(c);
         Ref.put(n + 1, c);
         n
@@ -410,7 +410,7 @@ mod Test.EvalOrder {
 
     def named(x: {x = Int32}, y: {y = Int32}): (Int32, Int32) = (x#x, y#y)
 
-    def effectful(c: Ref[Int32, r], x: Int32, y: Int32): (Int32, Int32, Int32) \ r = (x, y, next(c))
+    def effectful(c: Ref[Int32, r], x: Int32, y: Int32): (Int32, Int32, Int32) \ Read[r] + Write[r] = (x, y, next(c))
 
     def flip(x: Int32, y: Int32): (Int32, Int32) = (y, x)
 
@@ -418,30 +418,30 @@ mod Test.EvalOrder {
 
     def twice(x: Int32, y: Int32): (Int32, Int32, Int32, Int32) = (y, x, y, x)
 
-    def mk(c: Ref[Int32, r]): (Int32 -> (Int32, Int32)) \ r =
+    def mk(c: Ref[Int32, r]): (Int32 -> (Int32, Int32)) \ Read[r] + Write[r] =
         let n = next(c);
         x -> (n, x)
 
-    def mk2(c: Ref[Int32, r]): (Int32 -> (Int32 -> (Int32, Int32, Int32, Int32)) \ r) \ r =
+    def mk2(c: Ref[Int32, r]): (Int32 -> (Int32 -> (Int32, Int32, Int32, Int32)) \ Read[r] + Write[r]) \ Read[r] + Write[r] =
         let n = next(c);
         x -> {
             let m = next(c);
             y -> (n, x, m, y)
         }
 
-    def ho(f: (Int32, Int32) -> (Int32, Int32), c: Ref[Int32, r]): (Int32, Int32) \ r =
+    def ho(f: (Int32, Int32) -> (Int32, Int32), c: Ref[Int32, r]): (Int32, Int32) \ Read[r] + Write[r] =
         f(next(c), next(c))
 
     def constrained(f: Unit -> a \ ef): (a, a) \ ef with Pair[a] =
         Pair.pair(f(), f())
 
-    def selfTail(c: Ref[Int32, r], i: Int32, x: Int32, y: Int32): (Int32, Int32) \ r =
+    def selfTail(c: Ref[Int32, r], i: Int32, x: Int32, y: Int32): (Int32, Int32) \ Read[r] + Write[r] =
         if (i == 0) (x, y) else selfTail(c, i - 1, next(c), next(c))
 
-    def otherTail(c: Ref[Int32, r]): (Int32, Int32, Int32) \ r =
+    def otherTail(c: Ref[Int32, r]): (Int32, Int32, Int32) \ Read[r] + Write[r] =
         d3(next(c), next(c), next(c))
 
-    def recv(c: Ref[Int32, r]): String \ r =
+    def recv(c: Ref[Int32, r]): String \ Read[r] + Write[r] =
         let n = next(c);
         "abcdef${n}"
 

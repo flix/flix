@@ -308,7 +308,7 @@ mod Test.Exp.IndexableMut {
         })
     }
 
-    def f(): Unit -> { a = Vector[Unit -> Vector[{ r = { g = Region[r] -> Array[Int32, r] \ r } }]] } =
+    def f(): Unit -> { a = Vector[Unit -> Vector[{ r = { g = Region[r] -> Array[Int32, r] \ Read[r] + Write[r] } }]] } =
         () -> {
             a = Vector#{() -> Vector#{{ r = { g = (rc: Region[r]) -> Array#{1, 2, 3, 4} @ rc } }} }
         }

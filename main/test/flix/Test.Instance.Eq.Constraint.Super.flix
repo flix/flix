@@ -12,8 +12,8 @@ mod Test.Instance.Eq.Constraint.Super {
 
     instance Popable[MutList[t, r]] with Iterable[t] where Iterable.Elm[t] ~ Int32 {
         type Elm = t
-        type Aef = r + Iterable.Aef[t] + IO
-        pub def pop(b: MutList[t, r]): Option[t] \ r + Iterable.Aef[t] + IO =
+        type Aef = Read[r] + Write[r] + Iterable.Aef[t] + IO
+        pub def pop(b: MutList[t, r]): Option[t] \ Iterable.Aef[t] + IO + Read[r] + Write[r] =
             let popped = MutList.pop(b);
             region rc {
                 let sum = popped
@@ -26,7 +26,7 @@ mod Test.Instance.Eq.Constraint.Super {
     }
 
     instance Replaceable[MutList[t, r]] with Iterable[t] where Iterable.Elm[t] ~ Int32 {
-        pub def replace(x: t, b: MutList[t, r]): Option[t] \ r + Iterable.Aef[t] + IO =
+        pub def replace(x: t, b: MutList[t, r]): Option[t] \ Iterable.Aef[t] + IO + Read[r] + Write[r] =
             let popOpt = Popable.pop(b);
             if (Option.isEmpty(popOpt)) () else MutList.push(x, b);
             popOpt
