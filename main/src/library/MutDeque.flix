@@ -33,7 +33,7 @@ pub mod MutDeque {
     instance Iterable[MutDeque[a, r]] {
         type Elm = a
         type Aef = Read[r]
-        pub def iterator(rc: Region[r1], md: MutDeque[a, r]): Iterator[a, r + r1, r1] \ (r + r1) = MutDeque.iterator(rc, md)
+        pub def iterator(rc: Region[r1], md: MutDeque[a, r]): Iterator[a, Read[r] + Read[r1] + Write[r1], r1] \ (Read[r] + Write[r1]) = MutDeque.iterator(rc, md)
     }
 
     instance ForEach[MutDeque[a, r]] {
@@ -422,7 +422,7 @@ pub mod MutDeque {
     ///
     /// Modifying `d` while using an iterator has undefined behavior and is dangerous.
     ///
-    pub def iterator(rc: Region[r1], d: MutDeque[a, r2]): Iterator[a, r1 + r2, r1] \ { r1, r2 } =
+    pub def iterator(rc: Region[r1], d: MutDeque[a, r2]): Iterator[a, Read[r1] + Write[r1] + Read[r2], r1] \ { Write[r1], Read[r2] } =
         let i = Ref.fresh(rc, d->front);
         let next = () -> {
             let j = Ref.get(i);

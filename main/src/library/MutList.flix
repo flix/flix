@@ -27,7 +27,7 @@ pub mod MutList {
     instance Iterable[MutList[a, r]] {
         type Elm = a
         type Aef = Read[r]
-        pub def iterator(rc: Region[r1], l: MutList[a, r]): Iterator[a, r + r1, r1] \ (r + r1) = MutList.iterator(rc, l)
+        pub def iterator(rc: Region[r1], l: MutList[a, r]): Iterator[a, Read[r] + Read[r1] + Write[r1], r1] \ (Read[r] + Write[r1]) = MutList.iterator(rc, l)
     }
 
     instance ForEach[MutList[a, r]] {
@@ -802,7 +802,7 @@ pub mod MutList {
     ///
     /// Modifying `l` while using an iterator has undefined behavior and is dangerous.
     ///
-    pub def iterator(rc: Region[r1], l: MutList[a, r2]): Iterator[a, r1 + r2, r1] \ { r1, r2 } =
+    pub def iterator(rc: Region[r1], l: MutList[a, r2]): Iterator[a, Read[r1] + Write[r1] + Read[r2], r1] \ { Write[r1], Read[r2] } =
         let ix = Ref.fresh(rc, 0);
         let len = length(l);
         let next = () -> {
