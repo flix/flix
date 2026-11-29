@@ -189,7 +189,7 @@ pub mod Util.Json.JsonPath {
     /// Appends `k` to `sb`, escaped per RFC 6901: `~` becomes `~0`, `/` becomes
     /// `~1`, and all other characters are passed through unchanged.
     ///
-    def writeEscapedToken(k: String, sb: StringBuilder[r]): Unit \ r =
+    def writeEscapedToken(k: String, sb: StringBuilder[r]): Unit \ Write[r] =
         foreach (c <- String.toList(k)) {
             match c {
                 case '~' => StringBuilder.appendString("~0", sb)
@@ -224,7 +224,7 @@ pub mod Util.Json.JsonPath {
     /// `n`, appending decoded characters to `sb` and resolving the RFC 6901 escapes
     /// `~0` -> `~` and `~1` -> `/`. Returns `None` on a malformed `~` escape.
     ///
-    def unescapeLoop(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Option[String] \ r =
+    def unescapeLoop(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Option[String] \ Read[r] + Write[r] =
         if (i >= n) Some(StringBuilder.toString(sb))
         else {
             let c = String.charAt(i, s);

@@ -40,7 +40,7 @@ pub mod Readable {
         ///
         /// Returns `Err(e)` if some underlying I/O error occurs.
         ///
-        pub def read(buffer: Array[Readable.Elm[t], r], reader: t): Result[IoError, Int32] \ r + Readable.Aef[t]
+        pub def read(buffer: Array[Readable.Elm[t], r], reader: t): Result[IoError, Int32] \ Write[r] + Readable.Aef[t]
 
     }
 
@@ -50,7 +50,7 @@ pub mod Readable {
 
         type Aef = IO
 
-        pub def read(b: Array[Int8, r], r: InputStream): Result[IoError, Int32] \ r + IO =
+        pub def read(b: Array[Int8, r], r: InputStream): Result[IoError, Int32] \ Write[r] + IO =
             try {
                 let result = r.read(b);
                 let numRead = if (result == -1) 0 else result;

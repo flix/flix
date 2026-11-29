@@ -122,7 +122,7 @@ pub mod Sys.Env {
             def getEnv(k) = region rc {
                 try {
                     let _ = rc;
-                    let iter: JIterator[Entry[String, String]] = unsafe IO as rc { System.getenv().entrySet().iterator() };
+                    let iter: JIterator[Entry[String, String]] = unsafe IO as Write[rc] { System.getenv().entrySet().iterator() };
                     k(getEnvHelper(iter, Map.empty()))
                 } catch {
                     case _: SecurityException => k(Map.empty())

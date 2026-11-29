@@ -25,24 +25,24 @@ pub mod Net.TcpSocket {
     instance Readable[TcpSocket] {
         type Elm = Int8
         type Aef = IO
-        pub def read(buffer: Array[Int8, r], socket: TcpSocket): Result[IoError, Int32] \ r + IO =
+        pub def read(buffer: Array[Int8, r], socket: TcpSocket): Result[IoError, Int32] \ Write[r] + IO =
             TcpSocket.read(buffer, socket)
     }
 
     instance Writable[TcpSocket] {
         type Elm = Int8
         type Aef = IO
-        pub def write(buffer: Array[Int8, r], socket: TcpSocket): Result[IoError, Int32] \ r + IO =
+        pub def write(buffer: Array[Int8, r], socket: TcpSocket): Result[IoError, Int32] \ Read[r] + IO =
             TcpSocket.write(buffer, socket)
     }
 
     /// Reads bytes from `socket` into `buffer` and returns the number of bytes read.
-    pub def read(buffer: Array[Int8, r], socket: TcpSocket): Result[IoError, Int32] \ r + IO =
+    pub def read(buffer: Array[Int8, r], socket: TcpSocket): Result[IoError, Int32] \ Write[r] + IO =
         let TcpSocket(_, inputStream, _) = socket;
         Readable.read(buffer, inputStream)
 
     /// Writes the bytes in `buffer` to `socket` and returns the number of bytes written.
-    pub def write(buffer: Array[Int8, r], socket: TcpSocket): Result[IoError, Int32] \ r + IO =
+    pub def write(buffer: Array[Int8, r], socket: TcpSocket): Result[IoError, Int32] \ Read[r] + IO =
         let TcpSocket(_, _, outputStream) = socket;
         Writable.write(buffer, outputStream)
 

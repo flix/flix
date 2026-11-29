@@ -20,7 +20,7 @@ pub mod Sys.StdIn {
     instance Writable[StdIn] {
         type Elm = Int8
         type Aef = IO
-        pub def write(b: Array[Int8, r], r: StdIn): Result[IoError, Int32] \ r + IO =
+        pub def write(b: Array[Int8, r], r: StdIn): Result[IoError, Int32] \ Read[r] + IO =
             let StdIn.StdIn(pr) = r;
             Writable.write(b, pr)
     }

@@ -582,7 +582,7 @@ pub mod Regex {
     ///
     /// Create a Matcher for Regex `rgx` on the source String `input`.
     ///
-    def newMatcher(_: Region[r], rgx: Regex, s: String): Matcher[r] \ r =
+    def newMatcher(_: Region[r], rgx: Regex, s: String): Matcher[r] \ Write[r] =
         Matcher(checked_ecast(rgx.matcher(s)))
 
     ///
@@ -590,7 +590,7 @@ pub mod Regex {
     ///
     /// Returns `Ok(matcher)` if the bounds are valid for the input String `s` otherwise returns `Err(_)`.
     ///
-    def newMatcherWithBounds(rc: Region[r], rgx: Regex, start: {start = Int32}, end: {end = Int32}, s: String): Result[String, Matcher[r]] \ r =
+    def newMatcherWithBounds(rc: Region[r], rgx: Regex, start: {start = Int32}, end: {end = Int32}, s: String): Result[String, Matcher[r]] \ Write[r] =
         let m = newMatcher(rc, rgx, s);
         match setBounds(start, end, m) {
             case Ok()     => Ok(m)
@@ -603,9 +603,9 @@ pub mod Regex {
     ///
     /// The internal state of the matcher is updated.
     ///
-    def find(m: Matcher[r]): Bool \ r =
+    def find(m: Matcher[r]): Bool \ Read[r] + Write[r] =
         let Matcher(m1) = m;
-        unsafe IO as r { m1.find() }
+        unsafe IO as { Read[r], Write[r] } { m1.find() }
 
     ///
     /// Attempt to find the next match after the supplied position `pos`.
@@ -614,10 +614,10 @@ pub mod Regex {
     ///
     /// The internal state of the matcher is updated.
     ///
-    def findFrom(pos: Int32, m: Matcher[r]): Bool \ r =
+    def findFrom(pos: Int32, m: Matcher[r]): Bool \ Read[r] + Write[r] =
         try {
             let Matcher(m1) = m;
-            unsafe IO as r { m1.find(pos) }
+            unsafe IO as { Read[r], Write[r] } { m1.find(pos) }
         } catch {
             case _: IndexOutOfBoundsException => false
         }
@@ -633,7 +633,7 @@ pub mod Regex {
     /// Note - there are no primitive Java functions for right-to-left scanning provided
     /// by Java's JDK so the performance of `findLast` is disadvantaged compared to `find`.
     ///
-    def findLast(m: Matcher[r]): Bool \ r =
+    def findLast(m: Matcher[r]): Bool \ Read[r] + Write[r] =
         def loop(lastPos) = {
             match find(m) {
                 case true  => { let pos1 = matcherStart(m); loop(pos1) }
@@ -654,10 +654,10 @@ pub mod Regex {
     ///
     /// Set the bounds of the matcher's region.
     ///
-    def setBounds(start: {start = Int32}, end: {end = Int32}, m: Matcher[r]): Result[String, Unit] \ r =
+    def setBounds(start: {start = Int32}, end: {end = Int32}, m: Matcher[r]): Result[String, Unit] \ Write[r] =
         try {
             let Matcher(m1) = m;
-            unsafe IO as r { discard m1.$region(start#start, end#end) };
+            unsafe IO as Write[r] { discard m1.$region(start#start, end#end) };
             Ok(())
         } catch {
             case e: IndexOutOfBoundsException => Err(e.getMessage())
@@ -666,10 +666,10 @@ pub mod Regex {
     ///
     /// Return the start position of the current match of Matcher `m`.
     ///
-    def matcherStart(m: Matcher[r]): Result[String, Int32] \ r =
+    def matcherStart(m: Matcher[r]): Result[String, Int32] \ Read[r] =
         try {
             let Matcher(m1) = m;
-            Ok(unsafe IO as r { m1.start() })
+            Ok(unsafe IO as Read[r] { m1.start() })
         } catch {
             case e: IllegalStateException => Err(e.getMessage())
         }
@@ -677,10 +677,10 @@ pub mod Regex {
     ///
     /// Return the end position of the current match of Matcher `m`.
     ///
-    def matcherEnd(m: Matcher[r]): Result[String, Int32] \ r =
+    def matcherEnd(m: Matcher[r]): Result[String, Int32] \ Read[r] =
         try {
             let Matcher(m1) = m;
-            Ok(unsafe IO as r { m1.end() })
+            Ok(unsafe IO as Read[r] { m1.end() })
         } catch {
             case e: IllegalStateException => Err(e.getMessage())
         }
@@ -688,7 +688,7 @@ pub mod Regex {
     ///
     /// Return the start and end positions of the matcher `m`.
     ///
-    def matcherRange(m: Matcher[r]): Result[String, {start = Int32, end = Int32}] \ r =
+    def matcherRange(m: Matcher[r]): Result[String, {start = Int32, end = Int32}] \ Read[r] =
         forM (
             s <- matcherStart(m);
             e <- matcherEnd(m)
@@ -697,10 +697,10 @@ pub mod Regex {
     ///
     /// Return the text content of the current match of matcher `m`.
     ///
-    def matcherContent(m: Matcher[r]): Result[String, String] \ r =
+    def matcherContent(m: Matcher[r]): Result[String, String] \ Read[r] =
         try {
             let Matcher(m1) = m;
-            Ok(unsafe IO as r { m1.group() })
+            Ok(unsafe IO as Read[r] { m1.group() })
         } catch {
             case e: IllegalStateException => Err(e.getMessage())
         }
@@ -708,10 +708,10 @@ pub mod Regex {
     ///
     /// Return the text content of the current groups in matcher `m`.
     ///
-    def matcherGroup(m: Matcher[r], i: Int32): Result[String, String] \ r =
+    def matcherGroup(m: Matcher[r], i: Int32): Result[String, String] \ Read[r] =
         try {
             let Matcher(m1) = m;
-            Ok(unsafe IO as r { if (not Object.isNull(m1.group(i))) m1.group(i) else "" })
+            Ok(unsafe IO as Read[r] { if (not Object.isNull(m1.group(i))) m1.group(i) else "" })
         } catch {
             case e: IllegalStateException     => Err(e.getMessage())
             case e: IndexOutOfBoundsException => Err(e.getMessage())
@@ -720,21 +720,21 @@ pub mod Regex {
     ///
     /// Return the number of groups in matcher `m`.
     ///
-    def groupCount(m: Matcher[r]): Int32 \ r =
+    def groupCount(m: Matcher[r]): Int32 \ Read[r] =
         let Matcher(m1) = m;
-        unsafe IO as r { m1.groupCount() }
+        unsafe IO as Read[r] { m1.groupCount() }
 
     ///
     /// `MatchQuery` is a read query applied to a the current match of a `Matcher`.
     ///
-    pub type alias MatchQuery[a: Type, r: Region] = Matcher[r] -> Result[String, a] \ r
+    pub type alias MatchQuery[a: Type, r: Region] = Matcher[r] -> Result[String, a] \ Read[r]
 
     ///
     /// Returns the first result found by applying the query `asks` to `m` going from left to right.
     ///
     /// If the query `asks` or no match is found `Err(_)` is returned.
     ///
-    def firstSubmatch(asks: MatchQuery[a, r], m: Matcher[r]): Result[String, a] \ r =
+    def firstSubmatch(asks: MatchQuery[a, r], m: Matcher[r]): Result[String, a] \ Read[r] + Write[r] =
         if (find(m))
             asks(m)
         else
@@ -745,7 +745,7 @@ pub mod Regex {
     ///
     /// If the query `asks` or no match is found `Err(_)` is returned.
     ///
-    def lastSubmatch(asks: MatchQuery[a, r], m: Matcher[r]): Result[String, a] \ r =
+    def lastSubmatch(asks: MatchQuery[a, r], m: Matcher[r]): Result[String, a] \ Read[r] + Write[r] =
         if (findLast(m))
             asks(m)
         else
@@ -759,7 +759,7 @@ pub mod Regex {
     /// `f` is applied to the result of applying the query `asks` and the folds accumulating value.
     /// The initial accumulating value is `x`.
     ///
-    def foldSubmatches(f: (b, a) -> b \ ef, x: b, asks: MatchQuery[a, r], m: Matcher[r]): Result[String, b] \ { r, ef } =
+    def foldSubmatches(f: (b, a) -> b \ ef, x: b, asks: MatchQuery[a, r], m: Matcher[r]): Result[String, b] \ { Read[r], Write[r], ef } =
         def loop(acc) = {
             match find(m) {
                 case true => match asks(m) {
