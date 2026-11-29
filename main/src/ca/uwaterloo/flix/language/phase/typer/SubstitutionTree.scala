@@ -29,8 +29,11 @@ class SubstitutionTree private(val root: Substitution, val branches: Map[Symbol.
     */
   def apply(constr: TypeConstraint): TypeConstraint = {
     if (root.isEmpty) {
-      // Performance: The substitution is empty. Nothing to be done.
-      return constr
+      // Performance: The root is empty, so only a purification constraint can change: a branch may bind a variable of it.
+      constr match {
+        case _: TypeConstraint.Purification if branches.nonEmpty => // Fall through.
+        case _ => return constr
+      }
     }
 
     constr match {
