@@ -43,7 +43,7 @@ object JavaTypes {
   /**
     * Returns the Flix type of the Java class `desc` whose element class has `arity` type parameters.
     *
-    * Arrays are returned with the [[Type.IO]] region. Since an array class has no type parameters
+    * Arrays are returned with the [[Type.Global]] region. Since an array class has no type parameters
     * of its own, `arity` is the number of type parameters of its (innermost) element class.
     *
     * Returns a [[TypeConstructor.Native]] of `desc` if nothing more specific is found. The `arity`
@@ -65,7 +65,7 @@ object JavaTypes {
     case JavaClasses.Regex => Type.Regex
     case _ if desc.isArray =>
       val elmType = flixTypeOf(desc.componentType(), arity)
-      Type.mkArray(elmType, Type.IO, SourceLocation.Unknown)
+      Type.mkArray(elmType, Type.Global, SourceLocation.Unknown)
     case _ => Type.mkNative(desc, arity, SourceLocation.Unknown)
   }
 
@@ -168,7 +168,7 @@ object JavaTypes {
     * takes part in unification.
     *
     *   - A wildcard `? extends T` resolves to the resolution of `T`.
-    *   - A generic array `T[]` resolves to a Flix array of the resolution of `T` in the `IO` region.
+    *   - A generic array `T[]` resolves to a Flix array of the resolution of `T` in the `Global` region.
     */
   def flixTypeOf(javaType: JavaType, subst: Map[JavaTypeVariable, Type], loc: SourceLocation)(fallback: => Type)(implicit flix: Flix): Type = javaType match {
     case JavaType.Variable(variable, _) =>
@@ -180,7 +180,7 @@ object JavaTypes {
     case JavaType.NonGeneric(erasure) =>
       instantiate(erasure, loc)(fallback)
     case JavaType.GenericArray(component, _) =>
-      Type.mkArray(flixTypeOf(component, subst, loc)(fallback), Type.IO, loc)
+      Type.mkArray(flixTypeOf(component, subst, loc)(fallback), Type.Global, loc)
     case JavaType.Wildcard(upperBounds, _, _) =>
       upperBounds match {
         case (variable: JavaType.Variable) :: _ => flixTypeOf(variable, subst, loc)(fallback)

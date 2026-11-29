@@ -1139,15 +1139,19 @@ object ConstraintGen {
       InferredAst.Expr.SelectChannel(rs, d, resTpe, resEff, loc)
 
     case Expr.Spawn(exp1, exp2, loc) =>
-      // Γ ⊢ e1 : τ \ ef1 ∩ prims      Γ ⊢ e2 : Region[r] \ ef2
-      // --------------------------------------------------------
-      // Γ ⊢ spawn e1 @ e2 : Unit \ (ef1 ∩ prims) ∪ ef2
+      // Γ ⊢ e1 : τ \ ef1 ∩ allowed      Γ ⊢ e2 : Region[r] \ ef2
+      // -----------------------------------------------------------
+      // Γ ⊢ spawn e1 @ e2 : Unit \ (ef1 ∩ allowed) ∪ ef2
+      //
+      // where allowed = prims ∪ Read[Global] ∪ Write[Global]
       val regionVar = freshVar(Kind.Eff, loc)
       val regionType = Type.mkRegionToStar(regionVar, loc)
       val anyEff = freshVar(Kind.Eff, loc)
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
-      c.unifyType(e1.eff, Type.mkIntersection(anyEff, Type.PrimitiveEffs, loc), exp1.loc)
+      // A spawned thread may also read and write the global region, but no other region.
+      val allowedEffs = Type.mkUnion(Type.PrimitiveEffs, Type.mkRead(Type.Global, loc), Type.mkWrite(Type.Global, loc), loc)
+      c.unifyType(e1.eff, Type.mkIntersection(anyEff, allowedEffs, loc), exp1.loc)
       c.expectType(expected = regionType, actual = e2.tpe, exp2.loc)
       val resTpe = Type.Unit
       // `regionVar` should be included but is omitted to allow spawn nesting.
