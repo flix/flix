@@ -277,9 +277,12 @@ object Kinder {
   /**
     * Reports an error for every type parameter of the effect `sym` that has a kind other than `Type`.
     *
+    * The heap effects `Read` and `Write` are the only effects that take a `Region` parameter.
+    *
     * The parameter keeps its declared kind, so that the rest of the program is kinded as written.
     */
   private def checkEffectTypeParams(sym: Symbol.EffSym, tparams0: List[ResolvedAst.TypeParam])(implicit sctx: SharedContext): Unit = tparams0.foreach {
+    case ResolvedAst.TypeParam.Kinded(_, _, Kind.Region, _) if Symbol.isHeapEff(sym) => // OK: A heap effect.
     case ResolvedAst.TypeParam.Kinded(name, _, kind, loc) if kind != Kind.Star =>
       sctx.errors.add(KindError.IllegalEffectTypeParamKind(sym, name, kind, loc))
     case _ => // OK: The type parameter has kind `Type`, the default for an unkinded type parameter.

@@ -36,7 +36,7 @@ private[monomorph2] object Canonicalization {
   private[monomorph2] def evalEff(eff: Type): CofiniteSet[Symbol.EffSym] = eff match {
     case Type.Univ                                                                      => CofiniteSet.universe
     case Type.Pure                                                                      => CofiniteSet.empty
-    case Type.Cst(TypeConstructor.Effect(sym, _), _)                                    => CofiniteSet.mkSet(sym)
+    case Type.Cst(TypeConstructor.Effect(sym, _), _)                                    => if (Symbol.isHeapEff(sym)) CofiniteSet.mkSet(Symbol.IO) else CofiniteSet.mkSet(sym)
     case Type.Cst(TypeConstructor.Region(_), _)                                         => CofiniteSet.mkSet(Symbol.IO)
     case Type.Alias(_, _, inner, _)                                                     => evalEff(inner)
     case Type.Apply(Type.Cst(TypeConstructor.Complement, _), y, _)                      => CofiniteSet.complement(evalEff(y))
@@ -159,6 +159,7 @@ private[monomorph2] object Canonicalization {
     case Kind.Predicate     => Type.mkAnyType(tpe0.loc)
     case Kind.Arrow(_, _)   => Type.mkAnyType(tpe0.loc)
     case Kind.Eff           => Type.Pure
+    case Kind.Region        => Type.Global
     case Kind.RecordRow     => Type.RecordRowEmpty
     case Kind.SchemaRow     => Type.SchemaRowEmpty
     case Kind.CaseSet(sym)  => Type.Cst(TypeConstructor.CaseSet(SortedSet.empty, sym), tpe0.loc)

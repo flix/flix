@@ -41,10 +41,10 @@ private[monomorph2] object MonomorphHelpers {
     */
   private[monomorph2] def lowerChannelType(tpe: Type): Type = tpe match {
     case Type.Apply(Type.Cst(TypeConstructor.Sender, loc), elm, _) =>
-      Type.Apply(Type.Apply(Symbols.Types.Concurrent.Channel.Mpmc, lowerChannelType(elm), loc), Type.IO, loc)
+      Type.Apply(Type.Apply(Symbols.Types.Concurrent.Channel.Mpmc, lowerChannelType(elm), loc), Type.Global, loc)
 
     case Type.Apply(Type.Cst(TypeConstructor.Receiver, loc), elm, _) =>
-      Type.Apply(Type.Apply(Symbols.Types.Concurrent.Channel.Mpmc, lowerChannelType(elm), loc), Type.IO, loc)
+      Type.Apply(Type.Apply(Symbols.Types.Concurrent.Channel.Mpmc, lowerChannelType(elm), loc), Type.Global, loc)
 
     case Type.Apply(t1, t2, loc) =>
       Type.Apply(lowerChannelType(t1), lowerChannelType(t2), loc)
@@ -55,9 +55,10 @@ private[monomorph2] object MonomorphHelpers {
     case other => other
   }
 
-  /** Rewrites every `Region` constant in `t` to `IO`. */
+  /** Rewrites every `Region` constant and every heap effect, i.e. `Read[r]` and `Write[r]`, in `t` to `IO`. */
   private[monomorph2] def rewriteRegionToIO(t: Type): Type = t match {
     case Type.Cst(TypeConstructor.Region(_), loc) => Type.Cst(TypeConstructor.Effect(Symbol.IO, Kind.Eff), loc)
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), loc), _, _) if Symbol.isHeapEff(sym) => Type.Cst(TypeConstructor.Effect(Symbol.IO, Kind.Eff), loc)
     case Type.Cst(_, _)                           => t
     case Type.Var(_, _)                           => t
     case Type.Apply(t1, t2, loc)                  => Type.Apply(rewriteRegionToIO(t1), rewriteRegionToIO(t2), loc)

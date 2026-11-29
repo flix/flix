@@ -11,7 +11,7 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.shared.SymUse.{AssocTypeSymUse, TypeAliasSymUse}
 import ca.uwaterloo.flix.language.fmt.{FormatOptions, Pretty}
-import ca.uwaterloo.flix.util.collection.{CofiniteSet, Nel}
+import ca.uwaterloo.flix.util.collection.{CofiniteSet, ListOps, Nel}
 import ca.uwaterloo.flix.util.{InternalCompilerException, Result}
 
 import java.lang.constant.ClassDesc
@@ -1292,6 +1292,37 @@ object Type {
     * Returns `r` itself while we transition to a proper `Write` effect.
     */
   def mkWrite(r: Type, loc: SourceLocation): Type = r
+
+  /**
+    * Replaces every heap effect in `t`, i.e. `Read[r]` and `Write[r]` for any region `r`, with `IO`.
+    *
+    * The distinction between reading, writing, and other side effects only exists in the type checker.
+    * The backend treats a heap effect as `IO`.
+    *
+    * Performance: Returns `t` itself if it has no heap effects.
+    */
+  def eraseHeapEffects(t: Type): Type = t match {
+    case Type.Var(_, _) => t
+    case Type.Cst(_, _) => t
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), loc), _, _) if Symbol.isHeapEff(sym) =>
+      Type.Cst(TypeConstructor.Effect(Symbol.IO, Kind.Eff), loc)
+    case app@Type.Apply(tpe1, tpe2, loc) =>
+      app.renew(eraseHeapEffects(tpe1), eraseHeapEffects(tpe2), loc)
+    case Type.Alias(cst, args, tpe, loc) =>
+      val as = ListOps.mapWithReuse(args)(eraseHeapEffects)
+      val inner = eraseHeapEffects(tpe)
+      if ((as eq args) && (inner eq tpe)) t else Type.Alias(cst, as, inner, loc)
+    case Type.AssocType(cst, arg, kind, loc) =>
+      val a = eraseHeapEffects(arg)
+      if (a eq arg) t else Type.AssocType(cst, a, kind, loc)
+    case Type.JvmToType(tpe, loc) =>
+      val inner = eraseHeapEffects(tpe)
+      if (inner eq tpe) t else Type.JvmToType(inner, loc)
+    case Type.JvmToEff(tpe, loc) =>
+      val inner = eraseHeapEffects(tpe)
+      if (inner eq tpe) t else Type.JvmToEff(inner, loc)
+    case Type.UnresolvedJvmType(_, _) => t
+  }
 
   /**
     * Replace type aliases with the types they represent.
