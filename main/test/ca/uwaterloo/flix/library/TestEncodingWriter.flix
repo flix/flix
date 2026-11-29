@@ -3,7 +3,7 @@ mod TestEncodingWriter {
     use LimitedTestWriter.mkLimitedEncodingWriter
     use TestWriter.mkEncodingWriter
 
-    enum TestWriter[t: Type, r: Eff]({
+    enum TestWriter[t: Type, r: Region]({
         stream = MutList[t, r]
     })
 
@@ -33,7 +33,7 @@ mod TestEncodingWriter {
 
     }
 
-    enum LimitedTestWriter[t: Type, r: Eff]({
+    enum LimitedTestWriter[t: Type, r: Region]({
         stream = Array[t, r]
     })
 

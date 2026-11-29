@@ -220,7 +220,7 @@ mod Test.DefaultHandler.Simple {
                 f()
             } with handler EArrayChar {
                 def op(k) = {
-                    let arr = Array#{'A', 'B', 'C'} @ Static;
+                    let arr = unsafe Write[Global] as IO { Array#{'A', 'B', 'C'} @ Static };
                     k(arr)
                 }
             }
@@ -233,7 +233,7 @@ mod Test.DefaultHandler.Simple {
                 f()
             } with handler EArrayInt32 {
                 def op(k) = {
-                    let arr = Array#{1, 2, 3} @ Static;
+                    let arr = unsafe Write[Global] as IO { Array#{1, 2, 3} @ Static };
                     k(arr)
                 }
             }
@@ -246,7 +246,7 @@ mod Test.DefaultHandler.Simple {
                 f()
             } with handler EArrayOption {
                 def op(k) = {
-                    let arr = Array#{Some(10), None, Some(20)} @ Static;
+                    let arr = unsafe Write[Global] as IO { Array#{Some(10), None, Some(20)} @ Static };
                     k(arr)
                 }
             }
@@ -259,7 +259,7 @@ mod Test.DefaultHandler.Simple {
                 f()
             } with handler EArrayList {
                 def op(k) = {
-                    let arr = Array#{List#{"a", "b"}, List#{"c"},  Nil} @ Static;
+                    let arr = unsafe Write[Global] as IO { Array#{List#{"a", "b"}, List#{"c"},  Nil} @ Static };
                     k(arr)
                 }
             }
@@ -272,7 +272,7 @@ mod Test.DefaultHandler.Simple {
                 f()
             } with handler EArrayResult {
                 def op(k) = {
-                    let arr = Array#{Ok(1), Err("error"),  Ok(2)} @ Static;
+                    let arr = unsafe Write[Global] as IO { Array#{Ok(1), Err("error"),  Ok(2)} @ Static };
                     k(arr)
                 }
             }
@@ -359,7 +359,7 @@ mod Test.DefaultHandler.Simple {
         Assert.assertEq(expected="Default string", EString.op())
 
     @Test
-    def testArrayCharDefaultHandler01(): Unit \ Assert + EArrayChar + IO = {
+    def testArrayCharDefaultHandler01(): Unit \ Assert + EArrayChar + IO = unsafe { Read[Global], Write[Global] } as IO {
         let result = EArrayChar.op();
         let expected = Array#{'A', 'B', 'C'} @ Static;
         let areEqual = Array.sameElements(expected, result);
@@ -367,7 +367,7 @@ mod Test.DefaultHandler.Simple {
     }
 
     @Test
-    def testArrayInt32DefaultHandler01(): Unit \ Assert + EArrayInt32 + IO = {
+    def testArrayInt32DefaultHandler01(): Unit \ Assert + EArrayInt32 + IO = unsafe { Read[Global], Write[Global] } as IO {
         let result = EArrayInt32.op();
         let expected = Array#{ 1,  2,  3} @ Static;
         let areEqual = Array.sameElements(expected, result);
@@ -375,7 +375,7 @@ mod Test.DefaultHandler.Simple {
     }
 
     @Test
-    def testArrayOptionDefaultHandler01(): Unit \ Assert + EArrayOption + IO = {
+    def testArrayOptionDefaultHandler01(): Unit \ Assert + EArrayOption + IO = unsafe { Read[Global], Write[Global] } as IO {
         let result = EArrayOption.op();
         let expected = Array#{Some(10), None, Some(20)} @ Static;
         let areEqual = Array.sameElements(expected, result);
@@ -383,7 +383,7 @@ mod Test.DefaultHandler.Simple {
     }
 
     @Test
-    def testArrayListDefaultHandler01(): Unit \ Assert + EArrayList + IO = {
+    def testArrayListDefaultHandler01(): Unit \ Assert + EArrayList + IO = unsafe { Read[Global], Write[Global] } as IO {
         let result = EArrayList.op();
         let expected = Array#{List#{"a", "b"}, List#{"c"},  Nil} @ Static;
         let areEqual = Array.sameElements(expected, result);
@@ -391,7 +391,7 @@ mod Test.DefaultHandler.Simple {
     }
 
     @Test
-    def testArrayResultDefaultHandler01(): Unit \ Assert + EArrayResult + IO = {
+    def testArrayResultDefaultHandler01(): Unit \ Assert + EArrayResult + IO = unsafe { Read[Global], Write[Global] } as IO {
         let result = EArrayResult.op();
         let expected = Array#{Ok(1),  Err("error"), Ok(2)} @ Static;
         let areEqual = Array.sameElements(expected, result);
