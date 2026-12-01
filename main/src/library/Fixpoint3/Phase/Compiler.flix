@@ -162,7 +162,7 @@ pub mod Fixpoint3.Phase.Compiler {
 
         // Construct the inserts for step 1.
         let inserts = MutList.empty(rc);
-        foreach ((rule, ruleNum) <- ForEach.withZip(stratum, rulesWithId)) {
+        foreach ((rule, ruleNum) <- List.zip(stratum, rulesWithId)) {
             compileRule(inserts, rule, ruleNum, predicates, counter, functionalCounter, typeInfo)
         };
         let optPar =
@@ -185,7 +185,7 @@ pub mod Fixpoint3.Phase.Compiler {
 
                 let finalFunctionalCounter = Counter.get(functionalCounter);
                 Counter.set(functionalCountBackUp, functionalCounter);
-                foreach ((rule, ruleNum) <- ForEach.withZip(stratum, rulesWithId)) {
+                foreach ((rule, ruleNum) <- List.zip(stratum, rulesWithId)) {
                     compileRuleIncr(loopInserts, rule, ruleNum, idbIds, predicates, counter, functionalCounter, typeInfo)
                 };
                 Counter.set(finalFunctionalCounter, functionalCounter);
