@@ -67,7 +67,7 @@ object Options {
   *
   * @param lib            selects the level of libraries to include.
   * @param build          selects development or production mode.
-  * @param compilerTop    shows a live TUI of where the compiler spends its time.
+  * @param compilerTop    profiles where the compiler spends its time: shows a live TUI if there is a console, and writes the profile to files if `json` is set.
   * @param entryPoint     specifies the main entry point.
   * @param githubToken    the token to use for GitHub dependency resolution.
   * @param incremental    enables incremental compilation.
