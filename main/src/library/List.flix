@@ -128,7 +128,7 @@ pub mod List {
 
     instance Collectable[List[a]] {
         type Elm = a
-        pub def collect(iter: Iterator[a, ef, r]): List[a] \ { Read[r], Write[r], ef } = Iterator.toList(iter)
+        pub def collect(iter: Iterator[a, ef, r]): List[a] \ ef = Iterator.toList(iter)
     }
 
     instance Iterable[List[a]] {

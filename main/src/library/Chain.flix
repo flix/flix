@@ -114,7 +114,7 @@ pub mod Chain {
 
     instance Collectable[Chain[a]] {
         type Elm = a
-        pub def collect(iter: Iterator[a, ef, r]): Chain[a] \ { ef, Read[r], Write[r] } = Iterator.toChain(iter)
+        pub def collect(iter: Iterator[a, ef, r]): Chain[a] \ ef = Iterator.toChain(iter)
     }
 
     instance Iterable[Chain[a]] {

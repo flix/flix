@@ -94,7 +94,7 @@ pub mod Set {
 
     instance Collectable[Set[a]] with Order[a] {
         type Elm = a
-        pub def collect(iter: Iterator[a, ef, r]): Set[a] \ { ef, Read[r], Write[r] } = Iterator.toSet(iter)
+        pub def collect(iter: Iterator[a, ef, r]): Set[a] \ ef = Iterator.toSet(iter)
     }
 
     instance Iterable[Set[a]] {
