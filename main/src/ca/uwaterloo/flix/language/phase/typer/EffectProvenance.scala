@@ -698,6 +698,9 @@ object EffectProvenance {
         *    |
         *   Op
         */
+      // A heap effect, e.g. `Read[r]`, is a constant. Its region is not tracked here.
+      case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), loc), _, _) if Symbol.isHeapEff(sym) => List(CstVertex(sym, loc))
+
       case Type.Apply(tpe1, tpe2, _) => (tpe1, tpe2) match {
         /**
           * The "leaf" pattern :

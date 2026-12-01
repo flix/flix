@@ -20,7 +20,7 @@ pub mod Sys.StdOut {
     instance Readable[StdOut] {
         type Elm = Int8
         type Aef = IO
-        pub def read(b: Array[Int8, r], r: StdOut): Result[IoError, Int32] \ r + IO =
+        pub def read(b: Array[Int8, r], r: StdOut): Result[IoError, Int32] \ { Write[r], IO } =
             let StdOut.StdOut(pr) = r;
             Readable.read(b, pr)
     }

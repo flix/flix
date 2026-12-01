@@ -21,7 +21,7 @@ mod Test.Handler.Gen.Int8 {
             }
         }
 
-    def getAndInc(r: Ref[Int8, r]): Int8 \ r =
+    def getAndInc(r: Ref[Int8, r]): Int8 \ Read[r] + Write[r] =
         let i = Ref.get(r);
         Ref.put(i + 1i8, r);
         i

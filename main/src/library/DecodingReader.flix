@@ -37,16 +37,16 @@ pub mod DecodingReader {
 
         type Elm = Char
 
-        type Aef = Readable.Aef[t] + IO + rr
+        type Aef = { Readable.Aef[t], Read[rr], Write[rr], IO }
 
-        pub def read(buffer: Array[Char, rb], reader: DecodingReader[t, rr]): Result[IoError, Int32] \ rb + rr + Readable.Aef[t] + IO = DecodingReader.read(buffer, reader)
+        pub def read(buffer: Array[Char, rb], reader: DecodingReader[t, rr]): Result[IoError, Int32] \ { Readable.Aef[t], Write[rb], Read[rr], Write[rr], IO } = DecodingReader.read(buffer, reader)
 
     }
 
     ///
     /// Wraps `byteReader` in a `DecodingReader`.
     ///
-    pub def wrap(rc: Region[rr], charset: CharacterSet, byteReader: t): DecodingReader[t, rr] \ rr + IO =
+    pub def wrap(rc: Region[rr], charset: CharacterSet, byteReader: t): DecodingReader[t, rr] \ { Write[rr], IO } =
         let CharacterSet.CharacterSet(cs) = charset;
         new DecodingReader @ rc {
             rc = rc,
@@ -64,7 +64,7 @@ pub mod DecodingReader {
     ///
     /// Returns `Err(e)` if some underlying error occurs.
     ///
-    pub def read(dest: Array[Char, rb], reader: DecodingReader[t, rr]): Result[IoError, Int32] \ IO + rr + rb + Readable.Aef[t] with Readable[t] where Readable.Elm[t] ~ Int8 =
+    pub def read(dest: Array[Char, rb], reader: DecodingReader[t, rr]): Result[IoError, Int32] \ { Readable.Aef[t], Write[rb], Read[rr], Write[rr], IO } with Readable[t] where Readable.Elm[t] ~ Int8 =
         forM (
             (src, endOfInput) <- {
                 // At most 4 bytes per char, guarantees we can fill dest if there are enough bytes to do so
@@ -88,7 +88,7 @@ pub mod DecodingReader {
     ///
     /// `0 <= length(bytes) <= numBytes`.
     ///
-    def readBytes(numBytes: Int32, reader: DecodingReader[t, r]): Result[IoError, (Array[Int8, r], Bool)] \ r + Readable.Aef[t] with Readable[t] where Readable.Elm[t] ~ Int8 =
+    def readBytes(numBytes: Int32, reader: DecodingReader[t, r]): Result[IoError, (Array[Int8, r], Bool)] \ { Readable.Aef[t], Read[r], Write[r] } with Readable[t] where Readable.Elm[t] ~ Int8 =
         let bytesToRead = numBytes - Array.length(reader->leftovers);
         if (bytesToRead > 0) {
             let src = Array.empty(reader->rc, bytesToRead);
@@ -107,11 +107,11 @@ pub mod DecodingReader {
     ///
     /// Decodes the bytes in `src`` as far as possible, and stores any remaining `leftovers` back into the `reader`.
     ///
-    def decode(src: Array[Int8, rb1], dest: Array[Char, rb2], endOfInput: Bool, reader: DecodingReader[t, rr]): Int32 \ IO + rr + rb1 + rb2 with Readable[t] where Readable.Elm[t] ~ Int8 =
+    def decode(src: Array[Int8, rb1], dest: Array[Char, rb2], endOfInput: Bool, reader: DecodingReader[t, rr]): Int32 \ { Read[rb1], Write[rb2], Write[rr], IO } with Readable[t] where Readable.Elm[t] ~ Int8 =
         let byteBuffer = ByteBuffer.wrap(src);
         let charBuffer = CharBuffer.wrap(dest);
         reader->decoder.decode(byteBuffer, charBuffer, endOfInput);
-        reader->leftovers = Array.slice(reader->rc, start = byteBuffer.position(), end = byteBuffer.limit(), byteBuffer.array());
+        reader->leftovers = unsafe Read[Global] as IO { Array.slice(reader->rc, start = byteBuffer.position(), end = byteBuffer.limit(), byteBuffer.array()) };
         checked_ecast(charBuffer.position())
 
 }

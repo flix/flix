@@ -79,13 +79,13 @@ pub mod Fixpoint3.BoxingType {
     ///
     /// Store the type `t` of a value saved at `index` in `typeInfo`.
     ///
-    pub def setType(t: Types, index: UnifiedTypePos, typeInfo: TypeInfo[r]): Unit \ r =
+    pub def setType(t: Types, index: UnifiedTypePos, typeInfo: TypeInfo[r]): Unit \ Write[r] =
         Array.put(t, index, typeInfo)
 
     ///
     /// Return the type of value saved at `index` in `typeInfo`.
     ///
-    pub def getType(index: Int32, typeInfo: TypeInfo[r]): Types \ r =
+    pub def getType(index: Int32, typeInfo: TypeInfo[r]): Types \ Read[r] =
         Array.get(index, typeInfo)
 
     ///

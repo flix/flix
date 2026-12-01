@@ -128,12 +128,12 @@ pub mod List {
 
     instance Collectable[List[a]] {
         type Elm = a
-        pub def collect(iter: Iterator[a, ef, r]): List[a] \ { r, ef } = Iterator.toList(iter)
+        pub def collect(iter: Iterator[a, ef, r]): List[a] \ { Read[r], Write[r], ef } = Iterator.toList(iter)
     }
 
     instance Iterable[List[a]] {
         type Elm = a
-        pub def iterator(rc: Region[r], l: List[a]): Iterator[a, r, r] \ r = List.iterator(rc, l)
+        pub def iterator(rc: Region[r], l: List[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] = List.iterator(rc, l)
     }
 
     instance ForEach[List[a]] {
@@ -1541,7 +1541,7 @@ pub mod List {
     ///
     /// Returns an iterator over `l`.
     ///
-    pub def iterator(rc: Region[r], xs: List[a]): Iterator[a, r, r] \ r =
+    pub def iterator(rc: Region[r], xs: List[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let ls = Ref.fresh(rc, xs);
         let next = () -> {
             match (Ref.get(ls)) {

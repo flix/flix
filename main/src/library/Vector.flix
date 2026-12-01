@@ -110,12 +110,12 @@ instance Monoid[Vector[a]] {
 
 instance Collectable[Vector[a]] {
     type Elm = a
-    pub def collect(iter: Iterator[a, ef, r]): Vector[a] \ (ef + r) = Iterator.toVector(iter)
+    pub def collect(iter: Iterator[a, ef, r]): Vector[a] \ { ef, Read[r], Write[r] } = Iterator.toVector(iter)
 }
 
 instance Iterable[Vector[a]] {
     type Elm = a
-    pub def iterator(rc: Region[r], v: Vector[a]): Iterator[a, r, r] \ r = Vector.iterator(rc, v)
+    pub def iterator(rc: Region[r], v: Vector[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] = Vector.iterator(rc, v)
 }
 
 instance ForEach[Vector[a]] {
@@ -1440,7 +1440,7 @@ pub mod Vector {
     ///
     /// Returns an iterator over `v`
     ///
-    pub def iterator(rc: Region[r], v: Vector[a]): Iterator[a, r, r] \ r =
+    pub def iterator(rc: Region[r], v: Vector[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         Iterator.range(rc, 0, length(v)) |> Iterator.map(i -> get(i, v))
 
     ///

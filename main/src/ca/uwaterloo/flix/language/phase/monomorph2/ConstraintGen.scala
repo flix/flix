@@ -269,7 +269,7 @@ private[monomorph2] object ConstraintGen {
           val concreteParamTpe = Type.mkArrowWithEffect(Type.Unit, eff, defn.spec.retTpe, loc)
           val resultEff = Type.mkUnion(Type.mkDifference(eff, handledEff, loc), Type.IO, loc)
           val concreteHandlerTpe = Type.mkArrowWithEffect(concreteParamTpe, resultEff, defn.spec.retTpe, loc)
-          val subst = ConstraintSolver2.fullyUnify(handlerDef.spec.declaredScheme.base, concreteHandlerTpe, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix)
+          val subst = ConstraintSolver2.fullyUnify(Type.eraseHeapEffects(handlerDef.spec.declaredScheme.base), concreteHandlerTpe, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix)
             .getOrElse(throw InternalCompilerException(s"Could not unify default handler '${handler.handlerSym}' against its call site.", loc))
           val args = handlerTparams.map(tp => typeToMonoArg(subst(Type.Var(tp.sym, loc))))
           sctx.addFlowConstraint(FlowConstraint(Instantiation(args), MonoVar.Def(handler.handlerSym)))

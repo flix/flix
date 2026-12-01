@@ -1,83 +1,98 @@
 mod Test.Exp.Discard {
 
     @CompileTest
-    def testBoolDiscard01(): Unit \ IO =
+    def testBoolDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{true} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testCharDiscard01(): Unit \ IO =
+    def testCharDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{'q'} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testFloat32Discard01(): Unit \ IO =
+    def testFloat32Discard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{32.0f32} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testFloat64Discard01(): Unit \ IO =
+    def testFloat64Discard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{64.0f64} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testBigDecimalDiscard01(): Unit \ IO =
+    def testBigDecimalDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{9999999.0ff} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testInt8Discard01(): Unit \ IO =
+    def testInt8Discard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{8i8} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testInt16Discard01(): Unit \ IO =
+    def testInt16Discard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{16i16} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testInt32Discard01(): Unit \ IO =
+    def testInt32Discard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{32i32} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testInt64Discard01(): Unit \ IO =
+    def testInt64Discard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{64i64} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testBigIntDiscard01(): Unit \ IO =
+    def testBigIntDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{9999999ii} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testStringDiscard01(): Unit \ IO =
+    def testStringDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{"cool string"} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testArrayOfIntDiscard01(): Unit \ IO =
+    def testArrayOfIntDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{Array#{2} @ Static} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testArrayOfStringDiscard01(): Unit \ IO =
+    def testArrayOfStringDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{Array#{"cool string"} @ Static} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
-    def testTupleDiscard01(): Unit \ IO =
+    def testTupleDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{("fst", "snd")} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     enum Enum {
         case Data(Int32)
     }
 
     @CompileTest
-    def testEnumDiscard01(): Unit \ IO =
+    def testEnumDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{Enum.Data(32)} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     pub enum Poly[a, b] {
             case None,
@@ -87,9 +102,10 @@ mod Test.Exp.Discard {
         }
 
     @CompileTest
-    def testPolyDiscard01(): Unit \ IO =
+    def testPolyDiscard01(): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let arr = Array#{Poly.That("hello")} @ Static;
         discard %%ARRAY_LOAD%%(arr, 0)
+    }
 
     @CompileTest
     def testBuilderDiscard01(): Bool = region rc {

@@ -1011,6 +1011,32 @@ mod TestMutDeque {
         assertTrue(Array.sameElements(a, Array#{4, 3, 1, 2} @ rc))
     }
 
+    @Test
+    def toArray05(): Unit \ Assert = region rc {
+        let d = MutDeque.empty(rc);
+        MutDeque.pushBack("c", d);
+        MutDeque.pushFront("b", d);
+        MutDeque.pushFront("a", d);
+
+        let a = MutDeque.toArray(rc, d);
+        assertTrue(Array.sameElements(a, Array#{"a", "b", "c"} @ rc))
+    }
+
+    @Test
+    def toArray06(): Unit \ Assert = region rc {
+        // Rotates the deque, so that its elements wrap around the backing array at some of the steps.
+        let d = MutDeque.empty(rc);
+        foreach (i <- List.range(0, 6)) {
+            MutDeque.pushBack(i, d)
+        };
+        foreach (i <- List.range(6, 40)) {
+            MutDeque.pushBack(i, d);
+            discard MutDeque.popFront(d);
+            let a = MutDeque.toArray(rc, d);
+            assertTrue(Array.sameElements(a, Array.init(rc, j -> i - 5 + j, 6)))
+        }
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // toVector                                                                //
     /////////////////////////////////////////////////////////////////////////////

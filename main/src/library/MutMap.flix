@@ -21,9 +21,9 @@ pub mod MutMap {
     instance Indexable[MutMap[k, v, r]] with Order[k] {
         type Idx = k
         type Elm = v
-        type Aef = r + KeyNotFound
+        type Aef = { Read[r], KeyNotFound }
 
-        pub def get(t: MutMap[k, v, r], i: k): v \ r + KeyNotFound = {
+        pub def get(t: MutMap[k, v, r], i: k): v \ { Read[r], KeyNotFound } = {
             match MutMap.get(i, t) {
                 case Some(v) => v
                 case None    => KeyNotFound.keyNotFound("key not found")
@@ -32,28 +32,28 @@ pub mod MutMap {
     }
 
     instance IndexableMut[MutMap[k, v, r]] with Order[k] {
-        type Aef = r
+        type Aef = { Read[r], Write[r] }
 
-        pub def put(t: MutMap[k, v, r], i: k, v: v): Unit \ r = MutMap.put(i, v, t)
+        pub def put(t: MutMap[k, v, r], i: k, v: v): Unit \ { Read[r], Write[r] } = MutMap.put(i, v, t)
     }
 
-    instance Iterable[MutMap[k, v, r]] {
+    instance Iterable[MutMap[k, v, r1]] {
         type Elm = (k, v)
-        type Aef = r
-        pub def iterator(rc: Region[r1], m: MutMap[k, v, r]): Iterator[(k, v), r + r1, r1] \ (r + r1) =
+        type Aef = Read[r1]
+        pub def iterator(rc: Region[r2], m: MutMap[k, v, r1]): Iterator[(k, v), { Read[r1], Read[r2], Write[r2] }, r2] \ { Read[r1], Write[r2] } =
             MutMap.iterator(rc, m)
     }
 
     instance ForEach[MutMap[k, v, r]] {
         type Elm = (k, v)
-        type Aef = r
-        pub def forEach(f: ((k, v)) -> Unit \ ef, m: MutMap[k, v, r]): Unit \ ef + r = MutMap.forEach(k -> v -> f((k, v)), m)
+        type Aef = Read[r]
+        pub def forEach(f: ((k, v)) -> Unit \ ef, m: MutMap[k, v, r]): Unit \ { ef, Read[r] } = MutMap.forEach(k -> v -> f((k, v)), m)
     }
 
     instance Formattable[MutMap[k, v, r]] with Formattable[k], Formattable[v] {
-        type Aef = Formattable.Aef[k] + Formattable.Aef[v] + r
+        type Aef = { Formattable.Aef[k], Formattable.Aef[v], Read[r] }
 
-        pub def format(x: MutMap[k, v, r]): RichString \ (Formattable.Aef[k] + Formattable.Aef[v] + r) =
+        pub def format(x: MutMap[k, v, r]): RichString \ { Formattable.Aef[k], Formattable.Aef[v], Read[r] } =
             use RichString.{fromString, joinWith};
             let kvs = MutMap.toList(x) |> List.map(match (k, v) -> Formattable.format(k) + fromString(" => ") + Formattable.format(v));
             fromString("MutMap#{") + joinWith(identity, fromString(", "), kvs) + fromString("}")
@@ -62,44 +62,44 @@ pub mod MutMap {
     ///
     /// Returns a string representation of the given MutMap `m`.
     ///
-    pub def toString(m: MutMap[k, v, r]): String \ r with ToString[k], ToString[v] =
+    pub def toString(m: MutMap[k, v, r]): String \ Read[r] with ToString[k], ToString[v] =
         "MutMap#{" + MutMap.joinWith((k, v) -> "${k} => ${v}", ", ", m) + "}"
 
     ///
     /// Returns a fresh empty mutable map.
     ///
-    pub def empty(rc: Region[r]): MutMap[k, v, r] \ r =
+    pub def empty(rc: Region[r]): MutMap[k, v, r] \ Write[r] =
         new MutMap @ rc {rc = rc, inner = Map.empty()}
 
     ///
     /// Returns the singleton map where key `k` is mapped to value `v`.
     ///
-    pub def singleton(rc: Region[r], k: k, v: v): MutMap[k, v, r] \ r with Order[k] =
+    pub def singleton(rc: Region[r], k: k, v: v): MutMap[k, v, r] \ Write[r] with Order[k] =
         new MutMap @ rc {rc = rc, inner = Map.singleton(k, v)}
 
     ///
     /// Returns `true` if and only if the mutable map `m` contains the key `k`.
     ///
-    pub def memberOf(k: k, m: MutMap[k, v, r]): Bool \ r with Order[k] =
+    pub def memberOf(k: k, m: MutMap[k, v, r]): Bool \ Read[r] with Order[k] =
         Map.memberOf(k, m->inner)
 
     ///
     /// Returns `true` if and only if `m` is the empty map.
     ///
-    pub def isEmpty(m: MutMap[k, v, r]): Bool \ r =
+    pub def isEmpty(m: MutMap[k, v, r]): Bool \ Read[r] =
         Map.isEmpty(m->inner)
 
     ///
     /// Returns `true` if and only if `m` is a non-empty map.
     ///
-    pub def nonEmpty(m: MutMap[k, v, r]): Bool \ r = not isEmpty(m)
+    pub def nonEmpty(m: MutMap[k, v, r]): Bool \ Read[r] = not isEmpty(m)
 
     ///
     /// Optionally finds `k -> v` where `k` is the smallest key according to the `Order` instance of `k`.
     ///
     /// Returns `None` if `m` is empty.
     ///
-    pub def minimumKey(m: MutMap[k, v, r]): Option[(k, v)] \ r =
+    pub def minimumKey(m: MutMap[k, v, r]): Option[(k, v)] \ Read[r] =
         Map.minimumKey(m->inner)
 
     ///
@@ -109,7 +109,7 @@ pub mod MutMap {
     ///
     /// Purity reflective: Runs in parallel when given a pure function `cmp`.
     ///
-    pub def minimumKeyBy(cmp: (k, k) -> Comparison \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, r } =
+    pub def minimumKeyBy(cmp: (k, k) -> Comparison \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, Read[r] } =
         Map.minimumKeyBy(cmp, m->inner)
 
     ///
@@ -118,7 +118,7 @@ pub mod MutMap {
     /// Returns `None` if `m` is empty.
     ///
     @Parallel
-    pub def minimumValue(m: MutMap[k, v, r]): Option[(k, v)] \ r with Order[v] =
+    pub def minimumValue(m: MutMap[k, v, r]): Option[(k, v)] \ Read[r] with Order[v] =
         Map.minimumValue(m->inner)
 
     ///
@@ -128,7 +128,7 @@ pub mod MutMap {
     ///
     /// Purity reflective: Runs in parallel when given a pure function `cmp`.
     ///
-    pub def minimumValueBy(cmp: (v, v) -> Comparison \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, r } =
+    pub def minimumValueBy(cmp: (v, v) -> Comparison \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, Read[r] } =
         Map.minimumValueBy(cmp, m->inner)
 
     ///
@@ -136,7 +136,7 @@ pub mod MutMap {
     ///
     /// Returns `None` if `m` is empty.
     ///
-    pub def maximumKey(m: MutMap[k, v, r]): Option[(k, v)] \ r =
+    pub def maximumKey(m: MutMap[k, v, r]): Option[(k, v)] \ Read[r] =
         Map.maximumKey(m->inner)
 
     ///
@@ -146,7 +146,7 @@ pub mod MutMap {
     ///
     /// Purity reflective: Runs in parallel when given a pure function `f`.
     ///
-    pub def maximumKeyBy(cmp: (k, k) -> Comparison \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, r } =
+    pub def maximumKeyBy(cmp: (k, k) -> Comparison \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, Read[r] } =
         Map.maximumKeyBy(cmp, m->inner)
 
     ///
@@ -155,7 +155,7 @@ pub mod MutMap {
     /// Returns `None` if `m` is empty.
     ///
     @Parallel
-    pub def maximumValue(m: MutMap[k, v, r]): Option[(k, v)] \ r with Order[v] =
+    pub def maximumValue(m: MutMap[k, v, r]): Option[(k, v)] \ Read[r] with Order[v] =
         Map.maximumValue(m->inner)
 
     ///
@@ -165,25 +165,25 @@ pub mod MutMap {
     ///
     /// Purity reflective: Runs in parallel when given a pure function `cmp`.
     ///
-    pub def maximumValueBy(cmp: (v, v) -> Comparison \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, r } =
+    pub def maximumValueBy(cmp: (v, v) -> Comparison \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, Read[r] } =
         Map.maximumValueBy(cmp, m->inner)
 
     ///
     /// Returns the keys of the mutable map `m`.
     ///
-    pub def keysOf(m: MutMap[k, v, r]): Set[k] \ r with Order[k] =
+    pub def keysOf(m: MutMap[k, v, r]): Set[k] \ Read[r] with Order[k] =
         Map.keysOf(m->inner)
 
     ///
     /// Returns the values of the mutable map `m`.
     ///
-    pub def valuesOf(m: MutMap[k, v, r]): List[v] \ r =
+    pub def valuesOf(m: MutMap[k, v, r]): List[v] \ Read[r] =
         Map.valuesOf(m->inner)
 
     ///
     /// Returns the number of keys in the mutable map `m`.
     ///
-    pub def size(m: MutMap[k, v, r]): Int32 \ r =
+    pub def size(m: MutMap[k, v, r]): Int32 \ Read[r] =
         Map.size(m->inner)
 
     ///
@@ -191,7 +191,7 @@ pub mod MutMap {
     ///
     /// Otherwise returns `None`.
     ///
-    pub def get(k: k, m: MutMap[k, v, r]): Option[v] \ r with Order[k] =
+    pub def get(k: k, m: MutMap[k, v, r]): Option[v] \ Read[r] with Order[k] =
         Map.get(k, m->inner)
 
     ///
@@ -199,7 +199,7 @@ pub mod MutMap {
     ///
     /// Otherwise returns `d`.
     ///
-    pub def getWithDefault(k: k, d: v, m: MutMap[k, v, r]): v \ r with Order[k] =
+    pub def getWithDefault(k: k, d: v, m: MutMap[k, v, r]): v \ Read[r] with Order[k] =
         Map.getWithDefault(k, d, m->inner)
 
     ///
@@ -207,19 +207,19 @@ pub mod MutMap {
     ///
     /// Aborts if the key is not present.
     ///
-    pub def getOrAbort(k: k, m: MutMap[k, v, r]): v \ (Abort + r) with Order[k] =
+    pub def getOrAbort(k: k, m: MutMap[k, v, r]): v \ { Read[r], Abort } with Order[k] =
         Map.getOrAbort(k, m->inner)
 
     ///
     /// Updates the mutable map `m` with the binding `k -> v`. Replaces any existing binding.
     ///
-    pub def put(k: k, v: v, m: MutMap[k, v, r]): Unit \ r with Order[k] =
+    pub def put(k: k, v: v, m: MutMap[k, v, r]): Unit \ { Read[r], Write[r] } with Order[k] =
         m->inner = Map.insert(k, v, m->inner)
 
     ///
     /// Adds all key-value pairs in the collection `kvs` to the mutable map `m`.
     ///
-    pub def putAll(kvs: f[(k, v)], m: MutMap[k, v, r]): Unit \ (r + Foldable.Aef[f]) with Order[k], Foldable[f] =
+    pub def putAll(kvs: f[(k, v)], m: MutMap[k, v, r]): Unit \ { Foldable.Aef[f], Read[r], Write[r] } with Order[k], Foldable[f] =
         Foldable.forEach(match (k, v) -> put(k, v, m), kvs)
 
     ///
@@ -227,7 +227,7 @@ pub mod MutMap {
     ///
     /// Otherwise updates the mutable map `m` with the binding `k -> v`.
     ///
-    pub def putWith(f: (v, v) -> v \ ef, k: k, v: v, m: MutMap[k, v, r]): Unit \ { ef, r } with Order[k] =
+    pub def putWith(f: (v, v) -> v \ ef, k: k, v: v, m: MutMap[k, v, r]): Unit \ { ef, Read[r], Write[r] } with Order[k] =
         putWithKey((_, v1, v2) -> f(v1, v2), k, v, m)
 
     ///
@@ -235,7 +235,7 @@ pub mod MutMap {
     ///
     /// Otherwise updates the mutable map `m` with the binding `k -> v`.
     ///
-    pub def putWithKey(f: (k, v, v) -> v \ ef, k: k, v: v, m: MutMap[k, v, r]): Unit \ { ef, r } with Order[k] =
+    pub def putWithKey(f: (k, v, v) -> v \ ef, k: k, v: v, m: MutMap[k, v, r]): Unit \ { ef, Read[r], Write[r] } with Order[k] =
         m->inner = Map.insertWithKey(f, k, v, m->inner)
 
     ///
@@ -243,7 +243,7 @@ pub mod MutMap {
     ///
     /// Otherwise leaves the map is unchanged.
     ///
-    pub def adjust(f: v -> v \ ef, k: k, m: MutMap[k, v, r]): Unit \ { ef, r } with Order[k] =
+    pub def adjust(f: v -> v \ ef, k: k, m: MutMap[k, v, r]): Unit \ { ef, Read[r], Write[r] } with Order[k] =
         adjustWithKey((_, v1) -> f(v1), k, m)
 
     ///
@@ -251,13 +251,13 @@ pub mod MutMap {
     ///
     /// Otherwise leaves the map is unchanged.
     ///
-    pub def adjustWithKey(f: (k, v) -> v \ ef, k: k, m: MutMap[k, v, r]): Unit \ { ef, r } with Order[k] =
+    pub def adjustWithKey(f: (k, v) -> v \ ef, k: k, m: MutMap[k, v, r]): Unit \ { ef, Read[r], Write[r] } with Order[k] =
         m->inner = Map.adjustWithKey(f, k, m->inner)
 
     ///
     /// Removes all mappings from the mutable map `m`.
     ///
-    pub def clear(m: MutMap[k, v, r]): Unit \ r =
+    pub def clear(m: MutMap[k, v, r]): Unit \ Write[r] =
         m->inner = Map.empty()
 
     ///
@@ -265,7 +265,7 @@ pub mod MutMap {
     ///
     /// Otherwise updates the mutable map `m` with a new mapping `k -> d` and returns d.
     ///
-    pub def getOrElsePut(k: k, d: v, m: MutMap[k, v, r]): v \ r with Order[k] =
+    pub def getOrElsePut(k: k, d: v, m: MutMap[k, v, r]): v \ { Read[r], Write[r] } with Order[k] =
         match Map.get(k, m->inner) {
             case None    => m->inner = Map.insert(k, d, m->inner); d
             case Some(v) => v
@@ -276,19 +276,19 @@ pub mod MutMap {
     ///
     /// That is, key collisions are resolved by taking the mapping from `m1`.
     ///
-    pub def merge(m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Unit \ { r1, r2 } with Order[k] =
+    pub def merge(m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Unit \ { Read[r1], Read[r2], Write[r2] } with Order[k] =
         mergeWithKey((_, v1, _) -> v1, m1, m2)
 
     ///
     /// Merges the mutable map `m1` into the mutable map `m2` where key collisions are resolved with the merge function `f`.
     ///
-    pub def mergeWith(f: (v, v) -> v \ ef, m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Unit \ { ef, r1, r2 } with Order[k] =
+    pub def mergeWith(f: (v, v) -> v \ ef, m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Unit \ { ef, Read[r1], Read[r2], Write[r2] } with Order[k] =
         mergeWithKey(_ -> f, m1, m2)
 
     ///
     /// Merges the mutable map `m1` into the mutable map `m2` where key collisions are resolved with the merge function `f`, taking both the key and values.
     ///
-    pub def mergeWithKey(f: (k, v, v) -> v \ ef, m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Unit \ { ef, r1, r2 } with Order[k] =
+    pub def mergeWithKey(f: (k, v, v) -> v \ ef, m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Unit \ { ef, Read[r1], Read[r2], Write[r2] } with Order[k] =
         m2->inner = Map.unionWithKey(f, m1->inner, m2->inner)
 
     ///
@@ -296,7 +296,7 @@ pub mod MutMap {
     ///
     /// The function `f` must be pure.
     ///
-    pub def refine(f: v -> Bool, m: MutMap[k, v, r]): Unit \ r with Order[k] =
+    pub def refine(f: v -> Bool, m: MutMap[k, v, r]): Unit \ { Read[r], Write[r] } with Order[k] =
         refineWithKey(_ -> f, m)
 
     ///
@@ -304,7 +304,7 @@ pub mod MutMap {
     ///
     /// The function `f` must be pure.
     ///
-    pub def refineWithKey(f: (k, v) -> Bool, m: MutMap[k, v, r]): Unit \ r with Order[k] =
+    pub def refineWithKey(f: (k, v) -> Bool, m: MutMap[k, v, r]): Unit \ { Read[r], Write[r] } with Order[k] =
         m->inner = Map.filterWithKey(f, m->inner)
 
     ///
@@ -312,31 +312,31 @@ pub mod MutMap {
     ///
     /// Leaves the map unchanged if the mutable map `m` does not contain any mapping for `k`.
     ///
-    pub def remove(k: k, m: MutMap[k, v, r]): Unit \ r with Order[k] =
+    pub def remove(k: k, m: MutMap[k, v, r]): Unit \ { Read[r], Write[r] } with Order[k] =
         m->inner = Map.remove(k, m->inner)
 
     ///
     /// Applies the function `f` to every value in the mutable map `m`.
     ///
-    pub def transform(f: v -> v \ ef, m: MutMap[k, v, r]): Unit \ { ef, r } with Order[k] =
+    pub def transform(f: v -> v \ ef, m: MutMap[k, v, r]): Unit \ { ef, Read[r], Write[r] } with Order[k] =
         m->inner = Map.map(f, m->inner)
 
     ///
     /// Applies the function `f` to every value in the mutable map `m`.
     ///
-    pub def transformWithKey(f: (k, v) -> v \ ef, m: MutMap[k, v, r]): Unit \ { ef, r } with Order[k] =
+    pub def transformWithKey(f: (k, v) -> v \ ef, m: MutMap[k, v, r]): Unit \ { ef, Read[r], Write[r] } with Order[k] =
         m->inner = Map.mapWithKey(f, m->inner)
 
     ///
     /// Returns `true` if and only if all mappings in the mutable map `m1` occur in the mutable map `m2`.
     ///
-    pub def isSubmapOf(m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Bool \ { r1, r2 } with Order[k], Eq[v] =
+    pub def isSubmapOf(m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Bool \ { Read[r1], Read[r2] } with Order[k], Eq[v] =
         Map.isSubmapOf(m1->inner, m2->inner)
 
     ///
     /// Returns `true` if and only if all mappings in the mutable map `m1` occur in the mutable map `m2` and `m1 != m2`.
     ///
-    pub def isProperSubmapOf(m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Bool \ { r1, r2 } with Order[k], Eq[v] =
+    pub def isProperSubmapOf(m1: MutMap[k, v, r1], m2: MutMap[k, v, r2]): Bool \ { Read[r1], Read[r2] } with Order[k], Eq[v] =
         Map.isProperSubmapOf(m1->inner, m2->inner)
 
     ///
@@ -344,7 +344,7 @@ pub mod MutMap {
     ///
     /// The function `f` must be pure.
     ///
-    pub def find(f: (k, v) -> Bool, m: MutMap[k, v, r]): Option[(k, v)] \ r =
+    pub def find(f: (k, v) -> Bool, m: MutMap[k, v, r]): Option[(k, v)] \ Read[r] =
         findLeft(f, m)
 
     ///
@@ -352,7 +352,7 @@ pub mod MutMap {
     ///
     /// The function `f` must be pure.
     ///
-    pub def findLeft(f: (k, v) -> Bool, m: MutMap[k, v, r]): Option[(k, v)] \ r =
+    pub def findLeft(f: (k, v) -> Bool, m: MutMap[k, v, r]): Option[(k, v)] \ Read[r] =
         Map.findLeft(f, m->inner)
 
     ///
@@ -360,7 +360,7 @@ pub mod MutMap {
     ///
     /// The function `f` must be pure.
     ///
-    pub def findRight(f: (k, v) -> Bool, m: MutMap[k, v, r]): Option[(k, v)] \ r =
+    pub def findRight(f: (k, v) -> Bool, m: MutMap[k, v, r]): Option[(k, v)] \ Read[r] =
         Map.findRight(f, m->inner)
 
     ///
@@ -368,21 +368,21 @@ pub mod MutMap {
     ///
     /// Purity reflective: Runs in parallel when given a pure function `f`.
     ///
-    pub def map(rc1: Region[r1], f: v1 -> v2 \ ef, m: MutMap[k, v1, r]): MutMap[k, v2, r1] \ { ef, r, r1 } =
-        mapWithKey(rc1, _ -> f, m)
+    pub def map(rc: Region[r2], f: v1 -> v2 \ ef, m: MutMap[k, v1, r1]): MutMap[k, v2, r2] \ { ef, Read[r1], Write[r2] } =
+        mapWithKey(rc, _ -> f, m)
 
     ///
     /// Returns a map with mappings `k => f(k, v)` for every `k => v` in `m`.
     ///
     /// Purity reflective: Runs in parallel when given a pure function `f`.
     ///
-    pub def mapWithKey(rc: Region[r1], f: (k, v1) -> v2 \ ef, m: MutMap[k, v1, r]): MutMap[k, v2, r1] \ { ef, r, r1 } =
+    pub def mapWithKey(rc: Region[r2], f: (k, v1) -> v2 \ ef, m: MutMap[k, v1, r1]): MutMap[k, v2, r2] \ { ef, Read[r1], Write[r2] } =
         new MutMap @ rc {rc = rc, inner = Map.mapWithKey(f, m->inner)}
 
     ///
     /// Alias for `foldLeftWithKey`.
     ///
-    pub def foldWithKey(f: (b, k, v) -> b \ ef, i: b, m: MutMap[k, v, r]): b \ { ef, r } =
+    pub def foldWithKey(f: (b, k, v) -> b \ ef, i: b, m: MutMap[k, v, r]): b \ { ef, Read[r] } =
         foldLeftWithKey(f, i, m)
 
     ///
@@ -390,7 +390,7 @@ pub mod MutMap {
     ///
     /// That is, the result is of the form: `f(...f(f(i, v1), v2)..., vn)`.
     ///
-    pub def foldLeft(f: (b, v) -> b \ ef, i: b, m: MutMap[k, v, r]): b \ { ef, r } =
+    pub def foldLeft(f: (b, v) -> b \ ef, i: b, m: MutMap[k, v, r]): b \ { ef, Read[r] } =
         Map.foldLeft(f, i, m->inner)
 
     ///
@@ -398,7 +398,7 @@ pub mod MutMap {
     ///
     /// That is, the result is of the form: `f(...f(k2, f(k1, i, v1), v2)..., vn)`.
     ///
-    pub def foldLeftWithKey(f: (b, k, v) -> b \ ef, i: b, m: MutMap[k, v, r]): b \ { ef, r } =
+    pub def foldLeftWithKey(f: (b, k, v) -> b \ ef, i: b, m: MutMap[k, v, r]): b \ { ef, Read[r] } =
         Map.foldLeftWithKey(f, i, m->inner)
 
     ///
@@ -406,7 +406,7 @@ pub mod MutMap {
     ///
     /// That is, the result is of the form: `f(v1, ...f(vn-1, f(vn, s)))`.
     ///
-    pub def foldRight(f: (v, b) -> b \ ef, s: b, m: MutMap[k, v, r]): b \ { ef, r } =
+    pub def foldRight(f: (v, b) -> b \ ef, s: b, m: MutMap[k, v, r]): b \ { ef, Read[r] } =
         foldRightWithKey((_, v, b) -> f(v, b), s, m)
 
     ///
@@ -414,7 +414,7 @@ pub mod MutMap {
     ///
     /// That is, the result is of the form: `f(k1, v1, ...f(kn-1, vn-1, f(kn, vn, s)))`.
     ///
-    pub def foldRightWithKey(f: (k, v, b) -> b \ ef, s: b, m: MutMap[k, v, r]): b \ { ef, r } =
+    pub def foldRightWithKey(f: (k, v, b) -> b \ ef, s: b, m: MutMap[k, v, r]): b \ { ef, Read[r] } =
         Map.foldRightWithKey(f, s, m->inner)
 
     ///
@@ -424,7 +424,7 @@ pub mod MutMap {
     ///
     /// Returns `None` if `m` is the empty map.
     ///
-    pub def reduceLeft(f: (v, v) -> v \ ef, m: MutMap[k, v, r]): Option[v] \ { ef, r } =
+    pub def reduceLeft(f: (v, v) -> v \ ef, m: MutMap[k, v, r]): Option[v] \ { ef, Read[r] } =
         Map.reduceLeft(f, m->inner)
 
     ///
@@ -434,7 +434,7 @@ pub mod MutMap {
     ///
     /// Returns `None` if `m` is the empty map.
     ///
-    pub def reduceLeftWithKey(f: (k, v, k, v) -> (k, v) \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, r } =
+    pub def reduceLeftWithKey(f: (k, v, k, v) -> (k, v) \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, Read[r] } =
         Map.reduceLeftWithKey(f, m->inner)
 
     ///
@@ -444,7 +444,7 @@ pub mod MutMap {
     ///
     /// Returns `None` if `m` is the empty map.
     ///
-    pub def reduceRight(f: (v, v) -> v \ ef, m: MutMap[k, v, r]): Option[v] \ { ef, r } =
+    pub def reduceRight(f: (v, v) -> v \ ef, m: MutMap[k, v, r]): Option[v] \ { ef, Read[r] } =
         Map.reduceRight(f, m->inner)
 
     ///
@@ -454,7 +454,7 @@ pub mod MutMap {
     ///
     /// Returns `None` if `m` is the empty map.
     ///
-    pub def reduceRightWithKey(f: (k, v, k, v) -> (k, v) \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, r } =
+    pub def reduceRightWithKey(f: (k, v, k, v) -> (k, v) \ ef, m: MutMap[k, v, r]): Option[(k, v)] \ { ef, Read[r] } =
         Map.reduceRightWithKey(f, m->inner)
 
     ///
@@ -462,7 +462,7 @@ pub mod MutMap {
     ///
     /// Purity reflective: Runs in parallel when given a pure function `f`.
     ///
-    pub def count(f: (k, v) -> Bool \ ef, m: MutMap[k, v, r]): Int32 \ { ef, r } =
+    pub def count(f: (k, v) -> Bool \ ef, m: MutMap[k, v, r]): Int32 \ { ef, Read[r] } =
         Map.count(f, m->inner)
 
     ///
@@ -470,7 +470,7 @@ pub mod MutMap {
     ///
     /// Returns `false` if `m` is the empty map.
     ///
-    pub def exists(f: (k, v) -> Bool \ ef, m: MutMap[k, v, r]): Bool \ { ef, r } =
+    pub def exists(f: (k, v) -> Bool \ ef, m: MutMap[k, v, r]): Bool \ { ef, Read[r] } =
         Map.exists(f, m->inner)
 
     ///
@@ -478,56 +478,56 @@ pub mod MutMap {
     ///
     /// Returns `true` if `m` is the empty map.
     ///
-    pub def forAll(f: (k, v) -> Bool \ ef, m: MutMap[k, v, r]): Bool \ { ef, r } =
+    pub def forAll(f: (k, v) -> Bool \ ef, m: MutMap[k, v, r]): Bool \ { ef, Read[r] } =
         Map.forAll(f, m->inner)
 
     ///
     /// Returns a shallow copy of the mutable map `m`.
     ///
-    pub def copy(rc: Region[r1], m: MutMap[k, v, r]): MutMap[k, v, r1] \ { r, r1 } =
+    pub def copy(rc: Region[r2], m: MutMap[k, v, r1]): MutMap[k, v, r2] \ { Read[r1], Write[r2] } =
         new MutMap @ rc {rc = rc, inner = m->inner}
 
     ///
     /// Returns the mutable map `m` as an immutable map.
     ///
-    pub def toMap(m: MutMap[k, v, r]): Map[k, v] \ r =
+    pub def toMap(m: MutMap[k, v, r]): Map[k, v] \ Read[r] =
         m->inner
 
     ///
     /// Returns the mutable map `m` as a list of key-value pairs.
     ///
-    pub def toList(m: MutMap[k, v, r]): List[(k, v)] \ r =
+    pub def toList(m: MutMap[k, v, r]): List[(k, v)] \ Read[r] =
         Map.toList(m->inner)
 
     ///
     /// Returns the mutable map `m` as a vector of key-value pairs.
     ///
-    pub def toVector(m: MutMap[k, v, r]): Vector[(k, v)] \ r =
+    pub def toVector(m: MutMap[k, v, r]): Vector[(k, v)] \ Read[r] =
         Map.toVector(m->inner)
 
     ///
     /// Returns the mutable map `m` as an array of key-value pairs.
     ///
-    pub def toArray(rc1: Region[r1], m: MutMap[k, v, r]): Array[(k, v), r1] \ { r, r1 } =
-        Map.toArray(rc1, m->inner)
+    pub def toArray(rc: Region[r2], m: MutMap[k, v, r1]): Array[(k, v), r2] \ { Read[r1], Write[r2] } =
+        Map.toArray(rc, m->inner)
 
     ///
     /// Returns the mutable map `m` as a set of key-value pairs.
     ///
-    pub def toSet(m: MutMap[k, v, r]): Set[(k, v)] \ r with Order[k], Order[v] =
+    pub def toSet(m: MutMap[k, v, r]): Set[(k, v)] \ Read[r] with Order[k], Order[v] =
         Map.toSet(m->inner)
 
     ///
     /// Applies `f` to all the `(key, value)` pairs in the mutable map `m`.
     ///
-    pub def forEach(f: (k, v) -> Unit \ ef, m: MutMap[k, v, r]): Unit \ { ef, r } =
+    pub def forEach(f: (k, v) -> Unit \ ef, m: MutMap[k, v, r]): Unit \ { ef, Read[r] } =
         Map.forEach(f, m->inner)
 
     ///
     /// Apply the effectful function `f` to all the `(key, value)` pairs in the mutable map `m`
     /// along with that element's index.
     ///
-    pub def forEachWithIndex(f: (Int32, k, v) -> Unit \ ef, m: MutMap[k, v, r]): Unit \ { ef, r } = region rc {
+    pub def forEachWithIndex(f: (Int32, k, v) -> Unit \ ef, m: MutMap[k, v, r]): Unit \ { ef, Read[r] } = region rc {
         let ix = Ref.fresh(rc, 0);
         forEach((k, v) -> { let i = Ref.get(ix); f(i, k, v); Ref.put(i + 1, ix) }, m)
     }
@@ -535,19 +535,19 @@ pub mod MutMap {
     ///
     /// Returns an iterator over all key-value pairs in `m`.
     ///
-    pub def iterator(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[(k, v), r1 + r2, r1] \ { r1, r2 } =
+    pub def iterator(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[(k, v), { Read[r1], Write[r1], Read[r2] }, r1] \ { Write[r1], Read[r2] } =
         Map.iterator(rc, m->inner) |> Iterator.map(x -> x)
 
     ///
     /// Returns an iterator over keys in `m`.
     ///
-    pub def iteratorKeys(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[k, r1 + r2, r1] \ { r1, r2 } =
+    pub def iteratorKeys(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[k, { Read[r1], Write[r1], Read[r2] }, r1] \ { Write[r1], Read[r2] } =
         Map.iteratorKeys(rc, m->inner) |> Iterator.map(x -> x)
 
     ///
     /// Returns an iterator over values in `m`.
     ///
-    pub def iteratorValues(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[v, r1 + r2, r1] \ { r1, r2 } =
+    pub def iteratorValues(rc: Region[r1], m: MutMap[k, v, r2]): Iterator[v, { Read[r1], Write[r1], Read[r2] }, r1] \ { Write[r1], Read[r2] } =
         Map.iteratorValues(rc, m->inner) |> Iterator.map(x -> x)
 
     ///
@@ -555,40 +555,40 @@ pub mod MutMap {
     ///
     /// That is, the result is a list of all pairs `(k, v)` where `p(k)` returns `Equal`.
     ///
-    pub def rangeQuery(p: k -> Comparison \ ef, m: MutMap[k, v, r]): List[(k, v)] \ { ef, r } =
+    pub def rangeQuery(p: k -> Comparison \ ef, m: MutMap[k, v, r]): List[(k, v)] \ { ef, Read[r] } =
         Map.rangeQuery(p, m->inner)
 
     ///
     /// Applies `f` to all key-value pairs `(k, v)` in the mutable map `m` where `p(k)` returns `EqualTo`.
     ///
-    pub def rangeQueryWith(p: k -> Comparison \ ef1, f: (k, v) -> Unit \ ef2, m: MutMap[k, v, r]): Unit \ { ef1, ef2, r } =
+    pub def rangeQueryWith(p: k -> Comparison \ ef1, f: (k, v) -> Unit \ ef2, m: MutMap[k, v, r]): Unit \ { ef1, ef2, Read[r] } =
         Map.rangeQueryWith(p, f, m->inner)
 
     ///
     /// Returns `true` if MutMaps `a` and `b` have the same elements, i.e. are structurally equal.
     ///
-    pub def sameElements(a: MutMap[k, v, r1], b: MutMap[k, v, r2]): Bool \ { r1, r2 } with Order[k], Eq[v] =
+    pub def sameElements(a: MutMap[k, v, r1], b: MutMap[k, v, r2]): Bool \ { Read[r1], Read[r2] } with Order[k], Eq[v] =
         (MutMap.isSubmapOf(a, b) and MutMap.isSubmapOf(b, a))
 
     ///
     /// Returns the concatenation of the string representation of each key `k`
     /// in `m` with `sep` inserted between each element.
     ///
-    pub def joinKeys(sep: String, m: MutMap[k, v, r]): String \ r with ToString[k] =
+    pub def joinKeys(sep: String, m: MutMap[k, v, r]): String \ Read[r] with ToString[k] =
         Map.joinKeys(sep, m->inner)
 
     ///
     /// Returns the concatenation of the string representation of each value `v`
     /// in `m` with `sep` inserted between each element.
     ///
-    pub def joinValues(sep: String, m: MutMap[k, v, r]): String \ r with ToString[v] =
+    pub def joinValues(sep: String, m: MutMap[k, v, r]): String \ Read[r] with ToString[v] =
         Map.joinValues(sep, m->inner)
 
     ///
     /// Returns the concatenation of the string representation of each key-value pair
     /// `k => v` in `m` according to `f` with `sep` inserted between each element.
     ///
-    pub def joinWith(f: (k, v) -> String \ ef, sep: String, m: MutMap[k, v, r]): String \ { ef, r } =
+    pub def joinWith(f: (k, v) -> String \ ef, sep: String, m: MutMap[k, v, r]): String \ { ef, Read[r] } =
         Map.joinWith(f, sep, m->inner)
 
 }

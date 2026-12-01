@@ -117,7 +117,8 @@ object Redundancy {
     */
   private def checkUnusedTypeParamsEffects()(implicit root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
-    for ((_, decl) <- root.effects) {
+    // A heap effect, i.e. `Read` or `Write`, has no operations: its region parameter is used by the type checker.
+    for ((_, decl) <- root.effects if !Symbol.isHeapEff(decl.sym)) {
       val usedTypeVars = Set.newBuilder[Symbol.KindedTypeVarSym]
       def addTypeVars(tpe: Type): Unit = tpe.typeVars.foreach(tvar => usedTypeVars += tvar.sym)
       for (op <- decl.ops) {

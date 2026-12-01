@@ -200,7 +200,7 @@ mod Fs.FsLayer {
     /// Returns the contents of the file `f` as a string.
     pub def read(f: String): Result[IoError, String] \ IO =
         try {
-            Ok(String.fromBytes(Array.toVector(Files.readAllBytes(Paths.get(f)))))
+            Ok(String.fromBytes(unsafe Read[Global] as IO { Array.toVector(Files.readAllBytes(Paths.get(f))) }))
         } catch {
             case ex: InvalidPathException => Err(IoError(ErrorKind.InvalidPath, ex.getMessage()))
             case ex: NoSuchFileException  => Err(IoError(ErrorKind.NotFound, ex.getMessage()))
@@ -221,7 +221,7 @@ mod Fs.FsLayer {
     /// Returns the contents of the file `f` as a vector of bytes.
     pub def readBytes(f: String): Result[IoError, Vector[Int8]] \ IO =
         try {
-            Ok(Array.toVector(Files.readAllBytes(Paths.get(f))))
+            Ok(unsafe Read[Global] as IO { Array.toVector(Files.readAllBytes(Paths.get(f))) })
         } catch {
             case ex: InvalidPathException => Err(IoError(ErrorKind.InvalidPath, ex.getMessage()))
             case ex: NoSuchFileException  => Err(IoError(ErrorKind.NotFound, ex.getMessage()))
@@ -242,7 +242,7 @@ mod Fs.FsLayer {
             else
                 Err(IoError(ErrorKind.Other, "Unable to list: ${f}"))
         else
-            Ok(Array.toList(arr))
+            Ok(unsafe Read[Global] as IO { Array.toList(arr) })
 
     // ─── Glob operation ─────────────────────────────────────────────────
 
@@ -840,7 +840,7 @@ mod Fs.FsLayer {
         file: String,
         snapshots: MutMap[String, Int64, r],
         getModTime: String -> Result[IoError, Int64] \ ef
-    ): Unit \ { ef, r } =
+    ): Unit \ { ef, Read[r], Write[r] } =
         match getModTime(file) {
             case Ok(t) => MutMap.put(file, t, snapshots)
             case _     => ()
@@ -859,7 +859,7 @@ mod Fs.FsLayer {
         file: String,
         snapshots: MutMap[String, Int64, r],
         getModTime: String -> Result[IoError, Int64] \ ef
-    ): Result[IoError, Unit] \ { ef, r } =
+    ): Result[IoError, Unit] \ { ef, Read[r] } =
         match MutMap.get(file, snapshots) {
             case None => Ok(())
             case Some(oldTime) =>

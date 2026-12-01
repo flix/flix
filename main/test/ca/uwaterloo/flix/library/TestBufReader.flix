@@ -10,27 +10,27 @@ mod TestBufReader {
 
     instance Readable[TestReader[t, rr]] {
         type Elm = t
-        type Aef = rr
-        pub def read(buffer: Array[t, rb], reader: TestReader[t, rr]): Result[IoError, Int32] \ rb + rr = TestReader.read(buffer, reader)
+        type Aef = Read[rr] + Write[rr]
+        pub def read(buffer: Array[t, rb], reader: TestReader[t, rr]): Result[IoError, Int32] \ Read[rr] + Write[rb] + Write[rr] = TestReader.read(buffer, reader)
     }
 
     mod TestReader {
 
-        pub def mkEmptyBufReader(rc: Region[r], capacity: Int32): BufReader[t, TestReader[t, r], r] \ r =
+        pub def mkEmptyBufReader(rc: Region[r], capacity: Int32): BufReader[t, TestReader[t, r], r] \ Write[r] =
             let stream: Array[t, r] = Array#{} @ rc;
             mkTestBufReader(rc, capacity, stream)
 
-        pub def mkTestBufReader(rc: Region[r], capacity: Int32, stream: Array[t, r]): BufReader[t, TestReader[t, r], r] \ r =
+        pub def mkTestBufReader(rc: Region[r], capacity: Int32, stream: Array[t, r]): BufReader[t, TestReader[t, r], r] \ Write[r] =
             let testReader = fromArray(rc, stream);
             BufReader.withCapacity(rc, capacity, testReader)
 
-        pub def fromArray(rc: Region[r], stream: Array[t, r]): TestReader[t, r] \ r =
+        pub def fromArray(rc: Region[r], stream: Array[t, r]): TestReader[t, r] \ Write[r] =
             new TestReader @ rc {
                 stream = stream,
                 cursor = 0
             }
 
-        pub def read(buffer: Array[t, rb], reader: TestReader[t, rr]): Result[IoError, Int32] \ rb + rr =
+        pub def read(buffer: Array[t, rb], reader: TestReader[t, rr]): Result[IoError, Int32] \ Read[rr] + Write[rb] + Write[rr] =
             let bufferSize = Array.size(buffer);
             let streamSize = Array.size(reader->stream) - reader->cursor;
             if (streamSize > 0) {

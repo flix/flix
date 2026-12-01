@@ -159,11 +159,6 @@ pub def println(x: a): Unit \ IO with ToString[a] =
     System.out.println(x |> ToString.toString)
 
 ///
-/// Touches the given region capability `rc`.
-///
-pub def touch(_: Region[r]): Unit \ Write[r] = checked_ecast(())
-
-///
 /// Crashes the current process with the given message `m`.
 ///
 @Inline

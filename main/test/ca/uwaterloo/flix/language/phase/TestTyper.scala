@@ -3899,4 +3899,30 @@ class TestTyper extends AnyFunSuite with TestUtils {
     expectError[TypeError.MismatchedTypes](result)
   }
 
+  test("TypeError.HeapEffect.Spawn.01") {
+    // A spawned thread may not write a local region.
+    val input =
+      """
+        |def f(): Unit \ IO = region rc {
+        |    let r = Ref.fresh(rc, 1);
+        |    spawn { Ref.put(2, r) } @ rc
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError](result)
+  }
+
+  test("TypeError.HeapEffect.EscapedRegion.01") {
+    // The region of the purified effects is `rc`, not the region of the outer array.
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Int32 = region rc {
+        |    let b = Array#{1} @ rc;
+        |    Array.get(0, a) + Array.get(0, b)
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectError[TypeError](result)
+  }
+
 }

@@ -39,7 +39,7 @@ pub mod Fixpoint3.Phase.RenamePredSyms {
     /// This function expects `PredSym`s to be defined by their `(name, id)`, while afterwards they
     /// will be uniquely defined by their `id`.
     ///
-    pub def assignUniqueIdentifiersToPredSyms(rc: Region[r], d: Datalog): (Datalog, FixInformation) \ r =
+    pub def assignUniqueIdentifiersToPredSyms(rc: Region[r], d: Datalog): (Datalog, FixInformation) \ { Read[r], Write[r] } =
         let mapping = UniqueInts.empty(rc);
         let fixed = fixPredSymsInternal(d, mapping);
         (fixed, UniqueInts.reverse(mapping))
@@ -47,7 +47,7 @@ pub mod Fixpoint3.Phase.RenamePredSyms {
     ///
     /// Recursively applies `mapping` to the different Datalog enums to make `PredSym`s unique.
     ///
-    def fixPredSymsInternal(d: Datalog, mapping: UniqueInts[PredSym, r]): Datalog \ r = match d {
+    def fixPredSymsInternal(d: Datalog, mapping: UniqueInts[PredSym, r]): Datalog \ { Read[r], Write[r] } = match d {
         case Datalog(facts, rules) =>
             let transformer = mapForward(mapping);
             Datalog(remapConstraints(facts, transformer), remapConstraints(rules, transformer))
@@ -115,7 +115,7 @@ pub mod Fixpoint3.Phase.RenamePredSyms {
     ///
     /// Maps `pred` back to its new `PredSym` according to `state`.
     ///
-    def mapForward(state: UniqueInts[PredSym, r], pred: PredSym): PredSym \ r =
+    def mapForward(state: UniqueInts[PredSym, r], pred: PredSym): PredSym \ { Read[r], Write[r] } =
         let PredSym(name, _) = pred;
         let index = UniqueInts.createIndex(pred, state);
         PredSym(name, Int32.toInt64(index))
@@ -123,21 +123,21 @@ pub mod Fixpoint3.Phase.RenamePredSyms {
     ///
     /// Maps `PredSym`s of `constraints` according to `transformer`.
     ///
-    def remapConstraints(constraints: Vector[Constraint], transformer: PredSym -> PredSym \ r): Vector[Constraint] \ r = {
+    def remapConstraints(constraints: Vector[Constraint], transformer: PredSym -> PredSym \ ef): Vector[Constraint] \ ef = {
         Vector.map(match Constraint(head, body) -> Constraint(remapHead(transformer, head), Vector.map(remapBody(transformer), body)), constraints)
     }
 
     ///
     /// Maps `PredSym`s of `head` according to `transformer`.
     ///
-    def remapHead(transformer: PredSym -> PredSym \ r, head: HeadPredicate): HeadPredicate \ r = match head {
+    def remapHead(transformer: PredSym -> PredSym \ ef, head: HeadPredicate): HeadPredicate \ ef = match head {
         case HeadAtom(pred, den, terms) => HeadAtom(transformer(pred), den, terms)
     }
 
     ///
     /// Maps `PredSym`s of `body` according to `transformer`.
     ///
-    def remapBody(transformer: PredSym -> PredSym \ r, body: BodyPredicate): BodyPredicate \ r = match body {
+    def remapBody(transformer: PredSym -> PredSym \ ef, body: BodyPredicate): BodyPredicate \ ef = match body {
         case BodyAtom(pred, den, pol, fixed, terms) => BodyAtom(transformer(pred), den, pol, fixed, terms)
         case _                                      => body
     }

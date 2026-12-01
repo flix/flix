@@ -83,6 +83,14 @@ object Kind {
   case object Eff extends Kind
 
   /**
+    * Represents the kind of regions.
+    *
+    * A region is a region variable, the constant of a `region` scope, or the global region.
+    * There is no union or complement at this kind.
+    */
+  case object Region extends Kind
+
+  /**
     * Represents the kind of Boolean formulas
     */
   case object Bool extends Kind
@@ -192,6 +200,7 @@ object Kind {
     case WildCaseSet => false
     case Star => false
     case Eff => false
+    case Region => false
     case Bool => false
     case RecordRow => false
     case SchemaRow => false

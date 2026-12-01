@@ -527,6 +527,15 @@ object TypeConstructor {
   }
 
   /**
+    * A type constructor that represents the global region.
+    *
+    * The global region has global lifetime: no `region` scope purifies it.
+    */
+  case object Global extends TypeConstructor {
+    def kind: Kind = Kind.Region
+  }
+
+  /**
     * A type constructor that converts a region to a Star type.
     */
   case object RegionToStar extends TypeConstructor {

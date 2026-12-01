@@ -18,9 +18,10 @@ mod Test.Eff.Polymorphism {
         assertTrue(f(true, true))
 
     @Test
-    def testEffPoly04(): Unit \ Assert + IO =
+    def testEffPoly04(): Unit \ Assert + IO = unsafe Write[Global] as IO {
         let f = flip(flip((x, y) -> {discard Array#{1, 2, 3} @ Static; x and y}));
         assertTrue(f(true, true))
+    }
 
     @Test
     def testEffPoly05(): Unit \ Assert =
@@ -117,7 +118,7 @@ mod Test.Eff.Polymorphism {
     def testEffPoly22(): Bool -> (Bool -> Bool \ IO) \ IO =
         x -> {io(); y -> {io(); x and y}}
 
-    def io(): Unit \ IO = discard Array#{42} @ Static; ()
+    def io(): Unit \ IO = unsafe Write[Global] as IO { discard Array#{42} @ Static; () }
 
     def flip(f: (a, b) -> c \ ef): (b, a) -> c \ ef = (x, y) -> f(y, x)
 

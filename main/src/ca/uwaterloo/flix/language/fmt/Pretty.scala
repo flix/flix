@@ -150,6 +150,7 @@ object Pretty {
     // Regions
     case TypeConstructor.Region(sym) => ty("Region") ++ parens(tparam(sym.text))
     case TypeConstructor.RegionToStar => ty("RegionToStar")
+    case TypeConstructor.Global => ty("Global")
     case TypeConstructor.RegionWithoutRegion => ty("Region")
 
     // Error
@@ -317,6 +318,7 @@ object Pretty {
     case Kind.WildCaseSet => ty("CaseSet") ++ text("[???]")
     case Kind.Star => ty("Type")
     case Kind.Eff => ty("Eff")
+    case Kind.Region => ty("Region")
     case Kind.Bool => ty("Bool")
     case Kind.RecordRow => ty("RecordRow")
     case Kind.SchemaRow => ty("SchemaRow")
@@ -387,6 +389,7 @@ object Pretty {
     case DisplayType.Univ => ef("Univ")
     case DisplayType.Region(sym) => tparam(sym.text)
     case DisplayType.RegionToStar => ty("Region")
+    case DisplayType.Global => ty("Global")
     case DisplayType.RegionWithoutRegion => ty("RegionWithoutRegion")
     case DisplayType.Record(labels) =>
       text("{ ") ++ sep(", ", labels.map(label)) ++ text(" }")
@@ -419,6 +422,7 @@ object Pretty {
     case DisplayType.Or(tpes) => sep(text(" ") ++ kw("or") ++ text(" "), tpes.map(delimit))
     case DisplayType.Complement(tpe) => op("~") ++ delimit(tpe)
     case DisplayType.Union(tpes) => text("{") ++ sep(", ", tpes.map(visit)) ++ text("}")
+    case DisplayType.EffectSet(tpes) => text("{ ") ++ sep(", ", tpes.map(visit)) ++ text(" }")
     case DisplayType.Plus(tpes) => sep(text(" ") ++ op("+") ++ text(" "), tpes.map(delimit))
     case DisplayType.Intersection(tpes) => sep(text(" ") ++ op("&") ++ text(" "), tpes.map(delimit))
     case DisplayType.SymmetricDiff(tpes) => sep(text(" ") ++ op("⊕") ++ text(" "), tpes.map(delimit))

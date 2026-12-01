@@ -56,7 +56,7 @@ pub mod Fixpoint3.Boxing {
     /// Returns a `(boxing, facts, idToBoxing)` where `Boxing` is information as described above,
     /// `facts` are the EDB of `program` as `Int64`, with respect to `boxing`.
     ///
-    pub def initialize(rc: Region[r], withProv: Bool, program: RamProgram): (Boxing[r], EFacts[r]) \ r =
+    pub def initialize(rc: Region[r], withProv: Bool, program: RamProgram): (Boxing[r], EFacts[r]) \ { Read[r], Write[r] } =
         let boxingInfo = initializeInternal(rc, program, withProv);
         let facts = unsafe IO { initializeFacts(rc, program, boxingInfo) };
         (boxingInfo, facts)
@@ -66,7 +66,7 @@ pub mod Fixpoint3.Boxing {
     /// the facts in `program`, with respect to `boxing`. Note that the old `boxingInfo` is
     /// invalid for the returned `facts`.
     ///
-    def initializeFacts(rc1: Region[r], program: RamProgram, boxingInfo: Boxing[r]): EFacts[r] \ r + IO =
+    def initializeFacts(rc1: Region[r], program: RamProgram, boxingInfo: Boxing[r]): EFacts[r] \ { Read[r], Write[r], IO } =
         let RamProgram.Program(_, facts, _, (indexes, _), typeInfo) = program;
         let (f1, f2) = facts;
         let newFacts = MutMap.empty(rc1);
@@ -94,7 +94,7 @@ pub mod Fixpoint3.Boxing {
         boxingInfo: Boxing[r],
         mapping: Vector[Int32],
         newTree: BPlusTree[Vector[Int64], Boxed, r]
-    ): Unit \ r + IO =
+    ): Unit \ { Read[r], Write[r], IO } =
         unchecked_cast({
             facts
                 |> BPlusTree.forEach(
@@ -108,16 +108,16 @@ pub mod Fixpoint3.Boxing {
                                         unboxWith(boxedVal, unifiedPos, boxingInfo)
                                 );
                             BPlusTree.put(savedVec, lat, newTree)
-                        }: _ \ r) as _ \ IO)
+                        }: _ \ { Read[r], Write[r] }) as _ \ IO)
                     }
                 )
     // This is to signal that we indeed modify the region `r`.
-        } as _ \ IO + r)
+        } as _ \ { Read[r], Write[r], IO })
 
     ///
     /// Construct a `Boxing` from `program`.
     ///
-    def initializeInternal(rc: Region[r], program: RamProgram, withProv: Bool): Boxing[r] \ r =
+    def initializeInternal(rc: Region[r], program: RamProgram, withProv: Bool): Boxing[r] \ { Read[r], Write[r] } =
         let RamProgram.Program(_, _, _, _, typeInfo) = program;
         let max = 1 + Vector.map(v -> Option.getWithDefault(0, Vector.maximum(v)), typeInfo) |> Vector.maximum |> Option.getWithDefault(-1);
         let intToBox = Vector.init(_ -> MutList.empty(rc), max);
@@ -147,7 +147,7 @@ pub mod Fixpoint3.Boxing {
     ///
     /// Thread safe.
     ///
-    def deMarshalObject(value: Int64, index: UnifiedTypePos, info: Boxing[r]): Boxed \ r = {
+    def deMarshalObject(value: Int64, index: UnifiedTypePos, info: Boxing[r]): Boxed \ { Read[r], Write[r] } = {
         let (objectList, _, _, locks) = info;
         let lock = Vector.get(index, locks);
         ReadWriteLock.readLock(lock);
@@ -162,7 +162,7 @@ pub mod Fixpoint3.Boxing {
     ///
     /// Thread safe.
     ///
-    def marshallObject(box: Boxed, index: UnifiedTypePos, info: Boxing[r]): Int64 \ r = {
+    def marshallObject(box: Boxed, index: UnifiedTypePos, info: Boxing[r]): Int64 \ { Read[r], Write[r] } = {
         let (objectLists, vecObjectMap, _, locks) = info;
         let objectList = Vector.get(index, objectLists);
         let objectMap = Vector.get(index, vecObjectMap);
@@ -183,13 +183,13 @@ pub mod Fixpoint3.Boxing {
     ///
     /// Return the position that the next value inserted in `list` will get.
     ///
-    def getNextIndex(list: MutList[Boxed, r]): Int32 \ r = MutList.size(list)
+    def getNextIndex(list: MutList[Boxed, r]): Int32 \ Read[r] = MutList.size(list)
 
     ///
     /// Unbox `v` given the type information stored at `typeInfo[index]` in `info`.
     /// Returns `v` unboxed.
     ///
-    pub def unboxWith(v: Boxed, index: UnifiedTypePos, info: Boxing[r]): Int64 \ r =
+    pub def unboxWith(v: Boxed, index: UnifiedTypePos, info: Boxing[r]): Int64 \ { Read[r], Write[r] } =
         let (_, _, symInfo, _) = info;
         match v {
             case BoxedBool(x) =>
@@ -227,11 +227,11 @@ pub mod Fixpoint3.Boxing {
     /// Boxes `v` given its type information at `typeInfo[index]` in `info`.
     /// Returns `v` boxed.
     ///
-    pub def boxWith(v: Int64, index: UnifiedTypePos, info: Boxing[r]): Boxed \ r =
+    pub def boxWith(v: Int64, index: UnifiedTypePos, info: Boxing[r]): Boxed \ { Read[r], Write[r] } =
         let (_, _, typeInfo, _) = info;
         match BoxingType.getType(index, typeInfo) {
             case Types.TyBool    => Boxed.BoxedBool(not (v == 0i64))
-            case Types.TyChar    => BoxedChar(unsafe IO { Array.get(0, Character.toChars(getOrCrash(Int64.tryToInt32(v)))) })
+            case Types.TyChar    => BoxedChar(unsafe { Read[Global], IO } { Array.get(0, Character.toChars(getOrCrash(Int64.tryToInt32(v)))) })
             case Types.TyInt8    => BoxedInt8(getOrCrash(Int64.tryToInt8(v)))
             case Types.TyInt16   => BoxedInt16(getOrCrash(Int64.tryToInt16(v)))
             case Types.TyInt32   => BoxedInt32(getOrCrash(Int64.tryToInt32(v)))

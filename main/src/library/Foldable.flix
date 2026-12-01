@@ -205,7 +205,7 @@ pub mod Foldable {
         ///
         /// Returns `t` as an array.
         ///
-        pub def toArray(rc: Region[r], t: t[a]): Array[a, r] \ (Write[r] + Foldable.Aef[t]) = region rc2 {
+        pub def toArray(rc: Region[r], t: t[a]): Array[a, r] \ { Foldable.Aef[t], Write[r] } = region rc2 {
             let l = MutList.empty(rc2);
             Foldable.forEach(a -> MutList.push(a, l), t);
             MutList.toArray(rc, l)

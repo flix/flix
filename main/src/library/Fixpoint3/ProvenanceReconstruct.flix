@@ -68,7 +68,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
     /// Returns `Some(v)` where `v` is a list of `(missingFactPart, depth, rule)`. Here
     /// `missingFactPart` refers to the value-part in the `BPLookup`.
     ///
-    def lookup(rc: Region[r], idb: ProvIDB, searchAndVals: Vector[(Int32, Boxed)], arity: Int32, lookupStruct: ProvLookupStruct[r], pred: PredSym): Option[List[(Vector[Boxed], Int64, Int32)]] \ r + IO =
+    def lookup(rc: Region[r], idb: ProvIDB, searchAndVals: Vector[(Int32, Boxed)], arity: Int32, lookupStruct: ProvLookupStruct[r], pred: PredSym): Option[List[(Vector[Boxed], Int64, Int32)]] \ { Read[r], Write[r], IO } =
         match Map.get(makeFakeRelSym(pred), idb) {
             case None => unreachable!() // No facts for `pred`.
             case Some(fullTree) =>
@@ -87,11 +87,13 @@ pub mod Fixpoint3.ProvenanceReconstruct {
                         let extractSearchPart = k -> Vector.init(i -> Vector.get(Vector.get(i, search), k), Vector.length(search));
                         let nonSearch = Vector.range(0, arity) |> Vector.filter(v -> not Vector.memberOf(v, search));
                         let extractNonSearchPart = k -> Vector.init(i -> Vector.get(Vector.get(i, nonSearch), k), Vector.length(nonSearch));
-                        foreach ((k, (depth, rule)) <- fullTree) {
-                            let searchPart = extractSearchPart(k);
-                            let nonSearchPart = extractNonSearchPart(k);
-                            let newVal = (nonSearchPart, depth, rule);
-                            BPlusTree.putWith(_ -> old -> newVal :: old, searchPart, newVal :: Nil, tree)
+                        unsafe Read[Global] as IO {
+                            foreach ((k, (depth, rule)) <- fullTree) {
+                                let searchPart = extractSearchPart(k);
+                                let nonSearchPart = extractNonSearchPart(k);
+                                let newVal = (nonSearchPart, depth, rule);
+                                BPlusTree.putWith(_ -> old -> newVal :: old, searchPart, newVal :: Nil, tree)
+                            }
                         };
                         BPlusTree.put(search, tree, innerMap);
                         BPlusTree.get(reorderedVals, tree)
@@ -122,7 +124,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
     ///
     /// The tree is traversed in a pre-order fashion meaning that for `IDB` atoms the atom is listed before the children.
     ///
-    def filterAndFlattenProof(p: ProofTree[r], filter: PredSym -> Bool): Vector[(PredSym, Vector[Boxed])] \ r = region rc {
+    def filterAndFlattenProof(p: ProofTree[r], filter: PredSym -> Bool): Vector[(PredSym, Vector[Boxed])] \ Read[r] = region rc {
         let res = MutList.empty(rc);
         def recurse(workList: List[ProofTree[r]]) = match workList {
             case Nil => ()
@@ -165,7 +167,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
         case Provenance(rules, provIdb) => region rc {
             let annotation = match Map.get(makeFakeRelSym(predSym), provIdb) {
                 case None => None
-                case Some(v) => match BPlusTree.get(fact, v) {
+                case Some(v) => match unsafe { Read[Global], Write[Global] } as IO { BPlusTree.get(fact, v) } {
                     case None              => None
                     case Some(annotations) => Some(annotations)
                 }
@@ -197,7 +199,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
         provIdb: ProvIDB,
         lookupStruct: ProvLookupStruct[r],
         rc: Region[r]
-    ): ProofTree[r] \ r + IO = {
+    ): ProofTree[r] \ { Read[r], Write[r], IO } = {
         let resultArr = Array.empty(rc, 1);
         // This is the workhorse for assembling the proof.
         //
@@ -263,7 +265,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
         provIdb: ProvIDB,
         lookupStruct: ProvLookupStruct[r],
         rule: Constraint
-    ): Array[(Vector[Boxed], Int64, Int32), r] \ r + IO = {
+    ): Array[(Vector[Boxed], Int64, Int32), r] \ { Read[r], Write[r], IO } = {
         let Constraint.Constraint(HeadPredicate.HeadAtom(_, _, headTerms), bodyPreds) = rule;
         // Array which contains the current assignment of body atoms.
         // Not all body predicates will be atoms. After termination of `loop` a
@@ -345,7 +347,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
                         let tuple = evalOrCrash(expected, varSymToVal);
                         let isMatch = match Map.get(makeFakeRelSym(pred), provIdb) {
                             case None        => false
-                            case Some(facts) => BPlusTree.memberOf(tuple, facts)
+                            case Some(facts) => unsafe { Read[Global], Write[Global] } as IO { BPlusTree.memberOf(tuple, facts) }
                         };
                         if (isMatch)
                             false

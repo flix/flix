@@ -15,7 +15,7 @@ mod Test.Handler.NewObject {
     }
 
     def newAskRunnable(r: Ref[Int32, rc]): Runnable \ IO = new Runnable {
-        def $run(_this: Runnable): Unit \ { rc } =
+        def $run(_this: Runnable): Unit \ Write[rc] =
             run {
               Ask.ask(42)
             } with handler Ask {
@@ -24,7 +24,7 @@ mod Test.Handler.NewObject {
     }
 
     def newGenRunnable(r: Ref[Int32, rc]): Runnable \ IO = new Runnable {
-        def $run(_this: Runnable): Unit \ { rc } =
+        def $run(_this: Runnable): Unit \ Write[rc] =
             run {
               Ref.put(Gen.gen(), r)
             } with handler Gen {
@@ -33,7 +33,7 @@ mod Test.Handler.NewObject {
     }
 
     def newGenAskRunnable(r: Ref[Int32, rc]): Runnable \ IO = new Runnable {
-        def $run(_this: Runnable): Unit \ { rc } =
+        def $run(_this: Runnable): Unit \ Write[rc] =
             run {
                 Ask.ask(
                     run {

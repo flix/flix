@@ -875,6 +875,7 @@ object SemanticTokensProvider {
     case TypeConstructor.Effect(_, _) => true
     case TypeConstructor.Region(_) => true
     case TypeConstructor.RegionToStar => true
+    case TypeConstructor.Global => true
 
     // invisible
     case TypeConstructor.AnyType => false

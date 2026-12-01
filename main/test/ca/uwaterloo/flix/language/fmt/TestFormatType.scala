@@ -134,7 +134,7 @@ class TestFormatType extends AnyFunSuite with TestUtils {
     val eff = Type.mkUnion(Type.Var(new Symbol.KindedTypeVarSym(1, VarText.Absent, Kind.Eff, scope, loc), loc), Type.Var(new Symbol.KindedTypeVarSym(2, VarText.Absent, Kind.Eff, scope, loc), loc), loc)
     val tpe = Type.mkArrowWithEffect(Type.BigInt, eff, Type.Bool, loc)
 
-    val expected = raw"BigInt -> Bool \ e1 + e2"
+    val expected = raw"BigInt -> Bool \ { e1, e2 }"
     val actual = Pretty.tpe(tpe)(standardFormat).plain
 
     assert(actual == expected)
@@ -343,7 +343,7 @@ class TestFormatType extends AnyFunSuite with TestUtils {
     val tvar3 = Type.Var(new Symbol.KindedTypeVarSym(3, VarText.SourceText("c"), Kind.Eff, scope, loc), loc)
     val tpe = Type.mkUnion(tvar1, tvar2, tvar3, loc)
 
-    val expected = "a + b + c"
+    val expected = "{ a, b, c }"
     val actual = Pretty.tpe(tpe)(standardFormat).plain
 
     assert(actual == expected)

@@ -4,7 +4,7 @@ struct Node[t, r] {
 }
 
 mod Node {
-    pub def last(n: Node[t, r]): Option[t] \ r =
+    pub def last(n: Node[t, r]): Option[t] \ Read[r] =
         match n->next {
             case None       => Some(n->value)
             case Some(next) => last(next)

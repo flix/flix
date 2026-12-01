@@ -41,7 +41,7 @@ mod Test.Exp.Unsafe {
     def test07(): Unit \ Assert + IO = region local {
         let r = Ref.fresh(local, 42);
         def unsafeDebug(): Unit \ IO = {
-            let v = unsafe local { Ref.get(r) };
+            let v = unsafe Read[local] { Ref.get(r) };
             println(v)
         };
         spawn unsafeDebug() @ local;

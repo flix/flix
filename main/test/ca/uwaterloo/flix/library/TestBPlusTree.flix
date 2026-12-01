@@ -1143,12 +1143,12 @@ mod TestBPlusTree {
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(i ->
                         BPlusTree.putIf(putIfPreferSome, PutIfEnum.PutIfEnum(i, 1), None, tree)
-                    ): _ \ rc) as _ \ IO) @ rc2);
+                    ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(i ->
                         BPlusTree.putIf(putIfPreferSome, PutIfEnum.PutIfEnum(i, -1), Some(1), tree)
-            ): _ \ rc) as _ \ IO) @ rc2)
+            ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2)
         };
         assertTrue(List.range(0, totalInsertNumInt32()) |> List.forAll(i -> Some((PutIfEnum.PutIfEnum(i, -1), Some(1))) == BPlusTree.getKeyAndValue(PutIfEnum.PutIfEnum(i, 1), tree)))
     }
@@ -1193,12 +1193,12 @@ mod TestBPlusTree {
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(i ->
                         BPlusTree.putWith(preferSome, i, None, tree)
-                    ): _ \ rc) as _ \ IO) @ rc2);
+                    ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(i ->
                         BPlusTree.putWith(preferSome, i, Some(1), tree)
-            ): _ \ rc) as _ \ IO) @ rc2)
+            ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2)
         };
         assertTrue(List.range(0, totalInsertNumInt32()) |> List.forAll(i -> BPlusTree.memberOfPair(i, Some(1), tree)))
     }
@@ -1269,14 +1269,14 @@ mod TestBPlusTree {
                         BPlusTree.putWithKey(k -> _ -> old -> match k {
                             case PutIfEnum.PutIfEnum(x, y) => Int32.max(old, x + y)
                         }, PutIfEnum.PutIfEnum(i, 1), -1, tree)
-                    ): _ \ rc) as _ \ IO) @ rc2);
+                    ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 keys |>
                     List.forEach(i ->
                         BPlusTree.putWithKey(k -> _ -> old -> match k {
                             case PutIfEnum.PutIfEnum(x, y) => Int32.max(old, x + y)
                         }, PutIfEnum.PutIfEnum(i, 2), -1, tree)
-            ): _ \ rc) as _ \ IO) @ rc2)
+            ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2)
         };
         assertTrue((keys |> List.forAll(i -> Some(i + 2) == BPlusTree.get(PutIfEnum.PutIfEnum(i, 0), tree))) and BPlusTree.assertTreeInvariant(tree))
     }
@@ -1424,22 +1424,22 @@ mod TestBPlusTree {
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(_ ->
                         Random.runWithIO(() -> BPlusTree.put(randomInt32(), randomInt32(), tree))
-            ): _ \ rc + IO) as _ \ IO) @ rc2);
+            ): _ \ Read[rc] + Write[rc] + IO) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(_ ->
                         Random.runWithIO(() -> BPlusTree.put(randomInt32(), randomInt32(), tree))
-            ): _ \ rc + IO) as _ \ IO) @ rc2);
+            ): _ \ Read[rc] + Write[rc] + IO) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(_ ->
                         Random.runWithIO(() -> BPlusTree.put(randomInt32(), randomInt32(), tree))
-            ): _ \ rc + IO) as _ \ IO) @ rc2);
+            ): _ \ Read[rc] + Write[rc] + IO) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(_ ->
                         Random.runWithIO(() -> BPlusTree.put(randomInt32(), randomInt32(), tree))
-            ): _ \ rc + IO) as _ \ IO) @ rc2)
+            ): _ \ Read[rc] + Write[rc] + IO) as _ \ IO) @ rc2)
         };
         assertEq(expected = BPlusTree.size(tree), BPlusTree.toList(tree) |> List.size)
     }
@@ -1499,7 +1499,7 @@ mod TestBPlusTree {
     // rangeQueryWith                                                          //
     /////////////////////////////////////////////////////////////////////////////
 
-    def rangeQueryDefaultTree(rc: Region[r]): BPlusTree[Int32, Int32, r] \ r =
+    def rangeQueryDefaultTree(rc: Region[r]): BPlusTree[Int32, Int32, r] \ Read[r] + Write[r] =
         let tree: BPlusTree[Int32, Int32, r] = BPlusTree.emptyWithArity(rc, 3);
         BPlusTree.put(0, 10, tree);
         BPlusTree.put(1, 11, tree);
@@ -1509,7 +1509,7 @@ mod TestBPlusTree {
         BPlusTree.put(5, 15, tree);
         tree
 
-    def rangeQueryMultipleValues(rc: Region[r]): BPlusTree[Int32, Int32, r] \ r =
+    def rangeQueryMultipleValues(rc: Region[r]): BPlusTree[Int32, Int32, r] \ Read[r] + Write[r] =
         let tree = BPlusTree.emptyWithArity(rc, 3);
         BPlusTree.put(0, 10, tree);
         BPlusTree.put(0, 11, tree);
@@ -2503,7 +2503,7 @@ mod TestBPlusTree {
     // rangeQuery                                                              //
     /////////////////////////////////////////////////////////////////////////////
 
-    def treeForRangeQueryTest(rc: Region[r]): BPlusTree[Int32, Int32, r] \ r = {
+    def treeForRangeQueryTest(rc: Region[r]): BPlusTree[Int32, Int32, r] \ Read[r] + Write[r] = {
         let t: BPlusTree[Int32, Int32, r] = BPlusTree.empty(rc);
         foreach (i <- Range.Range(1, 11)) {
             BPlusTree.put(i, i * 10, t)
