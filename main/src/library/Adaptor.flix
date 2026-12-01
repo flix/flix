@@ -61,11 +61,11 @@ pub mod Adaptor {
     pub def fromList(l: JList[a]): List[a] =
         let iter = unsafe IO { l.iterator() };
         def loop(acc) =
-            if (unsafe IO { iter.hasNext() })
-                loop(unsafe IO { iter.next() } :: acc)
+            if (iter.hasNext())
+                loop(iter.next() :: acc)
             else
                 List.reverse(acc);
-        loop(Nil)
+        unsafe IO { loop(Nil) }
 
     ///
     /// Returns a Flix Iterator of the elements in the given Java List.
@@ -82,11 +82,11 @@ pub mod Adaptor {
     pub def fromSet(s: JSet[a]): Set[a] with Order[a] =
         let iter = unsafe IO { s.iterator() };
         def loop(acc) =
-            if (unsafe IO { iter.hasNext() })
-                loop(Set.insert(unsafe IO { iter.next() }, acc))
+            if (iter.hasNext())
+                loop(Set.insert(iter.next(), acc))
             else
                 acc;
-        loop(Set.empty())
+        unsafe IO { loop(Set.empty()) }
 
     ///
     /// Returns a Flix Iterator of the elements in the given Java Set.
@@ -103,12 +103,12 @@ pub mod Adaptor {
     pub def fromMap(m: JMap[k, v]): Map[k, v] with Order[k] =
         let iter = unsafe IO { m.entrySet().iterator() };
         def loop(acc) =
-            if (unsafe IO { iter.hasNext() })
-                let (k, v) = fromMapEntry(unsafe IO { iter.next() });
+            if (iter.hasNext())
+                let (k, v) = fromMapEntry(iter.next());
                 loop(Map.insert(k, v, acc))
             else
                 acc;
-        loop(Map.empty())
+        unsafe IO { loop(Map.empty()) }
 
     ///
     /// Returns a Flix Iterator of the key-value pairs in the given Java Map.
