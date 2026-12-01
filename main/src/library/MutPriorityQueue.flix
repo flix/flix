@@ -55,7 +55,7 @@ pub mod MutPriorityQueue {
     /// Returns a String representation of the mutable priority queue `mq`.
     ///
     pub def toString(mq: MutPriorityQueue[a, r]): String \ Read[r] with ToString[a] = region rc {
-        "MutPriorityQueue {" + (MutPriorityQueue.iterator(rc, mq) |> Iterator.join(", ")) + "}"
+        "MutPriorityQueue {" + (toArray(rc, mq) |> Array.join(", ")) + "}"
     }
 
     ///
