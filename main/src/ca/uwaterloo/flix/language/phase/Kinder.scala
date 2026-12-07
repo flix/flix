@@ -1405,6 +1405,12 @@ object Kinder {
 
     def visit(t: UnkindedType): Type = visitType(t, kind, kenv, root)
 
+    def complement(t: Type, loc: SourceLocation): Type =
+      Type.Apply(Type.Cst(TypeConstructor.IndexComplement(fam), loc), t, loc)
+
+    def intersection(t1: Type, t2: Type, loc: SourceLocation): Type =
+      Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexIntersection(fam), loc), t1, loc), t2, loc)
+
     tpe0 match {
       case UnkindedType.EffectCase(sym, loc) =>
         if (sym.eff == fam) {
@@ -1417,21 +1423,23 @@ object Kinder {
       case UnkindedType.Cst(TypeConstructor.Pure, loc) =>
         Type.mkIndexEmpty(fam, loc)
 
+      // A declared index is kept as written: it is not simplified.
       case UnkindedType.Apply(UnkindedType.Cst(TypeConstructor.Complement, _), t, loc) =>
-        Type.mkIndexComplement(visit(t), fam, loc)
+        complement(visit(t), loc)
 
       case UnkindedType.Apply(UnkindedType.Apply(UnkindedType.Cst(TypeConstructor.Union, _), t1, _), t2, loc) =>
-        Type.mkIndexUnion(visit(t1), visit(t2), fam, loc)
+        Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexUnion(fam), loc), visit(t1), loc), visit(t2), loc)
 
       case UnkindedType.Apply(UnkindedType.Apply(UnkindedType.Cst(TypeConstructor.Intersection, _), t1, _), t2, loc) =>
-        Type.mkIndexIntersection(visit(t1), visit(t2), fam, loc)
+        intersection(visit(t1), visit(t2), loc)
 
       case UnkindedType.Apply(UnkindedType.Apply(UnkindedType.Cst(TypeConstructor.Difference, _), t1, _), t2, loc) =>
-        Type.mkIndexDifference(visit(t1), visit(t2), fam, loc)
+        intersection(visit(t1), complement(visit(t2), loc), loc)
 
       case _ =>
-        // Anything else is not an index, e.g. an effect or a type.
-        sctx.errors.add(KindError.UnexpectedKind(expectedKind = kind, actualKind = Kind.Eff, tpe0.loc))
+        // Anything else is not an index, e.g. an effect or a type. Its own kind is the kind it has without an expectation.
+        val actualKind = visitType(tpe0, Kind.Wild, kenv, root).kind
+        sctx.errors.add(KindError.UnexpectedKind(expectedKind = kind, actualKind = actualKind, tpe0.loc))
         Type.freshError(Kind.Error, tpe0.loc)
     }
   }
