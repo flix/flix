@@ -174,6 +174,8 @@ object TypedAst {
 
     case class Tag(symUse: CaseSymUse, exps: List[Expr], tpe: Type, eff: Type, loc: SourceLocation) extends DataExpr
 
+    case class EffectCase(symUse: EffCaseSymUse, exps: List[Expr], tpe: Type, eff: Type, loc: SourceLocation) extends DataExpr
+
     case class RestrictableTag(symUse: RestrictableCaseSymUse, exps: List[Expr], tpe: Type, eff: Type, loc: SourceLocation) extends DataExpr
 
     case class ExtTag(label: Name.Label, exps: List[Expr], tpe: Type, eff: Type, loc: SourceLocation) extends DataExpr
@@ -248,6 +250,8 @@ object TypedAst {
     }
 
     case class RunWith(exp1: Expr, exp2: Expr, tpe: Type, eff: Type, loc: SourceLocation) extends Expr
+
+    case class Intercept(exp: Expr, symUse: EffSymUse, rules: List[InterceptRule], tpe: Type, eff: Type, loc: SourceLocation) extends Expr
 
     case class InvokeConstructor(constructor: JavaMethod, exps: List[Expr], tpe: Type, eff: Type, loc: SourceLocation) extends JvmExpr
 
@@ -429,6 +433,19 @@ object TypedAst {
   case class CatchRule(bnd: Binder, clazz: ClassDesc, exp: Expr, loc: SourceLocation)
 
   case class HandlerRule(op: OpSymUse, fparams: Nel[FormalParam], exp: Expr, loc: SourceLocation)
+
+  /** A clause of an `intercept` expression. A binder that is `None` is a wildcard. */
+  case class InterceptRule(pat: InterceptPattern, resumption: Option[Binder], exp: Expr, loc: SourceLocation)
+
+  sealed trait InterceptPattern
+
+  object InterceptPattern {
+
+    case class Case(alias: Option[Binder], symUse: EffCaseSymUse, pats: List[Option[Binder]], loc: SourceLocation) extends InterceptPattern
+
+    case class Wild(alias: Option[Binder], loc: SourceLocation) extends InterceptPattern
+
+  }
 
   case class RestrictableChooseRule(pat: RestrictableChoosePattern, exp: Expr)
 

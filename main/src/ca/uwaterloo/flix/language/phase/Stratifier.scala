@@ -205,6 +205,15 @@ object Stratifier {
       val rs = rules.map(visitRunWithRule)
       Expr.Handler(symUse, rs, bodyTpe, bodyEff, handledEff, tpe, loc)
 
+    case Expr.Intercept(exp, symUse, rules, tpe, eff, loc) =>
+      val e = visitExp(exp)
+      val rs = ListOps.mapWithReuse(rules) {
+        case rule =>
+          val body = visitExp(rule.exp)
+          if (body eq rule.exp) rule else rule.copy(exp = body)
+      }
+      if ((e eq exp) && (rs eq rules)) exp0 else Expr.Intercept(e, symUse, rs, tpe, eff, loc)
+
     case Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
@@ -249,6 +258,10 @@ object Stratifier {
     case Expr.Tag(symUse, exps, tpe, eff, loc) =>
       val es = ListOps.mapWithReuse(exps)(visitExp)
       if (es eq exps) exp0 else Expr.Tag(symUse, es, tpe, eff, loc)
+
+    case Expr.EffectCase(symUse, exps, tpe, eff, loc) =>
+      val es = ListOps.mapWithReuse(exps)(visitExp)
+      if (es eq exps) exp0 else Expr.EffectCase(symUse, es, tpe, eff, loc)
 
     case Expr.RestrictableTag(symUse, exps, tpe, eff, loc) =>
       val es = ListOps.mapWithReuse(exps)(visitExp)

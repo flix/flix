@@ -111,6 +111,7 @@ object Typer {
 
         case sym: Symbol.CaseSym => throw InternalCompilerException(s"unexpected symbol: $sym", sym.loc)
         case sym: Symbol.RestrictableCaseSym => throw InternalCompilerException(s"unexpected symbol: $sym", sym.loc)
+        case sym: Symbol.EffCaseSym => throw InternalCompilerException(s"unexpected symbol: $sym", sym.loc)
         case sym: Symbol.VarSym => throw InternalCompilerException(s"unexpected symbol: $sym", sym.loc)
         case sym: Symbol.RegionSym => throw InternalCompilerException(s"unexpected symbol: $sym", sym.loc)
         case sym: Symbol.KindedTypeVarSym => throw InternalCompilerException(s"unexpected symbol: $sym", sym.loc)
@@ -448,7 +449,7 @@ object Typer {
     * Reconstructs types in the given effect.
     */
   private def visitEff(eff: KindedAst.Effect): TypedAst.Effect = eff match {
-    case KindedAst.Effect(doc, ann, mod, sym, tparams0, ops0, loc) =>
+    case KindedAst.Effect(doc, ann, mod, sym, tparams0, _, ops0, loc) =>
       val tparams = tparams0.map(visitTypeParam)
       val ops = ops0.map(TypeReconstruction.visitOp)
       TypedAst.Effect(doc, ann, mod, sym, tparams, ops, loc)

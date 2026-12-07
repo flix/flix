@@ -259,6 +259,20 @@ object Dependencies {
       visitType(handledEff)
       visitType(tpe)
 
+    case Expr.Intercept(exp, symUse, rules, tpe, eff, _) =>
+      visitExp(exp)
+      visitSymUse(symUse)
+      rules.foreach {
+        case TypedAst.InterceptRule(pat, _, body, _) =>
+          pat match {
+            case TypedAst.InterceptPattern.Case(_, caseUse, _, _) => visitSymUse(caseUse)
+            case TypedAst.InterceptPattern.Wild(_, _) => ()
+          }
+          visitExp(body)
+      }
+      visitType(tpe)
+      visitType(eff)
+
     case Expr.RunWith(exp1, exp2, tpe, eff, _) =>
       visitExp(exp1)
       visitExp(exp2)
@@ -314,6 +328,12 @@ object Dependencies {
 
   /** Visits the data expression `exp0`, recording its dependencies: tags, tuples, records, arrays, structs, vectors and lazy values. */
   private def visitDataExpr(exp0: Expr.DataExpr)(implicit sctx: SharedContext): Unit = exp0 match {
+    case Expr.EffectCase(symUse, exps, tpe, eff, _) =>
+      visitSymUse(symUse)
+      exps.foreach(visitExp)
+      visitType(tpe)
+      visitType(eff)
+
     case Expr.Tag(symUse, exps, tpe, eff, _) =>
       visitSymUse(symUse)
       exps.foreach(visitExp)
@@ -594,6 +614,7 @@ object Dependencies {
     case SymUse.DefSymUse(sym, loc) => addDependency(sym.loc, loc)
     case SymUse.EffSymUse(sym, qname) => addDependency(sym.loc, qname.loc)
     case SymUse.OpSymUse(sym, loc) => addDependency(sym.loc, loc)
+    case SymUse.EffCaseSymUse(sym, loc) => addDependency(sym.loc, loc)
     case SymUse.SigSymUse(sym, loc) => addDependency(sym.loc, loc)
     case SymUse.StructFieldSymUse(sym, loc) => addDependency(sym.loc, loc)
     case SymUse.TraitSymUse(sym, loc) => addDependency(sym.loc, loc)

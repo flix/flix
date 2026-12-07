@@ -1505,6 +1505,12 @@ object Parser2 {
           nth(0) match {
             case TokenKind.CurlyR => continue = false
             case TokenKind.KeywordDef => operationDecl(openBefore(annMark))
+            // The cases of an effect family: a nested enum, optionally preceded by the contextual word `closed` or `open`.
+            case TokenKind.KeywordEnum => enumerationDecl(openBefore(annMark))
+            case TokenKind.NameLowercase if nth(1) == TokenKind.KeywordEnum =>
+              val enumMark = openBefore(annMark)
+              advance()
+              enumerationDecl(enumMark)
             case at =>
               val errMark = open()
               val loc = currentSourceLocation()
@@ -2123,6 +2129,7 @@ object Parser2 {
         case TokenKind.KeywordUnsafe => unsafeExpr()
         case TokenKind.KeywordRun => runExpr()
         case TokenKind.KeywordHandler => handlerExpr()
+        case TokenKind.KeywordIntercept => interceptExpr()
         case TokenKind.KeywordTry => tryExpr()
         case TokenKind.KeywordThrow => throwExpr()
         case TokenKind.KeywordNew => ambiguousNewExpr()
@@ -2907,6 +2914,55 @@ object Parser2 {
         withBody()
       }
       close(mark, TreeKind.Expr.Run)
+    }
+
+    /**
+      * `intercept e with Eff { case P, k => e ... }`: the handler expression of restrictable effects.
+      */
+    private def interceptExpr()(implicit s: State): Mark.Closed = {
+      implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
+      assert(at(TokenKind.KeywordIntercept))
+      val mark = open()
+      expect(TokenKind.KeywordIntercept)
+      expression()
+      expect(TokenKind.KeywordWith)
+      nameAllowQualified(NAME_EFFECT)
+      zeroOrMore(
+        namedTokenSet = NamedTokenSet.MatchRule,
+        checkForItem = _ == TokenKind.KeywordCase,
+        getItem = interceptRule,
+        breakWhen = _.isRecoverInExpr,
+        delimiterL = TokenKind.CurlyL,
+        delimiterR = TokenKind.CurlyR,
+        separation = Separation.Optional(TokenKind.Comma)
+      )
+      close(mark, TreeKind.Expr.Intercept)
+    }
+
+    /**
+      * `case (x @)? pattern (, k)? => e`: a clause of an `intercept` expression.
+      */
+    private def interceptRule()(implicit s: State): Mark.Closed = {
+      implicit val sctx: SyntacticContext = SyntacticContext.Expr.MatchBody
+      assert(at(TokenKind.KeywordCase))
+      val mark = open()
+      expect(TokenKind.KeywordCase)
+      if (nth(0) == TokenKind.NameLowercase && nth(1) == TokenKind.At) {
+        val aliasMark = open()
+        nameUnqualified(NAME_VARIABLE)
+        expect(TokenKind.At)
+        close(aliasMark, TreeKind.Expr.InterceptAlias)
+      }
+      Pattern.pattern()
+      if (at(TokenKind.Comma)) {
+        val resumptionMark = open()
+        expect(TokenKind.Comma)
+        nameUnqualified(NAME_VARIABLE)
+        close(resumptionMark, TreeKind.Expr.InterceptResumption)
+      }
+      expect(TokenKind.ArrowThickR)
+      statement()
+      close(mark, TreeKind.Expr.InterceptRuleFragment)
     }
 
     private def handlerExpr()(implicit s: State): Mark.Closed = {

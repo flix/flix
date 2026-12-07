@@ -755,6 +755,64 @@ class TestFormatTypeApplication extends AnyFunSuite {
   )
 
   /////////////////////////////////////////////////////////////////////////////
+  // Indices of effect families                                              //
+  /////////////////////////////////////////////////////////////////////////////
+
+  private val abort: Symbol.EffSym = Symbol.mkEffSym(Name.mkUnlocatedNName(List("TestFormatTypeApplication")), Name.Ident("Abort", loc), Name.Ident("Reason", loc), List(Name.Ident("DivByZero", loc), Name.Ident("UnboundVar", loc)))
+
+  private val divByZero: Symbol.EffCaseSym = Symbol.mkEffCaseSym(abort, Name.Ident("DivByZero", loc))
+
+  check(TypeConstructor.IndexCase(divByZero))(
+    0 -> "DivByZero",
+    1 -> "DivByZero[a]",
+  )
+
+  check(TypeConstructor.IndexEmpty(abort))(
+    0 -> "{}",
+    1 -> "{}[a]",
+  )
+
+  check(TypeConstructor.IndexComplement(abort))(
+    0 -> "~?",
+    1 -> "~a",
+    2 -> "(~a)[b]",
+  )
+
+  check(TypeConstructor.IndexUnion(abort))(
+    0 -> "? + ?",
+    1 -> "a + ?",
+    2 -> "a + b",
+    3 -> "(a + b)[c]",
+  )
+
+  check(TypeConstructor.IndexIntersection(abort))(
+    0 -> "? & ?",
+    1 -> "a & ?",
+    2 -> "a & b",
+    3 -> "(a & b)[c]",
+  )
+
+  check(TypeConstructor.IndexSymmetricDiff(abort))(
+    0 -> "? ⊕ ?",
+    1 -> "a ⊕ ?",
+    2 -> "a ⊕ b",
+    3 -> "(a ⊕ b)[c]",
+  )
+
+  // The projection of an effect onto a family prints as the effect restricted to the family.
+  check(TypeConstructor.IndexProjection(abort))(
+    0 -> "? & Abort",
+    1 -> "a & Abort",
+    2 -> "(a & Abort)[b]",
+  )
+
+  check(TypeConstructor.EffectValue(abort))(
+    0 -> "Reason",
+    1 -> "Reason[a]",
+    2 -> "Reason[a, b]",
+  )
+
+  /////////////////////////////////////////////////////////////////////////////
   // Regions                                                                 //
   /////////////////////////////////////////////////////////////////////////////
 

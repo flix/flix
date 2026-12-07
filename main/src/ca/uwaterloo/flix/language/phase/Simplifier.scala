@@ -455,6 +455,7 @@ object Simplifier {
           case TypeConstructor.CaseIntersection(_) => SimpleType.Unit
           case TypeConstructor.CaseSymmetricDiff(_) => SimpleType.Unit
           case TypeConstructor.CaseUnion(_) => SimpleType.Unit
+          case TypeConstructor.IndexCase(_) | TypeConstructor.IndexEmpty(_) | TypeConstructor.IndexComplement(_) | TypeConstructor.IndexUnion(_) | TypeConstructor.IndexIntersection(_) | TypeConstructor.IndexSymmetricDiff(_) | TypeConstructor.IndexProjection(_) | TypeConstructor.EffectValue(_) => SimpleType.Unit
 
           case TypeConstructor.Relation(_) =>
             throw InternalCompilerException(s"Unexpected type: '$tpe'.", tpe.loc)
@@ -619,6 +620,7 @@ object Simplifier {
           case TypeConstructor.CaseIntersection(_) => Type.mkUnit(loc)
           case TypeConstructor.CaseSymmetricDiff(_) => Type.mkUnit(loc)
           case TypeConstructor.CaseUnion(_) => Type.mkUnit(loc)
+          case TypeConstructor.IndexCase(_) | TypeConstructor.IndexEmpty(_) | TypeConstructor.IndexComplement(_) | TypeConstructor.IndexUnion(_) | TypeConstructor.IndexIntersection(_) | TypeConstructor.IndexSymmetricDiff(_) | TypeConstructor.IndexProjection(_) | TypeConstructor.EffectValue(_) => Type.mkUnit(loc)
 
           case TypeConstructor.SchemaRowEmpty => Type.mkSchemaRowEmpty(loc)
           case TypeConstructor.SchemaRowExtend(pred) =>

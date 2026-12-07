@@ -388,6 +388,14 @@ object SyntaxTree {
 
       case object RunWithRuleFragment extends Expr
 
+      case object Intercept extends Expr
+
+      case object InterceptRuleFragment extends Expr
+
+      case object InterceptAlias extends Expr
+
+      case object InterceptResumption extends Expr
+
       case object Tuple extends Expr
 
       case object Unary extends Expr

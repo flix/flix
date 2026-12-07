@@ -17,6 +17,8 @@ import ca.uwaterloo.flix.language.phase.unification.shared.CofiniteIntSet
 import ca.uwaterloo.flix.language.phase.unification.zhegalkin.ZhegalkinAlgebra
 import ca.uwaterloo.flix.util.{ChaosMonkey, InternalCompilerException, Result}
 
+import scala.collection.immutable.SortedSet
+
 object EffUnification3 {
 
   /**
@@ -141,7 +143,75 @@ object EffUnification3 {
     */
   private def toEquation(eq: TypeConstraint.Equality)(implicit scope: RegionScope, renv: RigidityEnv, m: AtomBimap): Equation = {
     val TypeConstraint.Equality(tpe1, tpe2, prov) = eq
-    Equation.mk(toSetFormula(tpe1), toSetFormula(tpe2), prov.loc)
+    Equation.mk(toFormula(tpe1), toFormula(tpe2), prov.loc)
+  }
+
+  /**
+    * Returns `t` as a [[SetFormula]]: `t` is an effect or an index of an effect family.
+    */
+  private def toFormula(t: Type)(implicit scope: RegionScope, renv: RigidityEnv, m: AtomBimap): SetFormula = t.kind match {
+    case Kind.Index(fam) => toIndexFormula(t, fam)
+    case _ => toSetFormula(t)
+  }
+
+  /**
+    * Returns the mask of the (closed) effect family `fam`: the set of all its cases.
+    */
+  private def mask(fam: Symbol.EffSym)(implicit m: AtomBimap): SetFormula = {
+    val elms = fam.universe.foldLeft(SortedSet.empty[Int]) {
+      case (acc, c) =>
+        val x = m.getForwardIndex(EffAtom.Case(c))
+        if (x < 0) throw InternalCompilerException(s"Unexpected unbound case: '$c'.", c.loc)
+        acc + x
+    }
+    SetFormula.mkElemSet(elms)
+  }
+
+  /**
+    * Returns the index `t` of the effect family `fam` as a [[SetFormula]]: a subset of the mask of `fam`.
+    *
+    * Throws [[InvalidType]] if `t` is not valid.
+    */
+  private def toIndexFormula(t: Type, fam: Symbol.EffSym)(implicit scope: RegionScope, renv: RigidityEnv, m: AtomBimap): SetFormula = t match {
+    case tpe@Type.Var(_, _) =>
+      val atom = EffAtom.fromType(tpe)
+      val x = m.getForwardIndex(atom)
+      if (x < 0) throw InternalCompilerException(s"Unexpected unbound index variable: '$tpe'.", tpe.loc)
+      val v = atom match {
+        case EffAtom.VarFlex(_) => SetFormula.Var(x)
+        case EffAtom.VarRigid(_) => SetFormula.Cst(x)
+        case _ => throw InternalCompilerException(s"Unexpected atom representation ($atom) of variable ($tpe)", tpe.loc)
+      }
+      SetFormula.mkInter(v, mask(fam))
+
+    case Type.Cst(TypeConstructor.IndexCase(sym), _) =>
+      val x = m.getForwardIndex(EffAtom.Case(sym))
+      if (x < 0) throw InternalCompilerException(s"Unexpected unbound case: '$sym'.", sym.loc)
+      SetFormula.mkElemSet(x)
+
+    case Type.Cst(TypeConstructor.IndexEmpty(_), _) => SetFormula.Empty
+
+    case Type.Cst(TypeConstructor.Error(_, _), _) => toSetFormula(t)
+
+    case Type.Apply(Type.Cst(TypeConstructor.IndexComplement(_), _), tpe1, _) =>
+      SetFormula.mkDiff2(mask(fam), toIndexFormula(tpe1, fam))
+
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexUnion(_), _), tpe1, _), tpe2, _) =>
+      SetFormula.mkUnion2(toIndexFormula(tpe1, fam), toIndexFormula(tpe2, fam))
+
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexIntersection(_), _), tpe1, _), tpe2, _) =>
+      SetFormula.mkInter(toIndexFormula(tpe1, fam), toIndexFormula(tpe2, fam))
+
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexSymmetricDiff(_), _), tpe1, _), tpe2, _) =>
+      SetFormula.mkXor2(toIndexFormula(tpe1, fam), toIndexFormula(tpe2, fam))
+
+    // The projection of an effect onto the family: the effect under the mask.
+    case Type.Apply(Type.Cst(TypeConstructor.IndexProjection(_), _), eff, _) =>
+      SetFormula.mkInter(toSetFormula(eff), mask(fam))
+
+    case Type.Alias(_, _, tpe, _) => toIndexFormula(tpe, fam)
+
+    case _ => throw InvalidType(t)
   }
 
   /**
@@ -206,6 +276,10 @@ object EffUnification3 {
       val x = m.getForwardIndex(EffAtom.fromType(tpe))
       if (x < 0) throw InternalCompilerException(s"Unexpected unbound effect: '$tpe'.", tpe.loc)
       SetFormula.mkElemSet(x)
+
+    // An effect family at an index: the index, read as a subset of the mask of the family.
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(fam, Kind.Arrow(Kind.Index(_), Kind.Eff)), _), idx, _) =>
+      toIndexFormula(idx, fam)
 
     case tpe@Type.Apply(_, _, _) if isSaturatedEffect(tpe) =>
       val x = m.getForwardIndex(EffAtom.fromType(tpe))
@@ -272,8 +346,11 @@ object EffUnification3 {
       case (macc, (k, v)) =>
         m.getBackward(k) match {
           case Some(EffAtom.VarFlex(sym)) =>
-            // A proper var. Add it to the substitution.
-            macc + (sym -> fromSetFormula(v, sym.loc))
+            // A proper var. Add it to the substitution: an index variable is bound to an index, any other variable to an effect.
+            sym.kind match {
+              case Kind.Index(fam) => macc + (sym -> fromIndexFormula(v, fam, sym.loc))
+              case _ => macc + (sym -> fromSetFormula(v, sym.loc))
+            }
 
           case Some(EffAtom.Error(_)) =>
             // An error type. Don't add it to the substitution.
@@ -307,6 +384,47 @@ object EffUnification3 {
     }
 
   /**
+    * Returns `f`, read under the mask of the effect family `fam`, as an index of `fam` with location `loc`.
+    */
+  private def fromIndexFormula(f: SetFormula, fam: Symbol.EffSym, loc: SourceLocation)(implicit m: AtomBimap): Type = {
+    def atomAt(i: Int): Type = m.getBackward(i) match {
+      case Some(atom) => m.toIndexType(atom, fam, loc)
+      case None => throw InternalCompilerException(s"Unexpected unbound identifier '$i'", loc)
+    }
+
+    /** Returns the cases of `fam` among the elements `s`. An element that is not a case of `fam` has no part in the family. */
+    def casesOf(s: SortedSet[Int]): SortedSet[Symbol.EffCaseSym] = s.foldLeft(SortedSet.empty[Symbol.EffCaseSym]) {
+      case (acc, i) => m.getBackward(i) match {
+        case Some(EffAtom.Case(sym)) if sym.eff == fam => acc + sym
+        case Some(_) => acc
+        case None => throw InternalCompilerException(s"Unexpected unbound identifier '$i'", loc)
+      }
+    }
+
+    f match {
+      case SetFormula.Univ => Type.mkIndexAll(fam, loc)
+      case SetFormula.Empty => Type.mkIndexEmpty(fam, loc)
+      case SetFormula.Cst(c) => atomAt(c)
+      case SetFormula.Var(x) => atomAt(x)
+      case SetFormula.ElemSet(s) => Type.mkIndexCases(casesOf(s).toList, fam, loc)
+      case SetFormula.Compl(SetFormula.ElemSet(s)) =>
+        // The complement is taken within the family. It is written with the fewest cases.
+        val in = casesOf(s)
+        val out = fam.universe -- in
+        if (in.isEmpty) Type.mkIndexAll(fam, loc)
+        else if (in.size <= out.size) Type.mkIndexComplement(Type.mkIndexCases(in.toList, fam, loc), fam, loc)
+        else Type.mkIndexCases(out.toList, fam, loc)
+      case SetFormula.Compl(f1) => Type.mkIndexComplement(fromIndexFormula(f1, fam, loc), fam, loc)
+      case SetFormula.Inter(l) =>
+        l.toList.map(fromIndexFormula(_, fam, loc)).reduce(Type.mkIndexIntersection(_, _, fam, loc))
+      case SetFormula.Union(l) =>
+        l.toList.map(fromIndexFormula(_, fam, loc)).reduce(Type.mkIndexUnion(_, _, fam, loc))
+      case SetFormula.Xor(other) =>
+        other.map(fromIndexFormula(_, fam, loc)).reduce(Type.mkIndexSymmetricDiff(_, _, fam, loc))
+    }
+  }
+
+  /**
     * Returns `f` as a type with location `loc`.
     *
     * Both constants and variables are mapped back to generic type variables. The rigidity
@@ -324,15 +442,29 @@ object EffUnification3 {
       case None => throw InternalCompilerException(s"Unexpected unbound variable identifier '$x'", loc)
     }
     case SetFormula.ElemSet(s) =>
-      val elementTypes = s.toList.map(e => m.getBackward(e) match {
-        case Some(atom) => m.toType(atom, loc)
+      val atoms = s.toList.map(e => m.getBackward(e) match {
+        case Some(atom) => atom
         case None => throw InternalCompilerException(s"Unexpected unbound element identifier '$e'", loc)
       })
-      Type.mkUnion(elementTypes, loc)
+      // The cases of one effect family are one effect: the family at the index of those cases.
+      val families = atoms.collect { case EffAtom.Case(sym) => sym }.groupBy(_.eff).toList.sortBy(_._1).map {
+        case (fam, cases) =>
+          val idx = if (cases.to(SortedSet) == fam.universe) Type.mkIndexAll(fam, loc) else Type.mkIndexCases(cases.sorted, fam, loc)
+          Type.mkIndexedEffect(fam, idx, loc)
+      }
+      val others = atoms.filterNot(_.isInstanceOf[EffAtom.Case]).map(m.toType(_, loc))
+      Type.mkUnion(others ::: families, loc)
     case SetFormula.Compl(f1) => Type.mkComplement(fromSetFormula(f1, loc), loc)
 
     case SetFormula.Inter(l) =>
-      Type.mkIntersection(l.toList.map(fromSetFormula(_, loc)), loc)
+      // An index of a family is within the family: `F[i] & F[all]` is `F[i]`.
+      val ts = l.toList.map(fromSetFormula(_, loc))
+      val indexed = ts.collect { case Type.Apply(Type.Cst(TypeConstructor.Effect(fam, Kind.Arrow(Kind.Index(_), Kind.Eff)), _), idx, _) if !Type.IndexAll.unapply(idx) => fam }.toSet
+      val kept = ts.filter {
+        case Type.Apply(Type.Cst(TypeConstructor.Effect(fam, Kind.Arrow(Kind.Index(_), Kind.Eff)), _), Type.IndexAll(), _) => !indexed.contains(fam)
+        case _ => true
+      }
+      Type.mkIntersection(kept, loc)
 
     case SetFormula.Union(l) =>
       Type.mkUnion(l.toList.map(fromSetFormula(_, loc)), loc)

@@ -92,6 +92,8 @@ object TypedAstOps {
     case Expr.TryCatch(exp, rules, _, _, _) => sigSymsOf(exp) ++ rules.flatMap(rule => sigSymsOf(rule.exp))
     case Expr.Throw(exp, _, _, _) => sigSymsOf(exp)
     case Expr.Handler(_, rules, _, _, _, _, _) => rules.flatMap(rule => sigSymsOf(rule.exp)).toSet
+    case Expr.EffectCase(_, exps, _, _, _) => exps.flatMap(sigSymsOf).toSet
+    case Expr.Intercept(exp, _, rules, _, _, _) => sigSymsOf(exp) ++ rules.flatMap(rule => sigSymsOf(rule.exp))
     case Expr.RunWith(exp1, exp2, _, _, _) => sigSymsOf(exp1) ++ sigSymsOf(exp2)
     case Expr.InvokeConstructor(_, args, _, _, _) => args.flatMap(sigSymsOf).toSet
     case Expr.InvokeSuperConstructor(_, args, _, _, _) => args.flatMap(sigSymsOf).toSet
@@ -336,6 +338,21 @@ object TypedAstOps {
     case Expr.Handler(_, rules, _, _, _, _, _) =>
       rules.foldLeft(Map.empty[Symbol.VarSym, Type]) {
         case (acc, HandlerRule(_, fparams, exp, _)) => acc ++ freeVars(exp) -- fparams.map(_.bnd.sym)
+      }
+
+    case Expr.EffectCase(_, exps, _, _, _) =>
+      exps.foldLeft(Map.empty[Symbol.VarSym, Type]) {
+        case (acc, exp) => freeVars(exp) ++ acc
+      }
+
+    case Expr.Intercept(exp, _, rules, _, _, _) =>
+      rules.foldLeft(freeVars(exp)) {
+        case (acc, InterceptRule(pat, resumption, body, _)) =>
+          val binders = pat match {
+            case InterceptPattern.Case(alias, _, pats, _) => alias.toList ::: pats.flatten
+            case InterceptPattern.Wild(alias, _) => alias.toList
+          }
+          acc ++ (freeVars(body) -- (binders ::: resumption.toList).map(_.sym))
       }
 
     case Expr.RunWith(exp1, exp2, _, _, _) =>

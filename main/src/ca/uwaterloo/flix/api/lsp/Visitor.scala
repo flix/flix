@@ -519,6 +519,13 @@ object Visitor {
         visitEffSymUse(symUse)
         rules.foreach(visitHandlerRule)
 
+      case Expr.EffectCase(_, exps, _, _, _) =>
+        exps.foreach(visitExpr)
+
+      case Expr.Intercept(exp, _, rules, _, _, _) =>
+        visitExpr(exp)
+        rules.foreach(rule => visitExpr(rule.exp))
+
       case Expr.RunWith(exp1, exp2, _, _, _) =>
         visitExpr(exp1)
         visitExpr(exp2)

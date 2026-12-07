@@ -104,6 +104,7 @@ object ErrorCode {
   case object E2903 extends ErrorCode
   case object E2916 extends ErrorCode
   case object E2956 extends ErrorCode
+  case object E2967 extends ErrorCode
   case object E3014 extends ErrorCode
   case object E3027 extends ErrorCode
   case object E3067 extends ErrorCode

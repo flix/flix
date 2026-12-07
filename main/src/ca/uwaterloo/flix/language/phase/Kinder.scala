@@ -264,14 +264,22 @@ object Kinder {
     * Performs kinding on the given effect declaration.
     */
   private def visitEffect(eff: ResolvedAst.Declaration.Effect, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): KindedAst.Effect = eff match {
-    case ResolvedAst.Declaration.Effect(doc, ann, mod, sym, tparams0, ops0, loc) =>
-      checkEffectTypeParams(sym, tparams0)
-      val kenv = getKindEnvFromTypeParams(tparams0)
+    case ResolvedAst.Declaration.Effect(doc, ann, mod, sym, tparams0, cases0, ops0, loc) =>
+      // The parameter of an effect family is its index.
+      val isFamily = cases0.nonEmpty
+      if (!isFamily) {
+        checkEffectTypeParams(sym, tparams0)
+      }
+      val kenv = if (isFamily) getKindEnvFromFamilyParams(tparams0, sym) else getKindEnvFromTypeParams(tparams0)
+      val cases = cases0.map {
+        case ResolvedAst.Declaration.EffectCase(caseSym, tpes, caseLoc) =>
+          KindedAst.EffectCase(caseSym, tpes.map(visitType(_, Kind.Star, kenv, root)), caseLoc)
+      }
       val tparams = tparams0.map(visitTypeParam(_, kenv))
       val targs = tparams.map(tparam => Type.Var(tparam.sym, tparam.loc.asSynthetic))
       val tpe = Type.mkApply(Type.Cst(TypeConstructor.Effect(sym, declKinds.effectKinds(sym)), sym.loc.asSynthetic), targs, sym.loc.asSynthetic)
       val ops = ops0.map(visitOp(_, tparams, tpe, kenv, root))
-      KindedAst.Effect(doc, ann, mod, sym, tparams, ops, loc)
+      KindedAst.Effect(doc, ann, mod, sym, tparams, cases, ops, loc)
   }
 
   /**
@@ -587,6 +595,18 @@ object Kinder {
         val rules = rules0.map(visitHandlerRule(_, kenv0, root))
         KindedAst.Expr.Handler(symUse, rules, loc)
 
+      case ResolvedAst.Expr.Intercept(exp0, symUse, rules0, loc) =>
+        val exp = visitExp(exp0, kenv0, root)
+        val rules = rules0.map {
+          case ResolvedAst.InterceptRule(pat0, resumption, body0, l) =>
+            val pat = pat0 match {
+              case ResolvedAst.InterceptPattern.Case(alias, caseUse, pats, l1) => KindedAst.InterceptPattern.Case(alias, caseUse, pats, l1)
+              case ResolvedAst.InterceptPattern.Wild(alias, l1) => KindedAst.InterceptPattern.Wild(alias, l1)
+            }
+            KindedAst.InterceptRule(pat, resumption, visitExp(body0, kenv0, root), l)
+        }
+        KindedAst.Expr.Intercept(exp, symUse, rules, loc)
+
       case ResolvedAst.Expr.RunWith(exp10, exp20, loc) =>
         val exp1 = visitExp(exp10, kenv0, root)
         val exp2 = visitExp(exp20, kenv0, root)
@@ -632,6 +652,10 @@ object Kinder {
     case ResolvedAst.Expr.Tag(symUse, exps0, loc) =>
       val exps = exps0.map(visitExp(_, kenv0, root))
       KindedAst.Expr.Tag(symUse, exps, loc)
+
+    case ResolvedAst.Expr.EffectCase(symUse, exps0, loc) =>
+      val exps = exps0.map(visitExp(_, kenv0, root))
+      KindedAst.Expr.EffectCase(symUse, exps, loc)
 
     case ResolvedAst.Expr.RestrictableTag(symUse, exps0, isOpen, loc) =>
       val exps = exps0.map(visitExp(_, kenv0, root))
@@ -1083,6 +1107,28 @@ object Kinder {
   private def visitType(tpe0: UnkindedType, expectedKind: Kind, kenv: KindEnv, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): Type = tpe0 match {
     case tvar: UnkindedType.Var => visitTypeVar(tvar, expectedKind, kenv)
 
+    // An index of an effect family is written with the operators of effects.
+    case _ if expectedKind.isInstanceOf[Kind.Index] =>
+      visitIndexTerm(tpe0, expectedKind.asInstanceOf[Kind.Index].sym, kenv, root)
+
+    case UnkindedType.EffectValue(sym, loc) =>
+      val kind = Kind.Index(sym) ->: Kind.Star
+      unify(kind, expectedKind) match {
+        case Some(_) => Type.Cst(TypeConstructor.EffectValue(sym), loc)
+        case None =>
+          sctx.errors.add(mkUnexpectedKindError(expectedKind, kind, loc))
+          Type.freshError(Kind.Error, loc)
+      }
+
+    case UnkindedType.EffectCase(sym, loc) =>
+      val kind = Kind.Index(sym.eff)
+      unify(kind, expectedKind) match {
+        case Some(_) => Type.Cst(TypeConstructor.IndexCase(sym), loc)
+        case None =>
+          sctx.errors.add(mkUnexpectedKindError(expectedKind, kind, loc))
+          Type.freshError(Kind.Error, loc)
+      }
+
     case UnkindedType.Cst(cst, loc) =>
       val kind = cst.kind
       unify(expectedKind, kind) match {
@@ -1180,6 +1226,9 @@ object Kinder {
       val kind = declKinds.effectKinds(sym)
       unify(kind, expectedKind) match {
         case Some(k) => Type.Cst(TypeConstructor.Effect(sym, k), loc)
+        // A bare effect family, where an effect is expected, denotes the whole family.
+        case None if kind == (Kind.Index(sym) ->: Kind.Eff) && unify(Kind.Eff, expectedKind).isDefined =>
+          Type.mkIndexedEffect(sym, Type.mkIndexAll(sym, loc), loc)
         case None =>
           val expectedArity = Kind.kindArgs(kind).length
           val actualArity = Kind.kindArgs(expectedKind).length
@@ -1334,6 +1383,7 @@ object Kinder {
       case UnkindedType.Effect(sym, _) => Some(declKinds.effectKinds(sym))
       case UnkindedType.Struct(sym, _) => Some(declKinds.structKinds(sym))
       case UnkindedType.RestrictableEnum(sym, _) => Some(declKinds.restrictableEnumKinds(sym))
+      case UnkindedType.EffectValue(sym, _) => Some(Kind.Index(sym) ->: Kind.Star)
       case UnkindedType.Arrow(_, arity, _) => Some(Kind.mkArrow(arity))
       case _ => None
     }
@@ -1342,6 +1392,47 @@ object Kinder {
         // The argument of `app` is its last type argument, i.e. it is at index `numArgs - 1`.
         Kind.kindArgs(k).lift(app.typeArguments.length - 1).getOrElse(Kind.Wild)
       case None => Kind.Wild
+    }
+  }
+
+  /**
+    * Performs kinding on the index `tpe0` of the effect family `fam`.
+    *
+    * An index is written with the operators of effects. Here they are turned into index terms.
+    */
+  private def visitIndexTerm(tpe0: UnkindedType, fam: Symbol.EffSym, kenv: KindEnv, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): Type = {
+    val kind = Kind.Index(fam)
+
+    def visit(t: UnkindedType): Type = visitType(t, kind, kenv, root)
+
+    tpe0 match {
+      case UnkindedType.EffectCase(sym, loc) =>
+        if (sym.eff == fam) {
+          Type.Cst(TypeConstructor.IndexCase(sym), loc)
+        } else {
+          sctx.errors.add(KindError.UnexpectedKind(expectedKind = kind, actualKind = Kind.Index(sym.eff), loc))
+          Type.freshError(Kind.Error, loc)
+        }
+
+      case UnkindedType.Cst(TypeConstructor.Pure, loc) =>
+        Type.mkIndexEmpty(fam, loc)
+
+      case UnkindedType.Apply(UnkindedType.Cst(TypeConstructor.Complement, _), t, loc) =>
+        Type.mkIndexComplement(visit(t), fam, loc)
+
+      case UnkindedType.Apply(UnkindedType.Apply(UnkindedType.Cst(TypeConstructor.Union, _), t1, _), t2, loc) =>
+        Type.mkIndexUnion(visit(t1), visit(t2), fam, loc)
+
+      case UnkindedType.Apply(UnkindedType.Apply(UnkindedType.Cst(TypeConstructor.Intersection, _), t1, _), t2, loc) =>
+        Type.mkIndexIntersection(visit(t1), visit(t2), fam, loc)
+
+      case UnkindedType.Apply(UnkindedType.Apply(UnkindedType.Cst(TypeConstructor.Difference, _), t1, _), t2, loc) =>
+        Type.mkIndexDifference(visit(t1), visit(t2), fam, loc)
+
+      case _ =>
+        // Anything else is not an index, e.g. an effect or a type.
+        sctx.errors.add(KindError.UnexpectedKind(expectedKind = kind, actualKind = Kind.Eff, tpe0.loc))
+        Type.freshError(Kind.Error, tpe0.loc)
     }
   }
 
@@ -1518,6 +1609,16 @@ object Kinder {
   }
 
   /**
+    * Infers a kind environment from the index `tpe`: every type variable in it has the index kind `kind`.
+    */
+  private def inferIndex(tpe: UnkindedType, kind: Kind)(implicit sctx: SharedContext): KindEnv = tpe.baseType match {
+    case tvar: UnkindedType.Var => KindEnv.singleton(tvar.sym -> kind)
+    case _ => tpe.typeArguments.foldLeft(KindEnv.empty) {
+      case (acc, targ) => acc ++ inferIndex(targ, kind)
+    }
+  }
+
+  /**
     * Infers a kind environment from the given type, with an expectation from context.
     * The inference is roughly analogous to the inference of types for expressions.
     * The primary differences are:
@@ -1525,6 +1626,16 @@ object Kinder {
     *   - Subkinding may allow a variable to be ascribed with two different kinds; the most specific is used in the returned environment.
     */
   private def inferType(tpe: UnkindedType, expectedKind: Kind, kenv0: KindEnv, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext): KindEnv = tpe.baseType match {
+    // An index of an effect family: every type variable in it is an index variable of that family.
+    case _ if expectedKind.isInstanceOf[Kind.Index] => inferIndex(tpe, expectedKind)
+
+    case UnkindedType.EffectValue(sym, _) =>
+      tpe.typeArguments.foldLeft(KindEnv.empty) {
+        case (acc, targ) => acc ++ inferType(targ, Kind.Index(sym), kenv0, root)
+      }
+
+    case UnkindedType.EffectCase(_, _) => KindEnv.empty
+
     // Case 1: the type constructor is a variable: all args are * and the constructor is * -> * -> * ... -> expectedType
     case tvar: UnkindedType.Var =>
       val tyconKind = kenv0.map.get(tvar.sym) match {
@@ -1660,6 +1771,18 @@ object Kinder {
     case ResolvedAst.TypeParam.Kinded(_, sym, kind, _) => KindEnv.singleton(sym -> kind)
     case ResolvedAst.TypeParam.Unkinded(_, sym, _) => KindEnv.singleton(sym -> Kind.Star)
     case ResolvedAst.TypeParam.Implicit(_, _, _) => KindEnv.empty
+  }
+
+  /**
+    * Gets a kind environment from the parameters of the effect family `fam`: each parameter is an index of `fam`.
+    */
+  private def getKindEnvFromFamilyParams(tparams0: List[ResolvedAst.TypeParam], fam: Symbol.EffSym): KindEnv = {
+    val kenvs = tparams0.map {
+      case ResolvedAst.TypeParam.Kinded(_, sym, _, _) => KindEnv.singleton(sym -> Kind.Index(fam))
+      case ResolvedAst.TypeParam.Unkinded(_, sym, _) => KindEnv.singleton(sym -> Kind.Index(fam))
+      case ResolvedAst.TypeParam.Implicit(_, _, _) => KindEnv.empty
+    }
+    KindEnv.disjointMerge(kenvs)
   }
 
   /**
@@ -1878,9 +2001,14 @@ object Kinder {
       * Gets the kind of the effect.
       */
     private def getEffectKind(eff0: ResolvedAst.Declaration.Effect): Kind = eff0 match {
-      case ResolvedAst.Declaration.Effect(_, _, _, _, tparams, _, _) =>
-        val kenv = getKindEnvFromTypeParams(tparams)
-        Kind.mkArrowTo(tparams.map(tparam => kenv.map(tparam.sym)), Kind.Eff)
+      case ResolvedAst.Declaration.Effect(_, _, _, sym, tparams, cases, _, _) =>
+        if (cases.nonEmpty) {
+          // An effect family takes one index.
+          Kind.Index(sym) ->: Kind.Eff
+        } else {
+          val kenv = getKindEnvFromTypeParams(tparams)
+          Kind.mkArrowTo(tparams.map(tparam => kenv.map(tparam.sym)), Kind.Eff)
+        }
     }
 
     /**

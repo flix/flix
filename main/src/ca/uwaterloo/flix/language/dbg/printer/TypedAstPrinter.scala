@@ -83,6 +83,8 @@ object TypedAstPrinter {
     case Expr.TryCatch(exp, rules, _, _, _) => DocAst.Expr.TryCatch(print(exp), rules.map(printCatchRule))
     case Expr.Throw(exp, _, _, _) => DocAst.Expr.Throw(print(exp))
     case Expr.Handler(symUse, rules, _, _, _, _, _) => DocAst.Expr.Handler(symUse.sym, rules.map(printHandlerRule))
+    case Expr.EffectCase(_, _, _, _, _) => DocAst.Expr.Unknown
+    case Expr.Intercept(_, _, _, _, _, _) => DocAst.Expr.Unknown
     case Expr.RunWith(exp1, exp2, _, _, _) => DocAst.Expr.RunWith(print(exp1), print(exp2))
     case Expr.InvokeConstructor(constructor, exps, _, _, _) => DocAst.Expr.JavaInvokeConstructor(JConstructor.of(constructor), exps.map(print))
     case Expr.InvokeSuperConstructor(constructor, exps, _, _, _) => DocAst.Expr.JavaInvokeConstructor(JConstructor.of(constructor), exps.map(print))

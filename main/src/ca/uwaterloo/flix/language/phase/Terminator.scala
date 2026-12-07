@@ -469,6 +469,11 @@ object Terminator {
           val rs = rules0.map(visitHandlerRule(contexts, _))
           Expr.Handler(sym, rs, tpe, eff, purity, evar, loc)
 
+        case Expr.Intercept(exp, symUse, rules0, tpe, eff, loc) =>
+          val e = visitExp(contexts, exp, ApplyPosition.NonTail)
+          val rs = rules0.map(rule => rule.copy(exp = visitExp(contexts, rule.exp, ApplyPosition.OtherTail)))
+          Expr.Intercept(e, symUse, rs, tpe, eff, loc)
+
         case Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
           checkForbidden(contexts, loc)
           val e1 = visitExp(contexts, exp1, ApplyPosition.NonTail)
@@ -647,6 +652,10 @@ object Terminator {
     case Expr.Tag(sym, exps0, tpe, eff, loc) =>
       val es = ListOps.mapWithReuse(exps0)(visitExp(contexts, _, ApplyPosition.NonTail))
       if (es eq exps0) exp0 else Expr.Tag(sym, es, tpe, eff, loc)
+
+    case Expr.EffectCase(sym, exps0, tpe, eff, loc) =>
+      val es = ListOps.mapWithReuse(exps0)(visitExp(contexts, _, ApplyPosition.NonTail))
+      if (es eq exps0) exp0 else Expr.EffectCase(sym, es, tpe, eff, loc)
 
     case Expr.RestrictableTag(sym, exps0, tpe, eff, loc) =>
       val es = ListOps.mapWithReuse(exps0)(visitExp(contexts, _, ApplyPosition.NonTail))

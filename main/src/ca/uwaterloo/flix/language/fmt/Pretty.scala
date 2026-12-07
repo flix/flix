@@ -147,6 +147,16 @@ object Pretty {
     case TypeConstructor.CaseUnion(_) => ty("CaseUnion")
     case TypeConstructor.CaseSymmetricDiff(_) => ty("CaseSymmetricDiff")
 
+    // Index operations
+    case TypeConstructor.IndexCase(sym) => ty(sym.name)
+    case TypeConstructor.IndexEmpty(_) => ty("IndexEmpty")
+    case TypeConstructor.IndexComplement(_) => ty("IndexComplement")
+    case TypeConstructor.IndexUnion(_) => ty("IndexUnion")
+    case TypeConstructor.IndexIntersection(_) => ty("IndexIntersection")
+    case TypeConstructor.IndexSymmetricDiff(_) => ty("IndexSymmetricDiff")
+    case TypeConstructor.IndexProjection(_) => ty("IndexProjection")
+    case TypeConstructor.EffectValue(sym) => ty(s"$sym.${sym.valueName.getOrElse("Value")}")
+
     // Regions
     case TypeConstructor.Region(sym) => ty("Region") ++ parens(tparam(sym.text))
     case TypeConstructor.RegionToStar => ty("RegionToStar")
@@ -325,6 +335,7 @@ object Pretty {
     case Kind.Predicate => ty("Predicate")
     case Kind.Jvm => ty("Jvm")
     case Kind.CaseSet(sym) => ty("CaseSet") ++ text("[") ++ SymUse(sym, SemanticTokenType.Enum, sym.name) ++ text("]")
+    case Kind.Index(sym) => ty("Index") ++ text("[") ++ text(sym.name) ++ text("]")
     // parenthesize the left because `->` is right-associative
     case Kind.Arrow(k1: Kind.Arrow, k2) => parens(kind(k1)) ++ text(" ") ++ op("->") ++ text(" ") ++ kind(k2)
     case Kind.Arrow(k1, k2) => kind(k1) ++ text(" ") ++ op("->") ++ text(" ") ++ kind(k2)

@@ -51,7 +51,7 @@ object WeededAst {
 
     case class AssocTypeDef(doc: Doc, mod: Modifiers, ident: Name.Ident, arg: Type, tpe: Type, loc: SourceLocation)
 
-    case class Effect(doc: Doc, ann: Annotations, mod: Modifiers, ident: Name.Ident, tparams: List[TypeParam], ops: List[Declaration.Op], loc: SourceLocation) extends Declaration
+    case class Effect(doc: Doc, ann: Annotations, mod: Modifiers, ident: Name.Ident, tparams: List[TypeParam], cases: Option[EffectCases], ops: List[Declaration.Op], loc: SourceLocation) extends Declaration
 
     case class Op(doc: Doc, ann: Annotations, mod: Modifiers, ident: Name.Ident, fparams: Nel[FormalParam], tpe: Type, tconstrs: List[TraitConstraint], loc: SourceLocation)
 
@@ -199,6 +199,8 @@ object WeededAst {
     case class Handler(eff: Name.QName, rules: List[HandlerRule], loc: SourceLocation) extends Expr
 
     case class RunWith(exp: Expr, exps: List[Expr], loc: SourceLocation) extends Expr
+
+    case class Intercept(exp: Expr, eff: Name.QName, rules: List[InterceptRule], loc: SourceLocation) extends Expr
 
     case class InvokeConstructor(clazzName: Name.Ident, exps: List[Expr], loc: SourceLocation) extends JvmExpr
 
@@ -446,6 +448,22 @@ object WeededAst {
   case class CatchRule(ident: Name.Ident, className: Name.Ident, exp: Expr, loc: SourceLocation)
 
   case class HandlerRule(op: Name.Ident, fparams: Nel[FormalParam], exp: Expr, loc: SourceLocation)
+
+  /** The cases of an effect family, declared by the nested enum `ident`. */
+  case class EffectCases(ident: Name.Ident, cases: List[Case], loc: SourceLocation)
+
+  /** A clause of an `intercept` expression. A binder that is `None` is a wildcard. */
+  case class InterceptRule(pat: InterceptPattern, resumption: Option[Name.Ident], exp: Expr, loc: SourceLocation)
+
+  sealed trait InterceptPattern
+
+  object InterceptPattern {
+
+    case class Case(alias: Option[Name.Ident], qname: Name.QName, pats: List[Option[Name.Ident]], loc: SourceLocation) extends InterceptPattern
+
+    case class Wild(alias: Option[Name.Ident], loc: SourceLocation) extends InterceptPattern
+
+  }
 
   case class RestrictableChooseRule(pat: RestrictableChoosePattern, exp: Expr)
 

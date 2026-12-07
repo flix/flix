@@ -1213,6 +1213,159 @@ object Type {
   }
 
   /**
+    * Returns the empty index of the effect family `fam`.
+    */
+  def mkIndexEmpty(fam: Symbol.EffSym, loc: SourceLocation): Type = Type.Cst(TypeConstructor.IndexEmpty(fam), loc)
+
+  /**
+    * Returns the index of all cases of the effect family `fam`.
+    */
+  def mkIndexAll(fam: Symbol.EffSym, loc: SourceLocation): Type =
+    Type.Apply(Type.Cst(TypeConstructor.IndexComplement(fam), loc), mkIndexEmpty(fam, loc), loc)
+
+  /**
+    * Matches the index of all cases of an effect family, as built by [[mkIndexAll]].
+    */
+  object IndexAll {
+    def unapply(tpe: Type): Boolean = tpe match {
+      case Type.Apply(Type.Cst(TypeConstructor.IndexComplement(_), _), Type.Cst(TypeConstructor.IndexEmpty(_), _), _) => true
+      case _ => false
+    }
+  }
+
+  /**
+    * Returns the index of the cases `cases` of the effect family `fam`.
+    */
+  def mkIndexCases(cases: List[Symbol.EffCaseSym], fam: Symbol.EffSym, loc: SourceLocation): Type =
+    cases.map(c => Type.Cst(TypeConstructor.IndexCase(c), loc): Type).reduceOption(mkIndexUnion(_, _, fam, loc)).getOrElse(mkIndexEmpty(fam, loc))
+
+  /**
+    * Returns the complement of the index `tpe` of the effect family `fam`.
+    */
+  def mkIndexComplement(tpe: Type, fam: Symbol.EffSym, loc: SourceLocation): Type = tpe match {
+    case Type.Apply(Type.Cst(TypeConstructor.IndexComplement(_), _), tpe2, _) => tpe2
+    case t => Type.Apply(Type.Cst(TypeConstructor.IndexComplement(fam), loc), t, loc)
+  }
+
+  /**
+    * Returns the union of the indices `tpe1` and `tpe2` of the effect family `fam`.
+    */
+  def mkIndexUnion(tpe1: Type, tpe2: Type, fam: Symbol.EffSym, loc: SourceLocation): Type = (tpe1, tpe2) match {
+    case (Type.Cst(TypeConstructor.IndexEmpty(_), _), t) => t
+    case (t, Type.Cst(TypeConstructor.IndexEmpty(_), _)) => t
+    case (IndexAll(), _) => tpe1
+    case (_, IndexAll()) => tpe2
+    case _ =>
+      // A union of every case of the family is the whole family, and a case is listed once.
+      (indexCasesOf(tpe1), indexCasesOf(tpe2)) match {
+        case (Some(s1), Some(s2)) if fam.isFamily && (s1 ++ s2) == fam.universe.toSet => mkIndexAll(fam, loc)
+        case (Some(s1), Some(s2)) if s2.subsetOf(s1) => tpe1
+        case (Some(s1), Some(s2)) if s1.subsetOf(s2) => tpe2
+        case _ => Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexUnion(fam), loc), tpe1, loc), tpe2, loc)
+      }
+  }
+
+  /**
+    * Returns the intersection of the indices `tpe1` and `tpe2` of the effect family `fam`.
+    */
+  def mkIndexIntersection(tpe1: Type, tpe2: Type, fam: Symbol.EffSym, loc: SourceLocation): Type = (tpe1, tpe2) match {
+    case (Type.Cst(TypeConstructor.IndexEmpty(_), _), _) => tpe1
+    case (_, Type.Cst(TypeConstructor.IndexEmpty(_), _)) => tpe2
+    case (IndexAll(), t) => t
+    case (t, IndexAll()) => t
+    case _ if tpe1 == tpe2 => tpe1
+    case _ => Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexIntersection(fam), loc), tpe1, loc), tpe2, loc)
+  }
+
+  /**
+    * Returns the difference of the indices `tpe1` and `tpe2` of the effect family `fam`.
+    */
+  def mkIndexDifference(tpe1: Type, tpe2: Type, fam: Symbol.EffSym, loc: SourceLocation): Type =
+    mkIndexIntersection(tpe1, mkIndexComplement(tpe2, fam, loc), fam, loc)
+
+  /**
+    * Returns the symmetric difference of the indices `tpe1` and `tpe2` of the effect family `fam`.
+    */
+  def mkIndexSymmetricDiff(tpe1: Type, tpe2: Type, fam: Symbol.EffSym, loc: SourceLocation): Type = (tpe1, tpe2) match {
+    case (Type.Cst(TypeConstructor.IndexEmpty(_), _), t) => t
+    case (t, Type.Cst(TypeConstructor.IndexEmpty(_), _)) => t
+    case _ => Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexSymmetricDiff(fam), loc), tpe1, loc), tpe2, loc)
+  }
+
+  /**
+    * Returns the projection of the effect `eff` onto the effect family `fam`: the index of the cases of `fam` in `eff`.
+    */
+  def mkIndexProjection(fam: Symbol.EffSym, eff: Type, loc: SourceLocation): Type = eff match {
+    // The projection distributes over the operators of effects, down to the effects themselves.
+    case Type.Cst(TypeConstructor.Pure, _) => mkIndexEmpty(fam, loc)
+    case Type.Cst(TypeConstructor.Univ, _) => mkIndexAll(fam, loc)
+    case Type.Cst(TypeConstructor.Effect(_, _), _) => mkIndexEmpty(fam, loc)
+    case Type.Cst(TypeConstructor.Region(_), _) => mkIndexEmpty(fam, loc)
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, Kind.Arrow(Kind.Index(_), Kind.Eff)), _), idx, _) =>
+      if (sym == fam) idx else mkIndexEmpty(fam, loc)
+    case Type.Apply(Type.Cst(TypeConstructor.Complement, _), tpe, _) =>
+      mkIndexComplement(mkIndexProjection(fam, tpe, loc), fam, loc)
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.Union, _), tpe1, _), tpe2, _) =>
+      mkIndexUnion(mkIndexProjection(fam, tpe1, loc), mkIndexProjection(fam, tpe2, loc), fam, loc)
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.Intersection, _), tpe1, _), tpe2, _) =>
+      mkIndexIntersection(mkIndexProjection(fam, tpe1, loc), mkIndexProjection(fam, tpe2, loc), fam, loc)
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.Difference, _), tpe1, _), tpe2, _) =>
+      mkIndexDifference(mkIndexProjection(fam, tpe1, loc), mkIndexProjection(fam, tpe2, loc), fam, loc)
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.SymmetricDiff, _), tpe1, _), tpe2, _) =>
+      mkIndexSymmetricDiff(mkIndexProjection(fam, tpe1, loc), mkIndexProjection(fam, tpe2, loc), fam, loc)
+    case Type.Alias(_, _, tpe, _) => mkIndexProjection(fam, tpe, loc)
+    // An effect applied to types is not a member of the family.
+    case app@Type.Apply(_, _, _) if app.baseType.isInstanceOf[Type.Cst] && app.kind == Kind.Eff && (app.baseType match {
+      case Type.Cst(TypeConstructor.Effect(_, _), _) => true
+      case _ => false
+    }) => mkIndexEmpty(fam, loc)
+    // What is left is opaque: an effect variable, an associated effect, the effect of a Java member.
+    case _ => Type.Apply(Type.Cst(TypeConstructor.IndexProjection(fam), loc), eff, loc)
+  }
+
+  /**
+    * Returns `tpe` with its indices rebuilt: a projection is reduced as far as its effect is known.
+    *
+    * A substitution leaves a projection of a variable around the effect it binds the variable to.
+    */
+  def reduceIndices(tpe: Type): Type = tpe match {
+    case Type.Apply(Type.Cst(TypeConstructor.IndexProjection(fam), _), tpe1, loc) =>
+      mkIndexProjection(fam, reduceIndices(tpe1), loc)
+    case Type.Apply(Type.Cst(TypeConstructor.IndexComplement(fam), _), tpe1, loc) =>
+      mkIndexComplement(reduceIndices(tpe1), fam, loc)
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexUnion(fam), _), tpe1, _), tpe2, loc) =>
+      mkIndexUnion(reduceIndices(tpe1), reduceIndices(tpe2), fam, loc)
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexIntersection(fam), _), tpe1, _), tpe2, loc) =>
+      mkIndexIntersection(reduceIndices(tpe1), reduceIndices(tpe2), fam, loc)
+    case app@Type.Apply(tpe1, tpe2, loc) =>
+      app.renew(reduceIndices(tpe1), reduceIndices(tpe2), loc)
+    case _ => tpe
+  }
+
+  /**
+    * Returns the cases of `tpe` if it is a union of cases, or empty.
+    */
+  private def indexCasesOf(tpe: Type): Option[Set[Symbol.EffCaseSym]] = tpe match {
+    case Type.Cst(TypeConstructor.IndexCase(sym), _) => Some(Set(sym))
+    case Type.Cst(TypeConstructor.IndexEmpty(_), _) => Some(Set.empty)
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexUnion(_), _), tpe1, _), tpe2, _) =>
+      for (s1 <- indexCasesOf(tpe1); s2 <- indexCasesOf(tpe2)) yield s1 ++ s2
+    case _ => None
+  }
+
+  /**
+    * Returns the effect `fam[idx]`: the effect family `fam` at the index `idx`.
+    */
+  def mkIndexedEffect(fam: Symbol.EffSym, idx: Type, loc: SourceLocation): Type =
+    Type.Apply(Type.Cst(TypeConstructor.Effect(fam, Kind.Index(fam) ->: Kind.Eff), loc), idx, loc)
+
+  /**
+    * Returns the type of the values of the effect family `fam` at the index `idx`.
+    */
+  def mkEffectValue(fam: Symbol.EffSym, idx: Type, loc: SourceLocation): Type =
+    Type.Apply(Type.Cst(TypeConstructor.EffectValue(fam), loc), idx, loc)
+
+  /**
     * Returns the complement of the given type.
     */
   def mkCaseComplement(tpe: Type, sym: Symbol.RestrictableEnumSym, loc: SourceLocation): Type = tpe match {

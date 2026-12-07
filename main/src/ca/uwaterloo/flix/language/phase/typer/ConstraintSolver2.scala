@@ -195,6 +195,8 @@ object ConstraintSolver2 {
         // representative is stored in canonical form.
         val app = app0.renew(visitType(tpe1), visitType(tpe2), loc)
         app.baseType match {
+          // An effect family is applied to an index, and two applications may differ in it.
+          case Type.Cst(TypeConstructor.Effect(_, Kind.Arrow(Kind.Index(_), Kind.Eff)), _) => app
           case Type.Cst(tc@TypeConstructor.Effect(sym, _), _) if app.kind == Kind.Eff =>
             representatives.get(sym) match {
               case None =>
@@ -669,6 +671,8 @@ object ConstraintSolver2 {
     for (constr <- constrs0) {
       constr match {
         case eq@TypeConstraint.Equality(tpe1, _, _) if tpe1.kind == Kind.Eff => eqConstrs += eq
+        // An equality between two indices of an effect family is solved together with the effects.
+        case eq@TypeConstraint.Equality(tpe1, _, _) if tpe1.kind.isInstanceOf[Kind.Index] => eqConstrs += eq
         case sub: TypeConstraint.SubEff => subConstrs += sub
         case other => rest0 += other
       }
@@ -825,6 +829,7 @@ object ConstraintSolver2 {
     case Kind.Eff => false
     case Kind.Bool => false
     case Kind.CaseSet(_) => false
+    case Kind.Index(_) => false
     case _ => true
   }
 
@@ -919,6 +924,7 @@ object ConstraintSolver2 {
     case Kind.SchemaRow => false
     case Kind.Jvm => false
     case Kind.CaseSet(_) => false
+    case Kind.Index(_) => false
     case Kind.Error => false
   }
 }

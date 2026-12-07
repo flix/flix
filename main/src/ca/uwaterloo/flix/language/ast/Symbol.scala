@@ -325,6 +325,20 @@ object Symbol {
   }
 
   /**
+    * Returns the effect symbol of the effect family `ident` in the namespace `ns` with the cases `cases`.
+    */
+  def mkEffSym(ns: NName, ident: Ident, valueIdent: Ident, cases: List[Ident]): EffSym = {
+    new EffSym(ns.parts, ident.name, ident.loc, Some(cases.map(_.name)), Some(valueIdent.name))
+  }
+
+  /**
+    * Returns the symbol of the case `ident` of the effect family `eff`.
+    */
+  def mkEffCaseSym(eff: EffSym, ident: Ident): EffCaseSym = {
+    new EffCaseSym(eff, ident.name, ident.loc)
+  }
+
+  /**
     * Returns the effect symbol for the given name `ident` in the given namespace `ns`.
     */
   def mkEffSym(fqn: String): EffSym = split(fqn) match {
@@ -903,7 +917,20 @@ object Symbol {
   /**
     * Effect symbol.
     */
-  final class EffSym(val namespace: List[String], val name: String, val loc: SourceLocation) extends Sourceable with Ordered[EffSym] with Symbol with QualifiedSym {
+  final class EffSym(val namespace: List[String], val name: String, val loc: SourceLocation, val cases: Option[List[String]] = None, val valueName: Option[String] = None) extends Sourceable with Ordered[EffSym] with Symbol with QualifiedSym {
+
+    /**
+      * Returns `true` if this effect is an effect family, i.e. a restrictable effect with cases.
+      *
+      * Only the symbol created by the Namer knows its cases.
+      */
+    def isFamily: Boolean = cases.isDefined
+
+    /**
+      * Returns the cases of this (closed) effect family. Returns the empty set if this effect is not a family.
+      */
+    def universe: SortedSet[Symbol.EffCaseSym] =
+      cases.getOrElse(Nil).map(c => new EffCaseSym(this, c, loc)).to(SortedSet)
 
     /**
       * Returns the source of `this`.
@@ -933,6 +960,39 @@ object Symbol {
       * Human readable representation.
       */
     override def toString: String = if (namespace.isEmpty) name else Name.nsToString(namespace) + "." + name
+  }
+
+  /**
+    * Effect Case Symbol: a case of an effect family.
+    */
+  final class EffCaseSym(val eff: Symbol.EffSym, val name: String, val loc: SourceLocation) extends Symbol with Ordered[EffCaseSym] with QualifiedSym {
+    /**
+      * Returns `true` if this symbol is equal to `that` symbol.
+      */
+    override def equals(obj: scala.Any): Boolean = obj match {
+      case that: EffCaseSym => this.eff == that.eff && this.name == that.name
+      case _ => false
+    }
+
+    /**
+      * Returns the hash code of this symbol.
+      */
+    override val hashCode: Int = Objects.hash(eff, name)
+
+    /**
+      * Human readable representation.
+      */
+    override def toString: String = eff.toString + "." + name
+
+    /**
+      * The symbol's namespace.
+      */
+    def namespace: List[String] = eff.namespace :+ eff.name
+
+    /**
+      * Comparison.
+      */
+    override def compare(that: EffCaseSym): Int = this.toString.compare(that.toString)
   }
 
   /**

@@ -148,6 +148,7 @@ object FormatOptions {
       case Kind.Predicate => "'" + n
       case Kind.Jvm => "j" + n
       case Kind.CaseSet(_) => "c" + n
+      case Kind.Index(_) => "i" + n
       case Kind.Arrow(_, _) => "'" + n
       case Kind.Error => "err" + n
     }

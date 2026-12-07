@@ -686,6 +686,29 @@ object Redundancy {
           }
       }
 
+    case Expr.Intercept(exp, symUse, rules, _, _, _) =>
+      sctx.effSyms.put(symUse.sym, ())
+      rules.foldLeft(visitExp(exp, env0, rc)) {
+        case (acc, ca.uwaterloo.flix.language.ast.TypedAst.InterceptRule(pat, resumption, body, _)) =>
+          // The binders of a clause: the caught value, the payload and the resumption.
+          val binders = pat match {
+            case ca.uwaterloo.flix.language.ast.TypedAst.InterceptPattern.Case(alias, _, pats, _) => alias.toList ::: pats.flatten
+            case ca.uwaterloo.flix.language.ast.TypedAst.InterceptPattern.Wild(alias, _) => alias.toList
+          }
+          val syms = (binders ::: resumption.toList).map(_.sym)
+          val shadowedVars = syms.map(s => shadowing(s.text, s.loc, env0))
+          val env1 = env0 ++ syms
+          val usedBody = visitExp(body, env1, rc)
+          ListOps.zip(syms, shadowedVars).foldLeft(acc ++ usedBody) {
+            case (acc1, (s, shadow)) =>
+              if (deadVarSym(s, usedBody)) {
+                acc1 ++ shadow + UnusedVarSym(s)
+              } else {
+                acc1 ++ shadow
+              }
+          }
+      }
+
     case Expr.RunWith(exp1, exp2, _, _, _) =>
       visitExp(exp1, env0, rc) ++ visitExp(exp2, env0, rc)
 
@@ -736,6 +759,9 @@ object Redundancy {
 
   /** Returns the symbols used in the data expression `e0` under the given environment `env0`: tags, tuples, records, arrays, structs, vectors and lazy values. */
   private def visitDataExpr(e0: Expr.DataExpr, env0: Env, rc: RecursionContext)(implicit lctx: LocalContext, sctx: SharedContext, root: Root, flix: Flix): Used = e0 match {
+    case Expr.EffectCase(_, exps, _, _, _) =>
+      visitExps(exps, env0, rc)
+
     case Expr.Tag(CaseSymUse(sym, _), exps, _, _, _) =>
       val us = visitExps(exps, env0, rc)
       sctx.enumSyms.put(sym.enumSym, ())

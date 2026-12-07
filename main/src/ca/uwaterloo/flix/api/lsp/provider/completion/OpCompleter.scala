@@ -61,7 +61,7 @@ object OpCompleter {
     // The namespace is taken from the symbol and not from how it prints: a symbol of a package
     // prints under the identifier of the package, which is not the namespace it is named under.
     val namespaceHead = scp.resolve(qn.namespace.idents.head.name) match {
-      case Some(Resolution.Declaration(Effect(_, _, _, sym, _, _, _))) => sym.namespace :+ sym.name
+      case Some(Resolution.Declaration(Effect(_, _, _, sym, _, _, _, _))) => sym.namespace :+ sym.name
       case Some(Resolution.Declaration(Mod(_, _, _, sym, _, _, _, _))) => sym.ns
       case _ => return Nil
     }

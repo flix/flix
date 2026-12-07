@@ -92,6 +92,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
       case TokenKind.KeywordForeach => "'foreach'"
       case TokenKind.KeywordFrom => "'from'"
       case TokenKind.KeywordHandler => "'handler'"
+      case TokenKind.KeywordIntercept => "'intercept'"
       case TokenKind.KeywordIf => "'if'"
       case TokenKind.KeywordImport => "'import'"
       case TokenKind.KeywordInject => "'inject'"
@@ -312,6 +313,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.KeywordForce => true
     case TokenKind.KeywordForeach => true
     case TokenKind.KeywordHandler => true
+    case TokenKind.KeywordIntercept => true
     case TokenKind.KeywordIf => true
     case TokenKind.KeywordImport => true
     case TokenKind.KeywordInject => true
@@ -735,6 +737,8 @@ object TokenKind {
   case object KeywordFrom extends TokenKind(Flags.Keyword)
 
   case object KeywordHandler extends TokenKind(Flags.Keyword)
+
+  case object KeywordIntercept extends TokenKind(Flags.Keyword)
 
   case object KeywordIf extends TokenKind(Flags.Keyword)
 

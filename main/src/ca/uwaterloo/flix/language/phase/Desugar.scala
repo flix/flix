@@ -189,10 +189,13 @@ object Desugar {
     * Desugars the given [[WeededAst.Declaration.Effect]] `eff0`.
     */
   private def visitEffect(eff0: WeededAst.Declaration.Effect): DesugaredAst.Declaration.Effect = eff0 match {
-    case WeededAst.Declaration.Effect(doc, ann, mod, ident, tparams0, ops0, loc) =>
+    case WeededAst.Declaration.Effect(doc, ann, mod, ident, tparams0, cases0, ops0, loc) =>
       val tparams = tparams0.map(visitTypeParam)
+      val cases = cases0.map {
+        case WeededAst.EffectCases(valueIdent, cs, l) => DesugaredAst.EffectCases(valueIdent, cs.map(visitCase), l)
+      }
       val ops = ops0.map(visitOp)
-      DesugaredAst.Declaration.Effect(doc, ann, mod, ident, tparams, ops, loc)
+      DesugaredAst.Declaration.Effect(doc, ann, mod, ident, tparams, cases, ops, loc)
   }
 
   /**
@@ -639,6 +642,18 @@ object Desugar {
     case WeededAst.Expr.Handler(eff, rules, loc) =>
       val rs = rules.map(visitHandlerRule)
       Expr.Handler(eff, rs, loc)
+
+    case WeededAst.Expr.Intercept(exp, eff, rules, loc) =>
+      val e = visitExp(exp)
+      val rs = rules.map {
+        case WeededAst.InterceptRule(pat0, resumption, body, l) =>
+          val pat = pat0 match {
+            case WeededAst.InterceptPattern.Case(alias, qname, pats, l1) => DesugaredAst.InterceptPattern.Case(alias, qname, pats, l1)
+            case WeededAst.InterceptPattern.Wild(alias, l1) => DesugaredAst.InterceptPattern.Wild(alias, l1)
+          }
+          DesugaredAst.InterceptRule(pat, resumption, visitExp(body), l)
+      }
+      Expr.Intercept(e, eff, rs, loc)
 
     case WeededAst.Expr.RunWith(exp, exps, loc) =>
       val e = visitExp(exp)

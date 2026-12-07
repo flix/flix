@@ -136,6 +136,7 @@ object Resolver {
     case effect: ResolvedAst.Declaration.Effect => SymbolTable.empty.addEffect(effect)
     case ResolvedAst.Declaration.Case(_, sym, _, _) => throw InternalCompilerException(s"Unexpected declaration: $sym", sym.loc)
     case ResolvedAst.Declaration.RestrictableCase(sym, _, _) => throw InternalCompilerException(s"Unexpected declaration: $sym", sym.loc)
+    case ResolvedAst.Declaration.EffectCase(sym, _, _) => throw InternalCompilerException(s"Unexpected declaration: $sym", sym.loc)
     case ResolvedAst.Declaration.Op(sym, _, loc) => throw InternalCompilerException(s"Unexpected declaration: $sym", loc)
     case ResolvedAst.Declaration.Sig(sym, _, _, loc) => throw InternalCompilerException(s"Unexpected declaration: $sym", loc)
     case ResolvedAst.Declaration.AssocTypeSig(_, _, sym, _, _, _, _) => throw InternalCompilerException(s"Unexpected declaration: $sym", sym.loc)
@@ -244,6 +245,8 @@ object Resolver {
     case _: UnkindedType.Effect => Nil
     case _: UnkindedType.Struct => Nil
     case _: UnkindedType.RestrictableEnum => Nil
+    case _: UnkindedType.EffectValue => Nil
+    case _: UnkindedType.EffectCase => Nil
     case _: UnkindedType.Error => Nil
     case alias: UnkindedType.Alias => throw InternalCompilerException("unexpected applied alias", alias.loc)
     case assoc: UnkindedType.AssocType => throw InternalCompilerException("unexpected applied associated type", assoc.loc)
@@ -311,6 +314,8 @@ object Resolver {
     case _: UnkindedType.Effect => tpe0
     case _: UnkindedType.Struct => tpe0
     case _: UnkindedType.RestrictableEnum => tpe0
+    case _: UnkindedType.EffectValue => tpe0
+    case _: UnkindedType.EffectCase => tpe0
     case _: UnkindedType.CaseSet => tpe0
     case _: UnkindedType.UnappliedAssocType => tpe0
     case _: UnkindedType.UnappliedNative => tpe0
@@ -397,8 +402,10 @@ object Resolver {
       Some(resolveRestrictableEnum(enum0, scp0, taenv, ns0, root))
     case NamedAst.Declaration.TypeAlias(_, _, _, sym, _, _, _) =>
       Some(taenv(sym))
-    case eff@NamedAst.Declaration.Effect(_, _, _, _, _, _, _) =>
+    case eff@NamedAst.Declaration.Effect(_, _, _, _, _, _, _, _) =>
       Some(resolveEffect(eff, scp0, taenv, ns0, root))
+    case NamedAst.Declaration.EffectCase(sym, _, _) => throw InternalCompilerException("unexpected effect case", sym.loc)
+    case NamedAst.Declaration.EffectValue(sym, _, _) => throw InternalCompilerException("unexpected effect value", sym.loc)
     case NamedAst.Declaration.Op(sym, _, _) => throw InternalCompilerException("unexpected op", sym.loc)
     case NamedAst.Declaration.Sig(sym, _, _, _) => throw InternalCompilerException("unexpected sig", sym.loc)
     case NamedAst.Declaration.Case(_, sym, _, _) => throw InternalCompilerException("unexpected case", sym.loc)
@@ -654,12 +661,24 @@ object Resolver {
     * Performs name resolution on the given effect `eff0` in the given namespace `ns0`.
     */
   private def resolveEffect(eff0: NamedAst.Declaration.Effect, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit sctx: SharedContext, flix: Flix): ResolvedAst.Declaration.Effect = eff0 match {
-    case NamedAst.Declaration.Effect(doc, ann, mod, sym, tparams0, ops0, loc) =>
+    case NamedAst.Declaration.Effect(doc, ann, mod, sym, tparams0, cases0, ops0, loc) =>
       // TODO NS-REFACTOR maybe start a new scp
       val tparams = resolveTypeParams(tparams0, scp0, ns0, root)
-      val scp = scp0 ++ mkTypeParamScp(tparams)
+      val scp1 = scp0 ++ mkTypeParamScp(tparams)
+      // The value type and the cases of an effect family are in scope in the declaration of the family.
+      val scp = cases0 match {
+        case None => scp1
+        case Some(NamedAst.EffectCases(valueIdent, cs, l)) =>
+          val scp2 = scp1 + (valueIdent.name -> Resolution.Declaration(NamedAst.Declaration.EffectValue(sym, valueIdent, l)))
+          cs.foldLeft(scp2) { case (acc, c) => acc + (c.sym.name -> Resolution.Declaration(c)) }
+      }
+      val cases = cases0.toList.flatMap(_.cases).map {
+        case NamedAst.Declaration.EffectCase(caseSym, tpes, caseLoc) =>
+          val ts = tpes.map(resolveType(_, Some(Kind.Star), Wildness.ForbidWild, scp, taenv, ns0, root)(RegionScope.Top, sctx, flix))
+          ResolvedAst.Declaration.EffectCase(caseSym, ts, caseLoc)
+      }
       val ops = ops0.map(resolveOp(_, scp, taenv, ns0, root))
-      ResolvedAst.Declaration.Effect(doc, ann, mod, sym, tparams, ops, loc)
+      ResolvedAst.Declaration.Effect(doc, ann, mod, sym, tparams, cases, ops, loc)
   }
 
   /**
@@ -844,6 +863,7 @@ object Resolver {
         case ResolvedQName.Val(vald) => ResolvedAst.Expr.Val(ValSymUse(vald.sym, loc), loc)
         case ResolvedQName.Tag(caze) => visitTag(caze, loc)
         case ResolvedQName.RestrictableTag(caze) => visitRestrictableTag(caze, isOpen = false, loc)
+        case ResolvedQName.EffectCase(caze) => visitEffectCase(caze, loc)
         case ResolvedQName.Error(e) => ResolvedAst.Expr.Error(e)
       }
       exp
@@ -858,6 +878,7 @@ object Resolver {
         case ResolvedQName.Val(vald) => ResolvedAst.Expr.Val(ValSymUse(vald.sym, loc), loc)
         case ResolvedQName.Tag(caze) => visitTag(caze, loc)
         case ResolvedQName.RestrictableTag(caze) => visitRestrictableTag(caze, isOpen = true, loc)
+        case ResolvedQName.EffectCase(caze) => visitEffectCase(caze, loc)
         case ResolvedQName.Error(e) => ResolvedAst.Expr.Error(e)
       }
 
@@ -942,6 +963,7 @@ object Resolver {
         case ResolvedQName.Val(_) => visitApplyClo(app, scp0)
         case ResolvedQName.Tag(caze) => visitApplyTag(caze, exps, scp0, innerLoc, outerLoc)
         case ResolvedQName.RestrictableTag(caze) => visitApplyRestrictableTag(caze, exps, isOpen = false, scp0, innerLoc, outerLoc)
+        case ResolvedQName.EffectCase(caze) => visitApplyEffectCase(caze, exps, scp0, innerLoc, outerLoc)
         case ResolvedQName.Error(m) => visitApplyError(m, exps, scp0, outerLoc)
       }
 
@@ -955,6 +977,7 @@ object Resolver {
         case ResolvedQName.Val(_) => visitApplyClo(app, scp0)
         case ResolvedQName.Tag(caze) => visitApplyTag(caze, exps, scp0, innerLoc, outerLoc)
         case ResolvedQName.RestrictableTag(caze) => visitApplyRestrictableTag(caze, exps, isOpen = true, scp0, innerLoc, outerLoc)
+        case ResolvedQName.EffectCase(caze) => visitApplyEffectCase(caze, exps, scp0, innerLoc, outerLoc)
         case ResolvedQName.Error(error) => ResolvedAst.Expr.Error(error)
       }
 
@@ -1132,8 +1155,49 @@ object Resolver {
       val e = resolveExp(exp, scp0)
       ResolvedAst.Expr.Throw(e, loc)
 
+    case NamedAst.Expr.Intercept(exp, qname, rules, loc) =>
+      val e = resolveExp(exp, scp0)
+      lookupEffect(qname, scp0, ns0, root) match {
+        case Result.Ok(decl) =>
+          checkEffectIsAccessible(decl, ns0, qname.loc)
+          val symUse = EffSymUse(decl.sym, qname)
+          val familyCases = decl.cases.map(_.cases).getOrElse(Nil)
+          val rs = rules.flatMap {
+            case NamedAst.InterceptRule(pat0, resumption, body, l) =>
+              // A case pattern names a case of the intercepted family.
+              val patOpt = pat0 match {
+                case NamedAst.InterceptPattern.Case(alias, caseName, pats, l1) =>
+                  familyCases.find(_.sym.name == caseName.ident.name) match {
+                    case Some(caze) => Some(ResolvedAst.InterceptPattern.Case(alias, EffCaseSymUse(caze.sym, caseName.loc), pats, l1))
+                    case None =>
+                      sctx.errors.add(ResolutionError.UndefinedTag(caseName, AnchorPosition.mkImportOrUseAnchor(ns0), scp0, ns0, caseName.loc))
+                      None
+                  }
+                case NamedAst.InterceptPattern.Wild(alias, l1) => Some(ResolvedAst.InterceptPattern.Wild(alias, l1))
+              }
+              patOpt.map {
+                case pat =>
+                  val binders = pat match {
+                    case ResolvedAst.InterceptPattern.Case(alias, _, pats, _) => alias.toList ::: pats.flatten
+                    case ResolvedAst.InterceptPattern.Wild(alias, _) => alias.toList
+                  }
+                  val scp = (binders ::: resumption.toList).foldLeft(scp0) { case (acc, sym) => acc ++ mkVarScp(sym) }
+                  ResolvedAst.InterceptRule(pat, resumption, resolveExp(body, scp), l)
+              }
+          }
+          ResolvedAst.Expr.Intercept(e, symUse, rs, loc)
+        case Result.Err(error) =>
+          sctx.errors.add(error)
+          ResolvedAst.Expr.Error(error)
+      }
+
     case NamedAst.Expr.Handler(qname, rules, loc) =>
       visitHandler(qname, rules, scp0) match {
+        case Result.Ok((symUse, _)) if symUse.sym.isFamily =>
+          // An effect family is handled by `intercept`: a handler has one index for every case it is given.
+          val error = ResolutionError.IllegalHandlerOfFamily(symUse.sym, qname.loc)
+          sctx.errors.add(error)
+          ResolvedAst.Expr.Error(error)
         case Result.Ok((symUse, rs)) =>
           ResolvedAst.Expr.Handler(symUse, rs, loc)
         case Result.Err(error) =>
@@ -1431,6 +1495,23 @@ object Resolver {
   private def visitTag(caze: NamedAst.Declaration.Case, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): ResolvedAst.Expr = {
     val base = es => ResolvedAst.Expr.Tag(CaseSymUse(caze.sym, loc), es, loc.asSynthetic)
     visitApplyFull(base, caze.tpes.length, Nil, loc.asSynthetic)
+  }
+
+  /**
+    * Returns a curried lambda and application of the effect case `caze`.
+    */
+  private def visitEffectCase(caze: NamedAst.Declaration.EffectCase, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): ResolvedAst.Expr = {
+    val base = es => ResolvedAst.Expr.EffectCase(EffCaseSymUse(caze.sym, loc), es, loc.asSynthetic)
+    visitApplyFull(base, caze.tpes.length, Nil, loc.asSynthetic)
+  }
+
+  /**
+    * Resolves the application of the effect case `caze` to `exps`.
+    */
+  private def visitApplyEffectCase(caze: NamedAst.Declaration.EffectCase, exps: List[NamedAst.Expr], scp0: LocalScope, innerLoc: SourceLocation, outerLoc: SourceLocation)(implicit scope: RegionScope, ns0: Name.NName, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], sctx: SharedContext, root: NamedAst.Root, flix: Flix): ResolvedAst.Expr = {
+    val es = exps.map(resolveExp(_, scp0))
+    val base = args => ResolvedAst.Expr.EffectCase(EffCaseSymUse(caze.sym, innerLoc), args, outerLoc)
+    visitApplyFull(base, caze.tpes.length, es, outerLoc)
   }
 
   /**
@@ -2320,6 +2401,7 @@ object Resolver {
       case decl@Resolution.Declaration(_: NamedAst.Declaration.Sig) => decl
       case decl@Resolution.Declaration(_: NamedAst.Declaration.Case) => decl
       case decl@Resolution.Declaration(_: NamedAst.Declaration.RestrictableCase) => decl
+      case decl@Resolution.Declaration(_: NamedAst.Declaration.EffectCase) => decl
       case decl@Resolution.Declaration(_: NamedAst.Declaration.Op) => decl
       case decl@Resolution.Declaration(_: NamedAst.Declaration.Val) => decl
       case decl@Resolution.Var(_) => decl
@@ -2354,6 +2436,8 @@ object Resolver {
       // TODO NS-REFACTOR check accessibility
       case Resolution.Declaration(caze: NamedAst.Declaration.RestrictableCase) :: Nil =>
         ResolvedQName.RestrictableTag(caze)
+      case Resolution.Declaration(caze: NamedAst.Declaration.EffectCase) :: _ =>
+        ResolvedQName.EffectCase(caze)
       case Resolution.Declaration(vald: NamedAst.Declaration.Val) :: _ =>
         checkPathAccessibility(vald.sym.namespace, ns0, qname.loc)
         ResolvedQName.Val(vald)
@@ -2530,6 +2614,8 @@ object Resolver {
             case TypeLookupResult.RestrictableEnum(enum0) => getRestrictableEnumTypeIfAccessible(enum0, ns0, loc)
             case TypeLookupResult.TypeAlias(typeAlias) => getTypeAliasTypeIfAccessible(typeAlias, ns0, loc)
             case TypeLookupResult.Effect(eff) => getEffectTypeIfAccessible(eff, ns0, loc)
+            case TypeLookupResult.EffectValue(value) => UnkindedType.EffectValue(value.sym, loc)
+            case TypeLookupResult.EffectCase(caze) => UnkindedType.EffectCase(caze.sym, loc)
             case TypeLookupResult.JavaClass(clazz) => flixifyType(clazz, loc)
             case TypeLookupResult.AssocType(assoc) => getAssocTypeTypeIfAccessible(assoc, loc)
             case TypeLookupResult.NotFound =>
@@ -2547,6 +2633,8 @@ object Resolver {
           case TypeLookupResult.RestrictableEnum(enum0) => getRestrictableEnumTypeIfAccessible(enum0, ns0, loc)
           case TypeLookupResult.TypeAlias(typeAlias) => getTypeAliasTypeIfAccessible(typeAlias, ns0, loc)
           case TypeLookupResult.Effect(eff) => getEffectTypeIfAccessible(eff, ns0, loc)
+          case TypeLookupResult.EffectValue(value) => UnkindedType.EffectValue(value.sym, loc)
+          case TypeLookupResult.EffectCase(caze) => UnkindedType.EffectCase(caze.sym, loc)
           case TypeLookupResult.JavaClass(clazz) => flixifyType(clazz, loc)
           case TypeLookupResult.AssocType(assoc) => getAssocTypeTypeIfAccessible(assoc, loc)
           case TypeLookupResult.NotFound =>
@@ -2600,7 +2688,14 @@ object Resolver {
         mkUncurriedArrowWithEffect(tparams0.map(visit), eff0.map(visit), visit(tresult0), loc)
 
       case NamedAst.Type.Apply(base0, targ0, loc) =>
-        UnkindedType.Apply(visit(base0), visit(targ0), loc)
+        // Inside the index of an effect family, or of its value type, the cases of the family are in scope.
+        val targ = lookupFamilyCases(base0, scp0, ns0, root) match {
+          case Nil => visit(targ0)
+          case cases =>
+            val scp1 = cases.foldLeft(scp0) { case (acc, c) => acc + (c.sym.name -> Resolution.Declaration(c)) }
+            semiResolveType(targ0, kindOpt, wildness, scp1, ns0, root)
+        }
+        UnkindedType.Apply(visit(base0), targ, loc)
 
       case NamedAst.Type.True(loc) =>
         UnkindedType.Cst(TypeConstructor.True, loc)
@@ -2754,6 +2849,12 @@ object Resolver {
       case _: UnkindedType.RestrictableEnum =>
         UnkindedType.mkApply(baseType, targs.map(finishResolveType(_, taenv)), tpe0.loc)
 
+      case _: UnkindedType.EffectValue =>
+        UnkindedType.mkApply(baseType, targs.map(finishResolveType(_, taenv)), tpe0.loc)
+
+      case _: UnkindedType.EffectCase =>
+        UnkindedType.mkApply(baseType, targs.map(finishResolveType(_, taenv)), tpe0.loc)
+
       case _: UnkindedType.CaseSet =>
         UnkindedType.mkApply(baseType, targs.map(finishResolveType(_, taenv)), tpe0.loc)
 
@@ -2835,6 +2936,16 @@ object Resolver {
     case class Effect(eff: NamedAst.Declaration.Effect) extends TypeLookupResult
 
     /**
+      * The result is the value type of an effect family.
+      */
+    case class EffectValue(value: NamedAst.Declaration.EffectValue) extends TypeLookupResult
+
+    /**
+      * The result is a case of an effect family, used as an index.
+      */
+    case class EffectCase(caze: NamedAst.Declaration.EffectCase) extends TypeLookupResult
+
+    /**
       * The result is a Java class.
       */
     case class JavaClass(clazz: ca.uwaterloo.flix.language.ast.jvm.JavaClass) extends TypeLookupResult
@@ -2848,6 +2959,23 @@ object Resolver {
       * The type cannot be found.
       */
     case object NotFound extends TypeLookupResult
+  }
+
+  /**
+    * Returns the cases of the effect family that the type `tpe0` names, either as the effect or as its value type.
+    *
+    * Returns `Nil` if `tpe0` does not name an effect family.
+    */
+  private def lookupFamilyCases(tpe0: NamedAst.Type, scp0: LocalScope, ns0: Name.NName, root: NamedAst.Root): List[NamedAst.Declaration.EffectCase] = tpe0 match {
+    case NamedAst.Type.Ambiguous(qname, _) =>
+      tryLookupName(qname, scp0, ns0, root).collectFirst {
+        case Resolution.Declaration(NamedAst.Declaration.Effect(_, _, _, _, _, Some(cases), _, _)) => cases.cases
+        case Resolution.Declaration(NamedAst.Declaration.EffectValue(sym, _, _)) =>
+          infallableLookupSym(sym, root).collectFirst {
+            case NamedAst.Declaration.Effect(_, _, _, _, _, Some(cases), _, _) => cases.cases
+          }.getOrElse(Nil)
+      }.getOrElse(Nil)
+    case _ => Nil
   }
 
   /**
@@ -2870,6 +2998,12 @@ object Resolver {
       case Resolution.Declaration(effect: NamedAst.Declaration.Effect) =>
         // Case 5: found an effect
         TypeLookupResult.Effect(effect)
+      case Resolution.Declaration(value: NamedAst.Declaration.EffectValue) =>
+        // Found the value type of an effect family
+        TypeLookupResult.EffectValue(value)
+      case Resolution.Declaration(caze: NamedAst.Declaration.EffectCase) =>
+        // Found a case of an effect family
+        TypeLookupResult.EffectCase(caze)
       case Resolution.Declaration(assoc: NamedAst.Declaration.AssocTypeSig) =>
         // Case 6: found an associated type
         TypeLookupResult.AssocType(assoc)
@@ -3042,7 +3176,7 @@ object Resolver {
       case Declaration.Enum(_, _, _, sym, _, _, _, _) => sym.namespace :+ sym.name
       case Declaration.Struct(_, _, _, sym, _, _, _) => sym.namespace :+ sym.name
       case Declaration.RestrictableEnum(_, _, _, sym, _, _, _, _, _) => sym.namespace :+ sym.name
-      case Declaration.Effect(_, _, _, sym, _, _, _) => sym.namespace :+ sym.name
+      case Declaration.Effect(_, _, _, sym, _, _, _, _) => sym.namespace :+ sym.name
     }
 
   /**
@@ -3592,7 +3726,9 @@ object Resolver {
     case NamedAst.Declaration.RestrictableEnum(_, _, _, sym, _, _, _, _, _) => sym
     case NamedAst.Declaration.TypeAlias(_, _, _, sym, _, _, _) => sym
     case NamedAst.Declaration.AssocTypeSig(_, _, sym, _, _, _, _) => sym
-    case NamedAst.Declaration.Effect(_, _, _, sym, _, _, _) => sym
+    case NamedAst.Declaration.Effect(_, _, _, sym, _, _, _, _) => sym
+    case NamedAst.Declaration.EffectCase(sym, _, _) => sym
+    case NamedAst.Declaration.EffectValue(sym, _, _) => sym
     case NamedAst.Declaration.Op(sym, _, _) => sym
     case NamedAst.Declaration.Case(_, sym, _, _) => sym
     case NamedAst.Declaration.RestrictableCase(sym, _, _) => sym
@@ -3618,6 +3754,7 @@ object Resolver {
     case sym: Symbol.AssocTypeSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.EffSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.OpSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
+    case sym: Symbol.EffCaseSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.ModuleSym => root.symbols(Name.mkUnlocatedNName(sym.ns.init))(sym.ns.last)
     case sym: Symbol.RegionSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
     case sym: Symbol.VarSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
@@ -3855,6 +3992,8 @@ object Resolver {
 
     case class RestrictableTag(caze: NamedAst.Declaration.RestrictableCase) extends ResolvedQName
 
+    case class EffectCase(caze: NamedAst.Declaration.EffectCase) extends ResolvedQName
+
     case class Val(vald: NamedAst.Declaration.Val) extends ResolvedQName
 
     case class Error(e: ResolutionError.UndefinedName) extends ResolvedQName
@@ -3969,10 +4108,11 @@ object Resolver {
       */
     private def resilientMergeEffects(eff1: ResolvedAst.Declaration.Effect, eff2: Option[ResolvedAst.Declaration.Effect]): Option[ResolvedAst.Declaration.Effect] = (eff1, eff2) match {
       case (_, None) => Some(eff1)
-      case (ResolvedAst.Declaration.Effect(doc1, ann1, mod1, sym, tparams1, ops1, loc1), Some(ResolvedAst.Declaration.Effect(_, _, _, _, tparams2, ops2, _))) =>
+      case (ResolvedAst.Declaration.Effect(doc1, ann1, mod1, sym, tparams1, cases1, ops1, loc1), Some(ResolvedAst.Declaration.Effect(_, _, _, _, tparams2, cases2, ops2, _))) =>
         val combinedTparams = (tparams1 ++ tparams2).distinctBy(_.name.name)
+        val combinedCases = (cases1 ++ cases2).distinctBy(_.sym)
         val combinedOps = (ops1 ++ ops2).distinctBy(_.sym)
-        Some(ResolvedAst.Declaration.Effect(doc1, ann1, mod1, sym, combinedTparams, combinedOps, loc1))
+        Some(ResolvedAst.Declaration.Effect(doc1, ann1, mod1, sym, combinedTparams, combinedCases, combinedOps, loc1))
     }
 
     private def ++(that: SymbolTable): SymbolTable = {

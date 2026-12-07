@@ -65,6 +65,8 @@ object UnkindedTypePrinter {
       case (UnkindedType.Cst(tc, _), _) => mkApp(TypeConstructorPrinter.print(tc), args.map(print))
       case (UnkindedType.Enum(sym, _), _) => Type.AsIs(sym.toString)
       case (UnkindedType.Effect(sym, _), _) => Type.AsIs(sym.toString)
+      case (UnkindedType.EffectValue(sym, _), _) => Type.AsIs(s"$sym.${sym.valueName.getOrElse("Value")}")
+      case (UnkindedType.EffectCase(sym, _), _) => Type.AsIs(sym.toString)
       case (UnkindedType.Struct(sym, _), _) => Type.AsIs(sym.toString)
       case (UnkindedType.RestrictableEnum(sym, _), _) => Type.AsIs(sym.toString)
       case (UnkindedType.UnappliedAlias(sym, _), _) => Type.AsIs(sym.toString)

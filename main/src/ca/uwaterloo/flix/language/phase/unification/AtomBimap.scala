@@ -81,6 +81,36 @@ private final class AtomBimap(forward: Map[EffAtom, Int], backward: Array[EffAto
   def getBackward(i: Int): Option[EffAtom] =
     if (i >= 0 && i < backward.length) Some(backward(i)) else None
 
+  /** Returns the variable `sym` as an effect: itself, or `F[sym]` if it is an index variable of the family `F`. */
+  private def indexedIfIndex(sym: Symbol.KindedTypeVarSym, loc: SourceLocation): Type = sym.kind match {
+    case Kind.Index(fam) => Type.mkIndexedEffect(fam, Type.Var(sym, loc), loc)
+    case _ => Type.Var(sym, loc)
+  }
+
+  /**
+    * Returns the index of the effect family `fam` that `atom` denotes when it is read under the mask of `fam`.
+    *
+    * A case of `fam` is itself and an index variable of `fam` is itself. A case or an index variable of another
+    * family, a plain effect and a region have no part in `fam`. An effect variable or an associated effect is
+    * read through the projection onto `fam`.
+    */
+  def toIndexType(atom: EffAtom, fam: Symbol.EffSym, loc: SourceLocation): Type = atom match {
+    case EffAtom.Case(sym) =>
+      if (sym.eff == fam) Type.Cst(TypeConstructor.IndexCase(sym), loc) else Type.mkIndexEmpty(fam, loc)
+    case EffAtom.VarRigid(sym) => indexOfVar(sym, fam, loc)
+    case EffAtom.VarFlex(sym) => indexOfVar(sym, fam, loc)
+    case EffAtom.Eff(_) => Type.mkIndexEmpty(fam, loc)
+    case EffAtom.Region(_) => Type.mkIndexEmpty(fam, loc)
+    case EffAtom.Assoc(_, _) => Type.mkIndexProjection(fam, toType(atom, loc), loc)
+    case EffAtom.Error(id) => Type.Cst(TypeConstructor.Error(id, Kind.Index(fam)), loc)
+  }
+
+  /** Returns the variable `sym` as an index of the family `fam`. */
+  private def indexOfVar(sym: Symbol.KindedTypeVarSym, fam: Symbol.EffSym, loc: SourceLocation): Type = sym.kind match {
+    case Kind.Index(f) => if (f == fam) Type.Var(sym, loc) else Type.mkIndexEmpty(fam, loc)
+    case _ => Type.mkIndexProjection(fam, Type.Var(sym, loc), loc)
+  }
+
   /** Returns the [[Type]] represented by `atom` with location `loc`. */
   def toType(atom: EffAtom, loc: SourceLocation): Type = atom match {
     case EffAtom.Eff(sym) =>
@@ -92,8 +122,10 @@ private final class AtomBimap(forward: Map[EffAtom, Int], backward: Array[EffAto
           Type.mkApply(Type.Cst(TypeConstructor.Effect(sym, kind), loc), ts, loc)
       }
     case EffAtom.Region(sym) => Type.Cst(TypeConstructor.Region(sym), loc)
-    case EffAtom.VarRigid(sym) => Type.Var(sym, loc)
-    case EffAtom.VarFlex(sym) => Type.Var(sym, loc)
+    // As an effect, a case `L` of the family `F` is `F[L]`, and an index variable `i` of `F` is `F[i]`.
+    case EffAtom.Case(sym) => Type.mkIndexedEffect(sym.eff, Type.Cst(TypeConstructor.IndexCase(sym), loc), loc)
+    case EffAtom.VarRigid(sym) => indexedIfIndex(sym, loc)
+    case EffAtom.VarFlex(sym) => indexedIfIndex(sym, loc)
     case EffAtom.Assoc(sym, arg0) =>
       Type.AssocType(AssocTypeSymUse(sym, loc), toType(arg0, loc), Kind.Eff, loc)
     case EffAtom.Error(id) => Type.Cst(TypeConstructor.Error(id, Kind.Eff), loc)

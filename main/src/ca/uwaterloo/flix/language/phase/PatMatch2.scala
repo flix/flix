@@ -796,6 +796,12 @@ object PatMatch2 {
       case Expr.Handler(_, rules, _, _, _, _, _) =>
         rules.foreach(r => visitExp(r.exp))
 
+      case Expr.EffectCase(_, exps, _, _, _) => exps.foreach(visitExp)
+
+      case Expr.Intercept(exp, _, rules, _, _, _) =>
+        visitExp(exp)
+        rules.foreach(rule => visitExp(rule.exp))
+
       case Expr.RunWith(exp1, exp2, _, _, _) =>
         visitExp(exp1)
         visitExp(exp2)

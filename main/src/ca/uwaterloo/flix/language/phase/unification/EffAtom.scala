@@ -9,6 +9,7 @@ package ca.uwaterloo.flix.language.phase.unification
 import ca.uwaterloo.flix.language.ast.shared.RegionScope
 import ca.uwaterloo.flix.language.ast.shared.SymUse.AssocTypeSymUse
 import ca.uwaterloo.flix.language.ast.{Kind, RigidityEnv, Symbol, Type, TypeConstructor}
+import ca.uwaterloo.flix.util.InternalCompilerException
 import ca.uwaterloo.flix.util.collection.Nel
 
 import scala.annotation.tailrec
@@ -32,6 +33,7 @@ private sealed trait EffAtom extends Ordered[EffAtom] {
       val symCmp = sym1.compare(sym2)
       if (symCmp != 0) symCmp else arg1.compare(arg2)
     case (EffAtom.Error(id1), EffAtom.Error(id2)) => id1 - id2
+    case (EffAtom.Case(sym1), EffAtom.Case(sym2)) => sym1.compare(sym2)
     case _ =>
       def ordinal(a: EffAtom): Int = a match {
         case EffAtom.VarFlex(_) => 0
@@ -40,6 +42,7 @@ private sealed trait EffAtom extends Ordered[EffAtom] {
         case EffAtom.Eff(_) => 3
         case EffAtom.Assoc(_, _) => 4
         case EffAtom.Error(_) => 5
+        case EffAtom.Case(_) => 6
       }
 
       ordinal(this) - ordinal(that)
@@ -64,6 +67,21 @@ private object EffAtom {
 
   /** Represents an error type. */
   case class Error(id: Int) extends EffAtom
+
+  /** Represents a case of an effect family. */
+  case class Case(sym: Symbol.EffCaseSym) extends EffAtom
+
+  /**
+    * Adds the atoms of the cases of the (closed) effect family `fam` to `acc`.
+    *
+    * Together they are the mask of `fam`: every index of `fam` denotes a subset of them.
+    */
+  def addMask(fam: Symbol.EffSym, acc: mutable.HashSet[EffAtom]): Unit = {
+    if (!fam.isFamily) {
+      throw InternalCompilerException(s"Unexpected effect symbol without cases: '$fam'.", fam.loc)
+    }
+    fam.universe.foreach(c => acc += EffAtom.Case(c))
+  }
 
   /** Returns the [[EffAtom]] representation of `t` or throws [[InvalidType]]. */
   @tailrec
@@ -109,10 +127,26 @@ private object EffAtom {
     * @param effectArgs the map from polymorphic effect constructors to their non-empty argument lists.
     */
   def collectAtoms(t: Type, acc: mutable.HashSet[EffAtom], effectArgs: mutable.Map[Symbol.EffSym, Nel[Type]])(implicit scope: RegionScope, renv: RigidityEnv): Unit = t match {
-    case Type.Var(sym, _) if renv.isRigid(sym) => acc += EffAtom.VarRigid(sym)
-    case Type.Var(sym, _) => acc += EffAtom.VarFlex(sym)
+    case Type.Var(sym, _) =>
+      // An index variable of an effect family brings the mask of the family with it.
+      sym.kind match {
+        case Kind.Index(fam) => addMask(fam, acc)
+        case _ => ()
+      }
+      if (renv.isRigid(sym)) acc += EffAtom.VarRigid(sym) else acc += EffAtom.VarFlex(sym)
     case Type.Cst(TypeConstructor.Effect(sym, Kind.Eff), _) => acc += EffAtom.Eff(sym)
+    case Type.Cst(TypeConstructor.IndexCase(sym), _) => addMask(sym.eff, acc)
+    case Type.Cst(TypeConstructor.IndexEmpty(fam), _) => addMask(fam, acc)
+    case Type.Cst(TypeConstructor.IndexComplement(fam), _) => addMask(fam, acc)
+    case Type.Cst(TypeConstructor.IndexUnion(fam), _) => addMask(fam, acc)
+    case Type.Cst(TypeConstructor.IndexIntersection(fam), _) => addMask(fam, acc)
+    case Type.Cst(TypeConstructor.IndexSymmetricDiff(fam), _) => addMask(fam, acc)
+    case Type.Cst(TypeConstructor.IndexProjection(fam), _) => addMask(fam, acc)
     case app@Type.Apply(tpe1, tpe2, _) => app.baseType match {
+      // An effect family applied to an index: the atoms are those of the mask and of the index.
+      case Type.Cst(TypeConstructor.Effect(fam, Kind.Arrow(Kind.Index(_), Kind.Eff)), _) =>
+        addMask(fam, acc)
+        app.typeArguments.foreach(collectAtoms(_, acc, effectArgs))
       case Type.Cst(TypeConstructor.Effect(sym, _), _) if app.kind == Kind.Eff =>
         acc += EffAtom.Eff(sym)
         effectArgs.getOrElseUpdate(sym, Nel.unsafeFrom(app.typeArguments))

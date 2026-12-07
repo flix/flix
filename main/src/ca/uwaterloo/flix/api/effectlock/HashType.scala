@@ -199,6 +199,7 @@ object HashType {
     case TypeConstructor.JvmMethod(_, _) => throw InternalCompilerException(s"Unexpected type constructor: '$tc0'", loc0)
     case TypeConstructor.JvmField(_) => throw InternalCompilerException(s"Unexpected type constructor: '$tc0'", loc0)
     case TypeConstructor.Error(_, _) => throw InternalCompilerException(s"Unexpected type constructor: '$tc0'", loc0)
+    case TypeConstructor.IndexCase(_) | TypeConstructor.IndexEmpty(_) | TypeConstructor.IndexComplement(_) | TypeConstructor.IndexUnion(_) | TypeConstructor.IndexIntersection(_) | TypeConstructor.IndexSymmetricDiff(_) | TypeConstructor.IndexProjection(_) | TypeConstructor.EffectValue(_) => throw InternalCompilerException(s"Unexpected type constructor: '$tc0'", loc0)
   }
 
   private def visitKind(kind0: Kind): Array[Byte] = kind0 match {
@@ -212,6 +213,7 @@ object HashType {
     case Kind.SchemaRow => node("Kind.SchemaRow")
     case Kind.Predicate => node("Kind.Predicate")
     case Kind.CaseSet(sym) => node("Kind.CaseSet", visitRestrictableEnumSym(sym))
+    case Kind.Index(_) => node("Kind.Index")
     case Kind.Arrow(k1, k2) => node("Kind.Arrow", visitKind(k1), visitKind(k2))
     case Kind.Jvm => throw InternalCompilerException(s"Unexpected kind: '$kind0'", SourceLocation.Unknown)
     case Kind.Error => throw InternalCompilerException(s"Unexpected kind: '$kind0'", SourceLocation.Unknown)

@@ -95,6 +95,8 @@ object ResolvedAstPrinter {
     case Expr.Handler(symUse, rules, _) => DocAst.Expr.Handler(symUse.sym, rules.map {
       case ResolvedAst.HandlerRule(opSymUse, fparams, exp, _) => (opSymUse.sym, fparams.toList.map(printFormalParam), print(exp))
     })
+    case Expr.EffectCase(_, _, _) => DocAst.Expr.Unknown
+    case Expr.Intercept(_, _, _, _) => DocAst.Expr.Unknown
     case Expr.RunWith(exp1, exp2, _) => DocAst.Expr.RunWith(print(exp1), print(exp2))
     case Expr.InvokeConstructor(_, _, _) => DocAst.Expr.Unknown
     case Expr.InvokeSuperConstructor(_, _, _) => DocAst.Expr.Unknown

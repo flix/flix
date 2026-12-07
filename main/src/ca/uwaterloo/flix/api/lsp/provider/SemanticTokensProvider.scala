@@ -604,6 +604,16 @@ object SemanticTokensProvider {
       }
       st1 ++ st2
 
+    case Expr.EffectCase(_, exps, _, _, _) =>
+      exps.foldLeft(Iterator.empty[SemanticToken]) {
+        case (acc, exp) => acc ++ visitExp(exp)
+      }
+
+    case Expr.Intercept(exp, _, rules, _, _, _) =>
+      rules.foldLeft(visitExp(exp)) {
+        case (acc, rule) => acc ++ visitExp(rule.exp)
+      }
+
     case Expr.RunWith(exp1, exp2, _, _, _) =>
       visitExp(exp1) ++ visitExp(exp2)
 
@@ -903,6 +913,7 @@ object SemanticTokensProvider {
     case TypeConstructor.CaseIntersection(_) => false
     case TypeConstructor.CaseSymmetricDiff(_) => false
     case TypeConstructor.CaseSet(_, _) => false
+    case TypeConstructor.IndexCase(_) | TypeConstructor.IndexEmpty(_) | TypeConstructor.IndexComplement(_) | TypeConstructor.IndexUnion(_) | TypeConstructor.IndexIntersection(_) | TypeConstructor.IndexSymmetricDiff(_) | TypeConstructor.IndexProjection(_) | TypeConstructor.EffectValue(_) => false
     case TypeConstructor.JvmField(_) => false
     case TypeConstructor.JvmConstructor(_) => false
     case TypeConstructor.JvmMethod(_, _) => false

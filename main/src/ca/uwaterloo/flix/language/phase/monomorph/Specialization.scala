@@ -654,6 +654,9 @@ object Specialization {
       val t = subst(tpe)
       Expr.Handler(symUse0, rules, bodyT, bodyE, handledE, t, loc0)
 
+    case Expr.Intercept(_, _, _, _, _, loc) =>
+      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+
     case Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
       val e1 = specializeExp(exp1, env0, subst)
       val e2 = specializeExp(exp2, env0, subst)
@@ -829,6 +832,9 @@ object Specialization {
 
   /** Specializes the data expression `exp0`: tags, tuples, records, arrays, structs, vectors and lazy values. */
   private def specializeDataExpr(exp0: Expr.DataExpr, env0: Map[Symbol.VarSym, Symbol.VarSym], subst: StrictSubstitution)(implicit ctx: Context, instances: Map[(Symbol.TraitSym, TypeConstructor), Instance], root: TypedAst.Root, flix: Flix): TypedAst.Expr = exp0 match {
+    case Expr.EffectCase(_, _, _, _, loc) =>
+      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+
     case Expr.Tag(symUse, exps, tpe, eff, loc) =>
       val es = exps.map(specializeExp(_, env0, subst))
       val t = subst(tpe)
@@ -1543,6 +1549,7 @@ object Specialization {
     case Kind.SchemaRow => Type.SchemaRowEmpty
     case Kind.Predicate => Type.mkAnyType(tpe0.loc)
     case Kind.CaseSet(sym) => Type.Cst(TypeConstructor.CaseSet(SortedSet.empty, sym), tpe0.loc)
+    case Kind.Index(sym) => Type.Cst(TypeConstructor.IndexEmpty(sym), tpe0.loc)
     case Kind.Arrow(_, _) => Type.mkAnyType(tpe0.loc)
     case Kind.Jvm => throw InternalCompilerException(s"Unexpected type: '$tpe0'.", tpe0.loc)
     case Kind.Error => throw InternalCompilerException(s"Unexpected type '$tpe0'.", tpe0.loc)

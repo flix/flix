@@ -121,6 +121,11 @@ object Kind {
   case class CaseSet(sym: Symbol.RestrictableEnumSym) extends Kind
 
   /**
+    * Represents the kind of the case indices of the effect family `sym`.
+    */
+  case class Index(sym: Symbol.EffSym) extends Kind
+
+  /**
     * Represents the kind of type expressions `k1 -> k2`.
     */
   case class Arrow(k1: Kind, k2: Kind) extends Kind
@@ -207,6 +212,7 @@ object Kind {
     case Predicate => false
     case Jvm => false
     case CaseSet(_) => false
+    case Index(_) => false
     case Arrow(k1, k2) => hasError(k1) || hasError(k2)
     case Error => true
   }

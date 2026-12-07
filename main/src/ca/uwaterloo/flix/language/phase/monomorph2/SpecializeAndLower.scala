@@ -296,6 +296,9 @@ private[monomorph2] object SpecializeAndLower {
 
       MonoAst.Expr.Lambda(param, runWith, t, loc)
 
+    case TypedAst.Expr.Intercept(_, _, _, _, _, loc) =>
+      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+
     case TypedAst.Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
       // `run exp1 with exp2` lowers to `exp2(_runWith -> exp1)`.
       val e1 = visitExp(exp1, env0, subst)
@@ -446,6 +449,9 @@ private[monomorph2] object SpecializeAndLower {
 
   /** Specializes and lowers the data expression `exp0`: tags, tuples, records, arrays, structs, vectors and lazy values. */
   private def visitDataExpr(exp0: TypedAst.Expr.DataExpr, env0: Map[Symbol.VarSym, Symbol.VarSym], subst: StrictSubstitution)(implicit tables: SpecializationTables, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = exp0 match {
+    case TypedAst.Expr.EffectCase(_, _, _, _, loc) =>
+      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+
     case TypedAst.Expr.Tag(symUse, exps, tpe, eff, loc) =>
       val t = subst(tpe)
       val newSym = lookupCaseSym(symUse.sym, t)

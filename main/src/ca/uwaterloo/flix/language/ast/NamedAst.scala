@@ -57,7 +57,13 @@ object NamedAst {
 
     case class AssocTypeDef(doc: Doc, mod: Modifiers, ident: Name.Ident, arg: Type, tpe: Type, loc: SourceLocation) extends Declaration
 
-    case class Effect(doc: Doc, ann: Annotations, mod: Modifiers, sym: Symbol.EffSym, tparams: List[TypeParam], ops: List[Declaration.Op], loc: SourceLocation) extends Declaration
+    case class Effect(doc: Doc, ann: Annotations, mod: Modifiers, sym: Symbol.EffSym, tparams: List[TypeParam], cases: Option[EffectCases], ops: List[Declaration.Op], loc: SourceLocation) extends Declaration
+
+    /** A case of an effect family. */
+    case class EffectCase(sym: Symbol.EffCaseSym, tpes: List[Type], loc: SourceLocation) extends Declaration
+
+    /** The name `ident` of the value type of the effect family `sym`. */
+    case class EffectValue(sym: Symbol.EffSym, ident: Name.Ident, loc: SourceLocation) extends Declaration
 
     case class Op(sym: Symbol.OpSym, spec: Spec, loc: SourceLocation) extends Declaration
 
@@ -193,6 +199,8 @@ object NamedAst {
     case class Handler(qname: Name.QName, rules: List[HandlerRule], loc: SourceLocation) extends Expr
 
     case class RunWith(exp1: Expr, exp2: Expr, loc: SourceLocation) extends Expr
+
+    case class Intercept(exp: Expr, eff: Name.QName, rules: List[InterceptRule], loc: SourceLocation) extends Expr
 
     case class InvokeConstructor(clazzName: Name.Ident, exps: List[Expr], loc: SourceLocation) extends JvmExpr
 
@@ -437,6 +445,22 @@ object NamedAst {
   case class CatchRule(sym: Symbol.VarSym, className: Name.Ident, exp: Expr, loc: SourceLocation)
 
   case class HandlerRule(op: Name.Ident, fparams: Nel[FormalParam], exp: Expr, loc: SourceLocation)
+
+  /** The cases of an effect family, declared by the nested enum `ident`. */
+  case class EffectCases(ident: Name.Ident, cases: List[Declaration.EffectCase], loc: SourceLocation)
+
+  /** A clause of an `intercept` expression. A binder that is `None` is a wildcard. */
+  case class InterceptRule(pat: InterceptPattern, resumption: Option[Symbol.VarSym], exp: Expr, loc: SourceLocation)
+
+  sealed trait InterceptPattern
+
+  object InterceptPattern {
+
+    case class Case(alias: Option[Symbol.VarSym], qname: Name.QName, pats: List[Option[Symbol.VarSym]], loc: SourceLocation) extends InterceptPattern
+
+    case class Wild(alias: Option[Symbol.VarSym], loc: SourceLocation) extends InterceptPattern
+
+  }
 
   case class RestrictableChooseRule(pat: RestrictableChoosePattern, exp: Expr)
 

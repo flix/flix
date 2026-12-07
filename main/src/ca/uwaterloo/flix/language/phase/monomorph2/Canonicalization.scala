@@ -163,6 +163,7 @@ private[monomorph2] object Canonicalization {
     case Kind.RecordRow     => Type.RecordRowEmpty
     case Kind.SchemaRow     => Type.SchemaRowEmpty
     case Kind.CaseSet(sym)  => Type.Cst(TypeConstructor.CaseSet(SortedSet.empty, sym), tpe0.loc)
+    case Kind.Index(sym)    => Type.Cst(TypeConstructor.IndexEmpty(sym), tpe0.loc)
     case Kind.Jvm           => throw InternalCompilerException(s"Unexpected type: '$tpe0'.", tpe0.loc)
     case Kind.Error         => throw InternalCompilerException(s"Unexpected type '$tpe0'.", tpe0.loc)
   }

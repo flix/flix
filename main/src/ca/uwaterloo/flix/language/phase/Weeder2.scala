@@ -557,7 +557,13 @@ object Weeder2 {
       val ident = pickNameIdent(tree)
       val tparams = Types.pickParameters(tree)
       val ops = pickAll(TreeKind.Decl.Op, tree).map(visitOperationDecl)
-      Declaration.Effect(doc, ann, mod, ident, tparams, ops, tree.loc)
+      // The cases of an effect family are declared by a nested enum.
+      val cases = tryPick(TreeKind.Decl.Enum, tree).map {
+        case enumTree =>
+          val enum0 = visitEnumDecl(enumTree)
+          EffectCases(enum0.ident, enum0.cases, enum0.loc)
+      }
+      Declaration.Effect(doc, ann, mod, ident, tparams, cases, ops, tree.loc)
     }
 
     private def visitOperationDecl(tree: Tree)(implicit sctx: SharedContext): Declaration.Op = {
@@ -884,6 +890,7 @@ object Weeder2 {
 
         case TreeKind.Expr.Run => visitRunExpr(tree)
         case TreeKind.Expr.Handler => visitHandlerExpr(tree)
+        case TreeKind.Expr.Intercept => visitInterceptExpr(tree)
         case TreeKind.Expr.Try => visitTryExpr(tree)
         case TreeKind.Expr.Throw => visitThrow(tree)
         case TreeKind.Expr.Index => visitIndexExpr(tree)
@@ -1855,6 +1862,32 @@ object Weeder2 {
         // Case: run expr [with expr]...
         case exprs => Expr.RunWith(expr, exprs, tree.loc)
       }
+    }
+
+    private def visitInterceptExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
+      expect(tree, TreeKind.Expr.Intercept)
+      val exp = pickExpr(tree)
+      val eff = pickQName(tree) // This qname is an effect
+      val rules = pickAll(TreeKind.Expr.InterceptRuleFragment, tree).map(visitInterceptRule)
+      Expr.Intercept(exp, eff, rules, tree.loc)
+    }
+
+    private def visitInterceptRule(tree: Tree)(implicit sctx: SharedContext): InterceptRule = {
+      expect(tree, TreeKind.Expr.InterceptRuleFragment)
+      val alias = tryPick(TreeKind.Expr.InterceptAlias, tree).map(pickNameIdent)
+      val resumption = tryPick(TreeKind.Expr.InterceptResumption, tree).map(pickNameIdent).filterNot(_.name.startsWith("_"))
+      val exp = pickExpr(tree)
+      val pat = Patterns.pickPattern(tree) match {
+        case Pattern.Tag(qname, pats, loc) =>
+          val binders = pats.map {
+            case Pattern.Var(ident, _) => Some(ident)
+            case _ => None
+          }
+          InterceptPattern.Case(alias, qname, binders, loc)
+        case Pattern.Var(ident, loc) => InterceptPattern.Wild(Some(ident), loc)
+        case other => InterceptPattern.Wild(alias, other.loc)
+      }
+      InterceptRule(pat, resumption, exp, tree.loc)
     }
 
     private def visitHandlerExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {

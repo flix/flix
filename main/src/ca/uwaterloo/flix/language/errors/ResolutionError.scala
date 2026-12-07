@@ -172,6 +172,33 @@ object ResolutionError {
   }
 
   /**
+    * An error raised to indicate that an effect family is handled with `handler`.
+    *
+    * @param sym the effect family.
+    * @param loc the location where the error occurred.
+    */
+  case class IllegalHandlerOfFamily(sym: Symbol.EffSym, loc: SourceLocation) extends ResolutionError {
+    def code: ErrorCode = ErrorCode.E2967
+
+    def summary: String = s"Unexpected handler of the effect family '$sym'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Unexpected handler of the effect family '${red(sym.toString)}'.
+         |
+         |${highlight(loc, "effect family", fmt)}
+         |
+         |${underline("Explanation:")} An effect with cases is handled with 'intercept', which
+         |selects a clause by case:
+         |
+         |  intercept exp with ${sym.name} {
+         |      case r => ...
+         |  }
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised to indicate that an associated type application is not allowed.
     *
     * @param loc the location where the error occurred.

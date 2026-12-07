@@ -52,6 +52,11 @@ object SymUse {
   case class OpSymUse(sym: Symbol.OpSym, loc: SourceLocation) extends SymUse
 
   /**
+    * Represents a use of a case of an effect family.
+    */
+  case class EffCaseSymUse(sym: Symbol.EffCaseSym, loc: SourceLocation) extends SymUse
+
+  /**
     * Represents a use of a restrictable enum case sym.
     */
   case class RestrictableCaseSymUse(sym: Symbol.RestrictableCaseSym, loc: SourceLocation) extends SymUse

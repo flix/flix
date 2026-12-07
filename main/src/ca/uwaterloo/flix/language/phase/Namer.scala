@@ -334,9 +334,23 @@ object Namer {
     case NamedAst.Declaration.AssocTypeSig(_, _, sym, _, _, _, _) =>
       tryAddToTable(table0, sym.namespace, sym.name, decl)
 
-    case NamedAst.Declaration.Effect(_, _, _, sym, _, ops, _) =>
+    case NamedAst.Declaration.Effect(_, _, _, sym, _, cases, ops, _) =>
       val table1 = tryAddToTable(table0, sym.namespace, sym.name, decl)
-      ops.foldLeft(table1)(tableDecl)
+      val table2 = ops.foldLeft(table1)(tableDecl)
+      cases match {
+        case None => table2
+        case Some(NamedAst.EffectCases(valueIdent, cs, l)) =>
+          // The value type and the cases of a family live in the namespace of the effect, like its operations.
+          val value = NamedAst.Declaration.EffectValue(sym, valueIdent, l)
+          val table3 = tryAddToTable(table2, sym.namespace :+ sym.name, valueIdent.name, value)
+          cs.foldLeft(table3)(tableDecl)
+      }
+
+    case caze@NamedAst.Declaration.EffectCase(sym, _, _) =>
+      tryAddToTable(table0, sym.namespace, sym.name, caze)
+
+    case NamedAst.Declaration.EffectValue(sym, ident, _) =>
+      tryAddToTable(table0, sym.namespace :+ sym.name, ident.name, decl)
 
     case NamedAst.Declaration.Op(sym, _, _) =>
       tryAddToTable(table0, sym.namespace, sym.name, decl)
@@ -874,18 +888,30 @@ object Namer {
     * Performs naming on the given effect `eff0`.
     */
   private def visitEffect(eff0: DesugaredAst.Declaration.Effect, ns0: Name.NName)(implicit sctx: SharedContext, flix: Flix): NamedAst.Declaration.Effect = eff0 match {
-    case DesugaredAst.Declaration.Effect(doc, ann, mod0, ident, tparams0, ops0, loc) =>
+    case DesugaredAst.Declaration.Effect(doc, ann, mod0, ident, tparams0, cases0, ops0, loc) =>
       if (isReservedName(ident.name)) {
         sctx.errors.add(NameError.IllegalReservedName(ident))
       }
       // If this effect is the companion, create the symbol in the parent namespace.
       val isCompanion = ns0.parts.nonEmpty && ns0.parts.last == ident.name
       val symNs = if (isCompanion) Name.NName(ns0.idents.init, ns0.loc) else ns0
-      val sym = Symbol.mkEffSym(symNs, ident)
+      // The symbol of an effect family knows its cases and the name of its value type.
+      val sym = cases0 match {
+        case None => Symbol.mkEffSym(symNs, ident)
+        case Some(DesugaredAst.EffectCases(valueIdent, cs, _)) => Symbol.mkEffSym(symNs, ident, valueIdent, cs.map(_.ident))
+      }
       val mod = visitModifiers(mod0, ns0)
       val tparams = visitExplicitTypeParams(tparams0)
+      val cases = cases0.map {
+        case DesugaredAst.EffectCases(valueIdent, cs, l) =>
+          val cs1 = cs.map {
+            case DesugaredAst.Case(_, caseIdent, tpes, caseLoc) =>
+              NamedAst.Declaration.EffectCase(Symbol.mkEffCaseSym(sym, caseIdent), tpes.map(visitType), caseLoc)
+          }
+          NamedAst.EffectCases(valueIdent, cs1, l)
+      }
       val ops = ops0.map(visitOp(_, ns0, sym))
-      NamedAst.Declaration.Effect(doc, ann, mod, sym, tparams, ops, loc)
+      NamedAst.Declaration.Effect(doc, ann, mod, sym, tparams, cases, ops, loc)
   }
 
   /**
@@ -1068,6 +1094,21 @@ object Namer {
     case DesugaredAst.Expr.Handler(qname, rules, loc) =>
       val rs = rules.map(visitRunWithRule)
       NamedAst.Expr.Handler(qname, rs, loc)
+
+    case DesugaredAst.Expr.Intercept(exp, qname, rules, loc) =>
+      val e = visitExp(exp)
+      val rs = rules.map {
+        case DesugaredAst.InterceptRule(pat0, resumption0, body, l) =>
+          val pat = pat0 match {
+            case DesugaredAst.InterceptPattern.Case(alias, caseName, pats, l1) =>
+              NamedAst.InterceptPattern.Case(alias.map(Symbol.freshVarSym(_, BoundBy.Pattern)), caseName, pats.map(_.map(Symbol.freshVarSym(_, BoundBy.Pattern))), l1)
+            case DesugaredAst.InterceptPattern.Wild(alias, l1) =>
+              NamedAst.InterceptPattern.Wild(alias.map(Symbol.freshVarSym(_, BoundBy.Pattern)), l1)
+          }
+          val resumption = resumption0.map(Symbol.freshVarSym(_, BoundBy.Pattern))
+          NamedAst.InterceptRule(pat, resumption, visitExp(body), l)
+      }
+      NamedAst.Expr.Intercept(e, qname, rs, loc)
 
     case DesugaredAst.Expr.RunWith(exp1, exp2, loc) =>
       val e1 = visitExp(exp1)
@@ -1846,7 +1887,9 @@ object Namer {
     case NamedAst.Declaration.StructField(_, _, sym, _, _) => sym.loc
     case NamedAst.Declaration.RestrictableEnum(_, _, _, sym, _, _, _, _, _) => sym.loc
     case NamedAst.Declaration.TypeAlias(_, _, _, sym, _, _, _) => sym.loc
-    case NamedAst.Declaration.Effect(_, _, _, sym, _, _, _) => sym.loc
+    case NamedAst.Declaration.Effect(_, _, _, sym, _, _, _, _) => sym.loc
+    case NamedAst.Declaration.EffectCase(sym, _, _) => sym.loc
+    case NamedAst.Declaration.EffectValue(_, ident, _) => ident.loc
     case NamedAst.Declaration.Op(sym, _, _) => sym.loc
     case NamedAst.Declaration.Case(_, sym, _, _) => sym.loc
     case NamedAst.Declaration.RestrictableCase(sym, _, _) => sym.loc

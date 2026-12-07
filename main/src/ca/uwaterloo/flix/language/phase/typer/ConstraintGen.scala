@@ -351,6 +351,76 @@ object ConstraintGen {
         val resultTpe = Type.mkArrowWithEffect(Type.mkArrowWithEffect(Type.Unit, evar1, tvar, loc), evar2, tvar, loc)
         InferredAst.Expr.Handler(symUse, rs, tvar, evar1, evar2, resultTpe, loc)
 
+      case Expr.Intercept(exp, symUse, rules, loc) =>
+        //
+        // Γ ⊢ e : t \ ef       ι = the F-part of ef       J = the cases of the named clauses       ef' fresh
+        //
+        // named clause L:   Γ, x : F.Value[ι ∩ L], payload : types of L, k : ρ -> t \ ef'  ⊢  eL : t \ efL
+        // wildcard clause:  Γ, x : F.Value[ι ∩ ¬J],                      k : ρ -> t \ ef'  ⊢  ew : t \ efw
+        //
+        // H = F[⊤] if there is a wildcard clause, otherwise F[J]
+        // ef' ~ (ef - H) ∪ efL1 ∪ .. ∪ efLn ∪ efw
+        // -----------------------------------------------------------------------------
+        // Γ ⊢ intercept e with F { .. } : t \ ef'
+        //
+        // where ρ is the result type of the operation of F.
+        //
+        val fam = symUse.sym
+        val effect = root.effects(fam)
+        val e = visitExp(exp)
+        val resTpe = e.tpe
+        val bodyEff = e.eff
+        val resEff = freshVar(Kind.Eff, loc)
+
+        // The result type of the operation of the family. A family without an operation cannot be resumed.
+        val opResTpe = effect.ops.headOption.map(_.spec.tpe).getOrElse(Type.mkUnit(loc))
+
+        // ι: the index of the cases of F that the body may raise. It is the projection of the body effect onto F.
+        val iota = Type.mkIndexProjection(fam, bodyEff, loc)
+
+        // J: the cases handled by the named clauses.
+        val named = rules.collect {
+          case KindedAst.InterceptRule(KindedAst.InterceptPattern.Case(_, caseUse, _, _), _, _, _) => caseUse.sym
+        }.distinct
+        val handledIdx = Type.mkIndexCases(named, fam, loc)
+        val hasWildcard = rules.exists(_.pat.isInstanceOf[KindedAst.InterceptPattern.Wild])
+
+        val rs = rules.map {
+          case KindedAst.InterceptRule(pat0, resumption, body, l) =>
+            // The resumption takes the result of the operation and continues under the same handler.
+            resumption.foreach {
+              case k => c.unifyType(k.tvar, Type.mkArrowWithEffect(opResTpe, resEff, resTpe, l.asSynthetic), l)
+            }
+            val pat = pat0 match {
+              case KindedAst.InterceptPattern.Case(alias, caseUse, pats, l1) =>
+                val caze = lookupEffectCase(caseUse.sym, l1)
+                // The payload binders have the declared payload types of the case.
+                pats.zip(caze.tpes).foreach {
+                  case (Some(sym), tpe) => c.unifyType(sym.tvar, tpe, l1)
+                  case (None, _) => ()
+                }
+                // The caught value has the index ι ∩ L.
+                val idx = Type.mkIndexIntersection(iota, Type.Cst(TypeConstructor.IndexCase(caseUse.sym), l1), fam, l1)
+                alias.foreach(a => c.unifyType(a.tvar, Type.mkEffectValue(fam, idx, l1), l1))
+                InferredAst.InterceptPattern.Case(alias.map(a => InferredAst.Binder(a, a.tvar)), caseUse, pats.map(_.map(s => InferredAst.Binder(s, s.tvar))), l1)
+
+              case KindedAst.InterceptPattern.Wild(alias, l1) =>
+                // The caught value has the residual index ι ∩ ¬J.
+                val idx = Type.mkIndexDifference(iota, handledIdx, fam, l1)
+                alias.foreach(a => c.unifyType(a.tvar, Type.mkEffectValue(fam, idx, l1), l1))
+                InferredAst.InterceptPattern.Wild(alias.map(a => InferredAst.Binder(a, a.tvar)), l1)
+            }
+            val b = visitExp(body)
+            c.unifyType(resTpe, b.tpe, l)
+            InferredAst.InterceptRule(pat, resumption.map(k => InferredAst.Binder(k, k.tvar)), b, l)
+        }
+
+        // H: what the handler removes from the body effect.
+        val handledEff = if (hasWildcard) Type.mkIndexedEffect(fam, Type.mkIndexAll(fam, loc), loc) else Type.mkIndexedEffect(fam, handledIdx, loc)
+        val continuationEff = Type.mkUnion(Type.mkDifference(bodyEff, handledEff, loc), rs.map(_.exp.eff), loc)
+        c.unifyType(resEff, continuationEff, loc)
+        InferredAst.Expr.Intercept(e, symUse, rs, resTpe, resEff, loc)
+
       case Expr.RunWith(exp1, exp2, loc) =>
         val tvar = Type.freshVar(Kind.Star, loc)
         val evar = Type.freshVar(Kind.Eff, loc)
@@ -710,6 +780,24 @@ object ConstraintGen {
 
   /** Generates constraints for the data expression `exp0`: tags, tuples, records, arrays, structs, vectors and lazy values. */
   private def visitDataExpr(exp0: Expr.DataExpr)(implicit c: TypeContext, scope: RegionScope, root: KindedAst.Root, flix: Flix): InferredAst.Expr = exp0 match {
+    case KindedAst.Expr.EffectCase(symUse, exps, loc) =>
+      //
+      // Γ ⊢ ei : ti \ efi      L(t1, .., tn) is a case of the family F
+      // ----------------------------------------------------------
+      // Γ ⊢ L(e1, .., en) : F.Value[L] \ ef1 ∪ .. ∪ efn
+      //
+      // A case constructor has exactly its own case as index.
+      //
+      val fam = symUse.sym.eff
+      val caze = lookupEffectCase(symUse.sym, loc)
+      val es = exps.map(visitExp)
+      val tpes = es.map(_.tpe)
+      val effs = es.map(_.eff)
+      c.expectTypeArguments(symUse.sym, caze.tpes, tpes, exps.map(_.loc))
+      val resTpe = Type.mkEffectValue(fam, Type.Cst(TypeConstructor.IndexCase(symUse.sym), loc), loc)
+      val resEff = Type.mkUnion(effs, loc)
+      InferredAst.Expr.EffectCase(symUse, es, resTpe, resEff, loc)
+
     case KindedAst.Expr.Tag(symUse, exps, loc) =>
       val decl = root.enums(symUse.sym.enumSym)
       val caze = decl.cases(symUse.sym)
@@ -1501,6 +1589,14 @@ object ConstraintGen {
         lbl, t, acc, l)
     }
     Type.mkRecord(ps, loc)
+  }
+
+  /**
+    * Returns the case of an effect family corresponding to the given symbol.
+    */
+  private def lookupEffectCase(sym: Symbol.EffCaseSym, loc: SourceLocation)(implicit root: KindedAst.Root): KindedAst.EffectCase = {
+    root.effects(sym.eff).cases.find(_.sym == sym)
+      .getOrElse(throw InternalCompilerException(s"Unexpected missing case $sym in effect ${sym.eff}", loc))
   }
 
   /**

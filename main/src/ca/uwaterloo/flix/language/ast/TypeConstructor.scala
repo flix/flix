@@ -520,6 +520,67 @@ object TypeConstructor {
   }
 
   /**
+    * A type constructor that represents the index of a single case of an effect family.
+    */
+  case class IndexCase(sym: Symbol.EffCaseSym) extends TypeConstructor {
+    def kind: Kind = Kind.Index(sym.eff)
+  }
+
+  /**
+    * A type constructor that represents the empty index of the effect family `sym`.
+    */
+  case class IndexEmpty(sym: Symbol.EffSym) extends TypeConstructor {
+    def kind: Kind = Kind.Index(sym)
+  }
+
+  /**
+    * A type constructor that represents the complement of an index of the effect family `sym`.
+    */
+  case class IndexComplement(sym: Symbol.EffSym) extends TypeConstructor {
+    def kind: Kind = Kind.Index(sym) ->: Kind.Index(sym)
+  }
+
+  /**
+    * A type constructor that represents the union of two indices of the effect family `sym`.
+    */
+  case class IndexUnion(sym: Symbol.EffSym) extends TypeConstructor {
+    def kind: Kind = Kind.Index(sym) ->: Kind.Index(sym) ->: Kind.Index(sym)
+  }
+
+  /**
+    * A type constructor that represents the intersection of two indices of the effect family `sym`.
+    */
+  case class IndexIntersection(sym: Symbol.EffSym) extends TypeConstructor {
+    def kind: Kind = Kind.Index(sym) ->: Kind.Index(sym) ->: Kind.Index(sym)
+  }
+
+  /**
+    * A type constructor that represents the symmetric difference of two indices of the effect family `sym`.
+    *
+    * Only the effect solver introduces it.
+    */
+  case class IndexSymmetricDiff(sym: Symbol.EffSym) extends TypeConstructor {
+    def kind: Kind = Kind.Index(sym) ->: Kind.Index(sym) ->: Kind.Index(sym)
+  }
+
+  /**
+    * A type constructor that represents the projection of an effect onto the effect family `sym`:
+    * the index of the cases of `sym` in that effect.
+    *
+    * It has no surface syntax. Only type inference introduces it.
+    */
+  case class IndexProjection(sym: Symbol.EffSym) extends TypeConstructor {
+    def kind: Kind = Kind.Eff ->: Kind.Index(sym)
+  }
+
+  /**
+    * A type constructor that represents the type of the values of the effect family `sym`.
+    */
+  case class EffectValue(sym: Symbol.EffSym) extends TypeConstructor {
+    def kind: Kind = Kind.Index(sym) ->: Kind.Star
+  }
+
+  /**
     * A type constructor that represents a region.
     */
   case class Region(sym: Symbol.RegionSym) extends TypeConstructor {

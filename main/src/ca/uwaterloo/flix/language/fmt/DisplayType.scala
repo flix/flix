@@ -735,7 +735,62 @@ object DisplayType {
             case _ => overApplied(t, 2)
           }
 
-        case TypeConstructor.Effect(sym, _) => mkApply(DisplayType.Effect(sym), t.typeArguments.map(visit))
+        // Prototype: a case of an effect family is displayed by its bare name, through an effect symbol of that name.
+        case TypeConstructor.IndexCase(sym) =>
+          mkApply(DisplayType.Effect(new Symbol.EffSym(Nil, sym.name, sym.loc)), t.typeArguments.map(visit))
+
+        case TypeConstructor.IndexEmpty(_) =>
+          mkApply(DisplayType.Pure, t.typeArguments.map(visit))
+
+        case TypeConstructor.IndexComplement(_) =>
+          t.typeArguments.map(visit) match {
+            case Nil => Complement(Hole)
+            case arg :: Nil => Complement(arg)
+            case _ :: _ :: _ => overApplied(t, 1)
+          }
+
+        case TypeConstructor.IndexIntersection(_) =>
+          t.typeArguments.map(visit) match {
+            case Nil => Intersection(Hole :: Hole :: Nil)
+            case arg :: Nil => Intersection(arg :: Hole :: Nil)
+            case arg1 :: arg2 :: Nil => Intersection(arg1 :: arg2 :: Nil)
+            case _ => overApplied(t, 2)
+          }
+
+        case TypeConstructor.IndexUnion(_) =>
+          t.typeArguments.map(visit) match {
+            case Nil => Plus(Hole :: Hole :: Nil)
+            case arg :: Nil => Plus(arg :: Hole :: Nil)
+            case arg1 :: arg2 :: Nil => Plus(arg1 :: arg2 :: Nil)
+            case _ => overApplied(t, 2)
+          }
+
+        case TypeConstructor.IndexSymmetricDiff(_) =>
+          t.typeArguments.map(visit) match {
+            case Nil => SymmetricDiff(Hole :: Hole :: Nil)
+            case arg :: Nil => SymmetricDiff(arg :: Hole :: Nil)
+            case arg1 :: arg2 :: Nil => SymmetricDiff(arg1 :: arg2 :: Nil)
+            case _ => overApplied(t, 2)
+          }
+
+        // The projection of an effect `ef` onto the family `F` is displayed as `ef & F`.
+        case TypeConstructor.IndexProjection(sym) =>
+          t.typeArguments.map(visit) match {
+            case Nil => Intersection(Hole :: DisplayType.Effect(sym) :: Nil)
+            case arg :: Nil => Intersection(arg :: DisplayType.Effect(sym) :: Nil)
+            case _ :: _ :: _ => overApplied(t, 1)
+          }
+
+        // Prototype: the value type of a family is displayed through an effect symbol named `F.Value`.
+        case TypeConstructor.EffectValue(sym) =>
+          val name = sym.valueName.getOrElse("Value")
+          mkApply(DisplayType.Effect(new Symbol.EffSym(sym.namespace :+ sym.name, name, sym.loc)), t.typeArguments.map(visit))
+
+        // An effect family at the index of all its cases is displayed as the family alone.
+        case TypeConstructor.Effect(sym, _) => t.typeArguments match {
+          case Type.IndexAll() :: Nil => DisplayType.Effect(sym)
+          case targs => mkApply(DisplayType.Effect(sym), targs.map(visit))
+        }
         case TypeConstructor.Region(sym) => mkApply(DisplayType.Region(sym), t.typeArguments.map(visit))
         case TypeConstructor.RegionToStar => mkApply(RegionToStar, t.typeArguments.map(visit))
         case TypeConstructor.Global => mkApply(Global, t.typeArguments.map(visit))

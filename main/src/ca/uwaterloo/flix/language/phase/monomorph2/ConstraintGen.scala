@@ -480,6 +480,12 @@ private[monomorph2] object ConstraintGen {
         visitExp(rule.exp)
       }
 
+    case Expr.EffectCase(_, _, _, _, loc) =>
+      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+
+    case Expr.Intercept(_, _, _, _, _, loc) =>
+      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+
     case Expr.RunWith(exp1, exp2, _, _, _) =>
       visitExp(exp1)
       visitExp(exp2)

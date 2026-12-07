@@ -220,6 +220,26 @@ object TypeReconstruction {
       val e2 = visitExp(exp2)
       TypedAst.Expr.RunWith(e1, e2, visitType(tpe), visitType(eff), loc)
 
+    case InferredAst.Expr.Intercept(exp, symUse, rules, tpe, eff, loc) =>
+      val e = visitExp(exp)
+      val rs = rules.map {
+        case InferredAst.InterceptRule(pat0, resumption, body, l) =>
+          // The index of a caught value is a projection of the body effect: reduce it now that the effect is known.
+          def visitCaught(bnd: InferredAst.Binder): TypedAst.Binder = {
+            val b = visitBinder(bnd)
+            b.copy(tpe = Type.reduceIndices(b.tpe))
+          }
+
+          val pat = pat0 match {
+            case InferredAst.InterceptPattern.Case(alias, caseUse, pats, l1) =>
+              TypedAst.InterceptPattern.Case(alias.map(visitCaught), caseUse, pats.map(_.map(visitBinder)), l1)
+            case InferredAst.InterceptPattern.Wild(alias, l1) =>
+              TypedAst.InterceptPattern.Wild(alias.map(visitCaught), l1)
+          }
+          TypedAst.InterceptRule(pat, resumption.map(visitBinder), visitExp(body), l)
+      }
+      TypedAst.Expr.Intercept(e, symUse, rs, visitType(tpe), visitType(eff), loc)
+
     case e: InferredAst.Expr.JvmExpr => visitJvmExpr(e)
 
     case e: InferredAst.Expr.ChannelExpr => visitChannelExpr(e)
@@ -259,6 +279,10 @@ object TypeReconstruction {
     case InferredAst.Expr.Tag(symUse, exps, tpe, eff, loc) =>
       val es = exps.map(visitExp)
       TypedAst.Expr.Tag(symUse, es, visitType(tpe), visitType(eff), loc)
+
+    case InferredAst.Expr.EffectCase(symUse, exps, tpe, eff, loc) =>
+      val es = exps.map(visitExp)
+      TypedAst.Expr.EffectCase(symUse, es, visitType(tpe), visitType(eff), loc)
 
     case InferredAst.Expr.RestrictableTag(symUse, exps, tpe, eff, loc) =>
       val es = exps.map(visitExp)
@@ -801,6 +825,19 @@ object TypeReconstruction {
 
     case Type.Apply(Type.Cst(TypeConstructor.Complement, _), tpe, loc) =>
       Type.mkComplement(visitType(tpe), loc)
+
+    // The indices of an effect family are rebuilt the same way, and a projection reduces once its effect is known.
+    case Type.Apply(Type.Cst(TypeConstructor.IndexProjection(fam), _), tpe, loc) =>
+      Type.mkIndexProjection(fam, visitType(tpe), loc)
+
+    case Type.Apply(Type.Cst(TypeConstructor.IndexComplement(fam), _), tpe, loc) =>
+      Type.mkIndexComplement(visitType(tpe), fam, loc)
+
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexUnion(fam), _), tpe1, _), tpe2, loc) =>
+      Type.mkIndexUnion(visitType(tpe1), visitType(tpe2), fam, loc)
+
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.IndexIntersection(fam), _), tpe1, _), tpe2, loc) =>
+      Type.mkIndexIntersection(visitType(tpe1), visitType(tpe2), fam, loc)
 
     case app@Type.Apply(tpe1, tpe2, loc) =>
       app.renew(visitType(tpe1), visitType(tpe2), loc)

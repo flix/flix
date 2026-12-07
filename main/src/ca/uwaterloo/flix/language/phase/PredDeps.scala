@@ -165,6 +165,9 @@ object PredDeps {
     case Expr.Tag(_, exps, _, _, _) =>
       exps.foreach(visitExp)
 
+    case Expr.EffectCase(_, exps, _, _, _) =>
+      exps.foreach(visitExp)
+
     case Expr.RestrictableTag(_, exps, _, _, _) =>
       exps.foreach(visitExp)
 
@@ -263,6 +266,10 @@ object PredDeps {
 
     case Expr.Handler(_, rules, _, _, _, _, _) =>
       rules.foreach { case HandlerRule(_, _, e, _) => visitExp(e) }
+
+    case Expr.Intercept(exp, _, rules, _, _, _) =>
+      visitExp(exp)
+      rules.foreach(rule => visitExp(rule.exp))
 
     case Expr.RunWith(exp1, exp2, _, _, _) =>
       visitExp(exp1)

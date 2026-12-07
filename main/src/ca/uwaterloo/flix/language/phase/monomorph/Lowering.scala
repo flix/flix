@@ -354,6 +354,9 @@ object Lowering {
       val param = MonoAst.FormalParam(bodySym, bodyThunkType, Occur.Unknown, loc.asSynthetic)
       MonoAst.Expr.Lambda(param, RunWith, t, loc)
 
+    case TypedAst.Expr.Intercept(_, _, _, _, _, loc) =>
+      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+
     case TypedAst.Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
       // run exp1 with exp2
       // is lowered to
@@ -406,6 +409,9 @@ object Lowering {
 
   /** Lowers the data expression `exp0`: tags, tuples, records, arrays, structs, vectors and lazy values. */
   private def lowerDataExpr(exp0: TypedAst.Expr.DataExpr)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = exp0 match {
+    case TypedAst.Expr.EffectCase(_, _, _, _, loc) =>
+      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+
     case TypedAst.Expr.Tag(symUse, exps, tpe, eff, loc) =>
       val es = exps.map(lowerExp)
       val t = lowerType(tpe)

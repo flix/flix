@@ -171,6 +171,9 @@ object Safety {
     case Expr.Tag(_, exps, _, _, _) =>
       exps.foreach(visitExp)
 
+    case Expr.EffectCase(_, exps, _, _, _) =>
+      exps.foreach(visitExp)
+
     case Expr.RestrictableTag(_, exps, _, _, _) =>
       exps.foreach(visitExp)
 
@@ -285,6 +288,10 @@ object Safety {
       if (Symbol.isPrimitiveEff(symUse.sym) || Symbol.isHeapEff(symUse.sym)) {
         sctx.errors.add(PrimitiveEffectInRunWith(symUse.sym, symUse.qname.loc))
       }
+      rules.foreach(rule => visitExp(rule.exp))
+
+    case Expr.Intercept(exp, _, rules, _, _, _) =>
+      visitExp(exp)
       rules.foreach(rule => visitExp(rule.exp))
 
     case Expr.RunWith(exp1, exp2, _, _, _) =>

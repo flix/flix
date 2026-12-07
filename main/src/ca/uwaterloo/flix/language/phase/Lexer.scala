@@ -76,6 +76,7 @@ object Lexer {
       ("if", TokenKind.KeywordIf),
       ("import", TokenKind.KeywordImport),
       ("inject", TokenKind.KeywordInject),
+      ("intercept", TokenKind.KeywordIntercept),
       ("instance", TokenKind.KeywordInstance),
       ("instanceof", TokenKind.KeywordInstanceOf),
       ("into", TokenKind.KeywordInto),

@@ -31,6 +31,8 @@ sealed trait UnkindedType {
     case t: UnkindedType.Effect => t
     case t: UnkindedType.Struct => t
     case t: UnkindedType.RestrictableEnum => t
+    case t: UnkindedType.EffectValue => t
+    case t: UnkindedType.EffectCase => t
     case t: UnkindedType.UnappliedAlias => t
     case t: UnkindedType.UnappliedAssocType => t
     case t: UnkindedType.UnappliedNative => t
@@ -81,6 +83,8 @@ sealed trait UnkindedType {
     case UnkindedType.Effect(_, _) => SortedSet.empty
     case UnkindedType.Struct(_, _) => SortedSet.empty
     case UnkindedType.RestrictableEnum(_, _) => SortedSet.empty
+    case UnkindedType.EffectValue(_, _) => SortedSet.empty
+    case UnkindedType.EffectCase(_, _) => SortedSet.empty
     case UnkindedType.UnappliedAlias(_, _) => SortedSet.empty
     case UnkindedType.UnappliedAssocType(_, _) => SortedSet.empty
     case UnkindedType.UnappliedNative(_, _, _) => SortedSet.empty
@@ -161,6 +165,30 @@ object UnkindedType {
     }
 
     override def hashCode(): Int = Objects.hash(sym)
+  }
+
+  /**
+    * The unkinded value type of an effect family.
+    */
+  case class EffectValue(sym: Symbol.EffSym, loc: SourceLocation) extends UnkindedType {
+    override def equals(that: Any): Boolean = that match {
+      case EffectValue(sym2, _) => sym == sym2
+      case _ => false
+    }
+
+    override def hashCode(): Int = Objects.hash(sym, "EffectValue")
+  }
+
+  /**
+    * An unkinded case of an effect family, used as an index.
+    */
+  case class EffectCase(sym: Symbol.EffCaseSym, loc: SourceLocation) extends UnkindedType {
+    override def equals(that: Any): Boolean = that match {
+      case EffectCase(sym2, _) => sym == sym2
+      case _ => false
+    }
+
+    override def hashCode(): Int = Objects.hash(sym, "EffectCase")
   }
 
   /**
@@ -492,6 +520,8 @@ object UnkindedType {
     case tpe: Effect => tpe
     case tpe: Struct => tpe
     case tpe: RestrictableEnum => tpe
+    case tpe: EffectValue => tpe
+    case tpe: EffectCase => tpe
     case tpe: UnkindedType.CaseSet => tpe
     case Apply(tpe1, tpe2, loc) => Apply(eraseAliases(tpe1), eraseAliases(tpe2), loc)
     case Arrow(eff, arity, loc) => Arrow(eff.map(eraseAliases), arity, loc)
