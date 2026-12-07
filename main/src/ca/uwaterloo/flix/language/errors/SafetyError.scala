@@ -418,28 +418,6 @@ object SafetyError {
   }
 
   /**
-    * An error raised to indicate that a handler in a run-with expression handles an effect marked `@Unhandleable`.
-    *
-    * @param sym the effect symbol.
-    * @param loc the location where the error occurred.
-    */
-  case class UnhandleableEffInRunWith(sym: Symbol.EffSym, loc: SourceLocation) extends SafetyError {
-    def code: ErrorCode = ErrorCode.E5245
-
-    def summary: String = s"Effect '${sym.name}' cannot be handled."
-
-    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import fmt.*
-      s""">> Effect '${red(sym.name)}' cannot be handled.
-         |
-         |${highlight(loc, "handler", fmt)}
-         |
-         |${underline("Explanation:")} The effect '${sym.name}' is marked '@Unhandleable', so it cannot be handled with a 'run-with' expression.
-         |""".stripMargin
-    }
-  }
-
-  /**
     * An error raised to indicate an invalid `this` parameter for a method.
     *
     * @param clazz           The expected `this` type.
@@ -639,6 +617,28 @@ object SafetyError {
          |
          |${underline("Explanation:")} A 'new' expression that extends a class or interface
          |can define at most one constructor.
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised to indicate that a handler in a run-with expression handles an effect marked `@Unhandleable`.
+    *
+    * @param sym the effect symbol.
+    * @param loc the location where the error occurred.
+    */
+  case class UnhandleableEffInRunWith(sym: Symbol.EffSym, loc: SourceLocation) extends SafetyError {
+    def code: ErrorCode = ErrorCode.E5245
+
+    def summary: String = s"Effect '${sym.name}' cannot be handled."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Effect '${red(sym.name)}' cannot be handled.
+         |
+         |${highlight(loc, "handler", fmt)}
+         |
+         |${underline("Explanation:")} The effect '${sym.name}' is marked '@Unhandleable', so it cannot be handled with a 'run-with' expression.
          |""".stripMargin
     }
   }
