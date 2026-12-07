@@ -58,10 +58,14 @@ pub mod Adaptor {
     ///
     /// Returns all elements in the given Java List as a Flix List.
     ///
-    pub def fromList(l: JList[a]): List[a] = region rc {
-        def iterator(x) = unsafe IO { x.iterator() };
-        iterator(l) |> fromIterator(rc, (Proxy.Proxy: Proxy[a])) |> Iterator.toList
-    }
+    pub def fromList(l: JList[a]): List[a] =
+        let iter = unsafe IO { l.iterator() };
+        def loop(acc) =
+            if (iter.hasNext())
+                loop(iter.next() :: acc)
+            else
+                List.reverse(acc);
+        unsafe IO { loop(Nil) }
 
     ///
     /// Returns a Flix Iterator of the elements in the given Java List.
@@ -75,10 +79,14 @@ pub mod Adaptor {
     ///
     /// WARNING: The Flix Set will use the ordering defined on `a`.
     ///
-    pub def fromSet(s: JSet[a]): Set[a] with Order[a] = region rc {
-        def iterator(x) = unsafe IO { x.iterator() };
-        iterator(s) |> fromIterator(rc, (Proxy.Proxy: Proxy[a])) |> Iterator.toSet
-    }
+    pub def fromSet(s: JSet[a]): Set[a] with Order[a] =
+        let iter = unsafe IO { s.iterator() };
+        def loop(acc) =
+            if (iter.hasNext())
+                loop(Set.insert(iter.next(), acc))
+            else
+                acc;
+        unsafe IO { loop(Set.empty()) }
 
     ///
     /// Returns a Flix Iterator of the elements in the given Java Set.
@@ -92,13 +100,15 @@ pub mod Adaptor {
     ///
     /// WARNING: The Flix Map will use the ordering defined on `k`.
     ///
-    pub def fromMap(m: JMap[k, v]): Map[k, v] with Order[k] = region rc {
-        def step(acc, entry) = {
-            let (k, v) = entry;
-            Map.insert(k, v, acc)
-        };
-        fromMapToIterator(rc, m) |> Iterator.foldLeft(step, Map.empty())
-    }
+    pub def fromMap(m: JMap[k, v]): Map[k, v] with Order[k] =
+        let iter = unsafe IO { m.entrySet().iterator() };
+        def loop(acc) =
+            if (iter.hasNext())
+                let (k, v) = fromMapEntry(iter.next());
+                loop(Map.insert(k, v, acc))
+            else
+                acc;
+        unsafe IO { loop(Map.empty()) }
 
     ///
     /// Returns a Flix Iterator of the key-value pairs in the given Java Map.
