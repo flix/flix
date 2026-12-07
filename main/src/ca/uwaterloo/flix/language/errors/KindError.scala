@@ -237,6 +237,56 @@ object KindError {
   }
 
   /**
+    * An error raised when an effect is found where a region is expected.
+    *
+    * @param loc the location where the error occurred.
+    */
+  case class UnexpectedEffectAsRegion(loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3497
+
+    def summary: String = "Unexpected kind: expected a region but found an effect."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Unexpected kind: expected a ${cyan("region")} but found an ${red("effect")}.
+         |
+         |${highlight(loc, "expected a region, not an effect", fmt)}
+         |
+         |${underline("Explanation:")} An effect is not a region. A region is a region variable,
+         |the region of a 'region' scope, or the global region 'Global'. A type parameter
+         |that stands for a region has the kind 'Region', as in 'enum Box[r: Region]'.
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised when a region is found where an effect is expected.
+    *
+    * @param loc the location where the error occurred.
+    */
+  case class UnexpectedRegionAsEffect(loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3484
+
+    def summary: String = "Unexpected kind: expected an effect but found a region."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Unexpected kind: expected an ${cyan("effect")} but found a ${red("region")}.
+         |
+         |${highlight(loc, "expected an effect, not a region", fmt)}
+         |
+         |${underline("Explanation:")} A region is not an effect. The effect of reading from
+         |a region 'r' is 'Read[r]'. The effect of writing to it, or of allocating in it,
+         |is 'Write[r]'. For example:
+         |
+         |  def get(i: Int32, a: Array[a, r]): a \\ Read[r]
+         |  def put(x: a, i: Int32, a: Array[a, r]): Unit \\ Write[r]
+         |  def reverse(a: Array[a, r]): Unit \\ { Read[r], Write[r] }
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised when a type is found where an effect is expected.
     *
     * @param loc the location where the error occurred.
@@ -277,6 +327,31 @@ object KindError {
          |
          |${underline("Explanation:")} The kind of this type cannot be determined from the
          |surrounding context. Add a kind annotation to resolve the ambiguity.
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised when a region variable of a spec only occurs in effects.
+    *
+    * @param name the name of the region variable.
+    * @param loc  the location of the region variable.
+    */
+  case class UninferrableRegion(name: String, loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3471
+
+    def summary: String = s"The region variable '$name' only occurs in effects."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> The region variable '${red(name)}' only occurs in effects.
+         |
+         |${highlight(loc, "region variable only occurs in effects", fmt)}
+         |
+         |${underline("Explanation:")} The region variable '$name' must occur outside effects,
+         |for example in the type of a parameter such as 'Array[a, $name]' or 'Region[$name]'.
+         |A region is determined by the types at a call, never by an effect, so no call
+         |can determine '$name'. Use an effect variable instead.
          |""".stripMargin
     }
   }
