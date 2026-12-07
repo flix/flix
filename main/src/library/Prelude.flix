@@ -52,22 +52,25 @@ pub enum ProxyBool[_: Bool] {
 ///
 /// Effect for operations on channels in the global region.
 ///
-/// The `Chan` effect is uninterpretable which means that it cannot be handled.
+/// The `Chan` effect is unhandleable: it cannot be handled with `run-with`.
 ///
+@Unhandleable
 pub eff Chan
 
 ///
 /// Effect for actions not described by any other effect.
 ///
-/// The `IO` effect is uninterpretable which means that it cannot be handled.
+/// The `IO` effect is unhandleable: it cannot be handled with `run-with`.
 ///
+@Unhandleable
 pub eff IO
 
 ///
 /// Effect for non-deterministic actions.
 ///
-/// The `NonDet` effect is uninterpretable which means that it cannot be handled.
+/// The `NonDet` effect is unhandleable: it cannot be handled with `run-with`.
 ///
+@Unhandleable
 pub eff NonDet
 
 ///

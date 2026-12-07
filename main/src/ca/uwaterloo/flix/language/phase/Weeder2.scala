@@ -657,6 +657,7 @@ object Weeder2 {
         case "@Test" => Test(loc)
         case "@Tailrec" => TailRecursive(loc)
         case "@Terminates" => Terminates(loc)
+        case "@Unhandleable" => Unhandleable(loc)
         case _ =>
           val error = UndefinedAnnotation(name, loc)
           sctx.errors.add(error)

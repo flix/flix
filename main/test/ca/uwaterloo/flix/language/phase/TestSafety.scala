@@ -531,29 +531,29 @@ class TestSafety extends AnyFunSuite with TestUtils {
     expectError[SafetyError.NewObjectConstructorMissingSuperCall](result)
   }
 
-  test("TestBaseEffectInRunWith.01") {
+  test("UnhandleableEffInRunWith.01") {
     val input =
       """
-        |def f(): Unit =
-        |    run println("Hello, World!") with handler IO {}
-        |pub eff IO
-        |pub def println(_x: a): Unit \ IO = checked_ecast(())
+        |def f(): Unit = run g() with handler IO {}
+        |
+        |def g(): Unit \ IO = checked_ecast(())
       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[SafetyError.PrimitiveEffectInRunWith](result)
+    val result = check(input, Options.TestWithLibMin)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
   }
 
-  test("TestBaseEffectInRunWith.02") {
+  test("UnhandleableEffInRunWith.02") {
     val input =
       """
-        |def f(): Unit =
-        |    run g() with handler NonDet {}
+        |@Unhandleable
+        |eff A
         |
-        |def g(): Unit \ NonDet = ???
-        |pub eff NonDet
-    """.stripMargin
+        |def f(): Unit = run g() with handler A {}
+        |
+        |def g(): Unit \ A = ???
+      """.stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[SafetyError.PrimitiveEffectInRunWith](result)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
   }
 
   test("ImpossibleCast.01") {

@@ -209,6 +209,17 @@ object Annotation {
   }
 
   /**
+    * An AST node that represents an `@Unhandleable` annotation.
+    *
+    * An effect marked with `@Unhandleable` cannot be handled: no handler may be written for it.
+    *
+    * @param loc the source location of the annotation.
+    */
+  case class Unhandleable(loc: SourceLocation) extends Annotation {
+    override def toString: String = "@Unhandleable"
+  }
+
+  /**
     * An AST node that represents an undefined (i.e. erroneous) annotation.
     *
     * @param name the name of the annotation.
