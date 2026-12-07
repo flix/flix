@@ -418,23 +418,23 @@ object SafetyError {
   }
 
   /**
-    * An error raised to indicate that a primitive effect is attempted to be handled in a try-with expression.
+    * An error raised to indicate that a handler in a run-with expression handles an effect marked `@Unhandleable`.
     *
     * @param sym the effect symbol.
     * @param loc the location where the error occurred.
     */
-  case class PrimitiveEffectInRunWith(sym: Symbol.EffSym, loc: SourceLocation) extends SafetyError {
+  case class UnhandleableEffInRunWith(sym: Symbol.EffSym, loc: SourceLocation) extends SafetyError {
     def code: ErrorCode = ErrorCode.E5245
 
-    def summary: String = s"Primitive effect '${sym.name}' cannot be handled."
+    def summary: String = s"Effect '${sym.name}' cannot be handled."
 
     def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
       import fmt.*
-      s""">> Primitive effect '${red(sym.name)}' cannot be handled.
+      s""">> Effect '${red(sym.name)}' cannot be handled.
          |
          |${highlight(loc, "handler", fmt)}
          |
-         |${underline("Explanation:")} Primitive effects like IO cannot be handled with a 'run-with' expression.
+         |${underline("Explanation:")} The effect '${sym.name}' is marked '@Unhandleable', so it cannot be handled with a 'run-with' expression.
          |""".stripMargin
     }
   }

@@ -1877,6 +1877,49 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.IllegalUse](result)
   }
 
+  test("UnhandleableEffectWithOperations.01") {
+    val input =
+      """
+        |@Unhandleable
+        |eff E {
+        |    def op(): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.UnhandleableEffectWithOperations](result)
+  }
+
+  test("UnhandleableEffectWithOperations.02") {
+    val input =
+      """
+        |mod M {
+        |    @Unhandleable
+        |    pub eff E[a] {
+        |        def op1(x: a): Unit
+        |        def op2(): a
+        |    }
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.UnhandleableEffectWithOperations](result)
+  }
+
+  test("UnhandleableEffectWithOperations.03") {
+    // An unhandleable effect without operations is allowed.
+    val input =
+      """
+        |@Unhandleable
+        |eff E
+        |
+        |@Unhandleable
+        |pub eff F {
+        |
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectSuccess(result)
+  }
+
   test("UnqualifiedUse.01") {
     val input =
       """

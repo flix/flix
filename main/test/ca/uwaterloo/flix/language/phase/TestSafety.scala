@@ -531,29 +531,104 @@ class TestSafety extends AnyFunSuite with TestUtils {
     expectError[SafetyError.NewObjectConstructorMissingSuperCall](result)
   }
 
-  test("TestBaseEffectInRunWith.01") {
+  test("UnhandleableEffInRunWith.01") {
     val input =
       """
         |def f(): Unit =
         |    run println("Hello, World!") with handler IO {}
+        |@Unhandleable
         |pub eff IO
         |pub def println(_x: a): Unit \ IO = checked_ecast(())
       """.stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[SafetyError.PrimitiveEffectInRunWith](result)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
   }
 
-  test("TestBaseEffectInRunWith.02") {
+  test("UnhandleableEffInRunWith.02") {
     val input =
       """
         |def f(): Unit =
         |    run g() with handler NonDet {}
         |
         |def g(): Unit \ NonDet = ???
+        |@Unhandleable
         |pub eff NonDet
     """.stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[SafetyError.PrimitiveEffectInRunWith](result)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
+  }
+
+  test("UnhandleableEffInRunWith.03") {
+    val input =
+      """
+        |def f(): Unit =
+        |    run g() with handler Chan {}
+        |
+        |def g(): Unit \ Chan = ???
+        |@Unhandleable
+        |pub eff Chan
+    """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
+  }
+
+  test("UnhandleableEffInRunWith.04") {
+    // The annotation, not the name of the effect, is what forbids the handler.
+    val input =
+      """
+        |mod M {
+        |    @Unhandleable
+        |    pub eff E
+        |
+        |    pub def g(): Unit \ E = ???
+        |}
+        |
+        |def f(): Unit =
+        |    run M.g() with handler M.E {}
+    """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
+  }
+
+  test("UnhandleableEffInRunWith.05") {
+    val input =
+      """
+        |def f(): Unit =
+        |    run () with handler Read {}
+        |
+        |@Unhandleable
+        |pub eff Read[r: Region]
+    """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
+  }
+
+  test("UnhandleableEffInRunWith.06") {
+    val input =
+      """
+        |def f(): Unit =
+        |    run () with handler Write {}
+        |
+        |@Unhandleable
+        |pub eff Write[r: Region]
+    """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
+  }
+
+  test("UnhandleableEffInRunWith.07") {
+    // An effect without the annotation can be handled.
+    val input =
+      """
+        |eff E
+        |
+        |def f(): Unit =
+        |    run g() with handler E {}
+        |
+        |def g(): Unit \ E = ???
+    """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectSuccess(result)
   }
 
   test("ImpossibleCast.01") {

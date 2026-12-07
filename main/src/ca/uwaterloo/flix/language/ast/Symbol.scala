@@ -66,7 +66,8 @@ object Symbol {
   /**
     * Returns `true` if the given effect symbol is a heap effect, i.e. `Read` or `Write`.
     *
-    * A heap effect is the only kind of effect with a `Region` parameter. Like a primitive effect it cannot be handled.
+    * A heap effect is the only kind of effect with a `Region` parameter. Like a primitive effect its declaration
+    * is marked `@Unhandleable`: the annotation, not this predicate, is what forbids a handler for it.
     */
   def isHeapEff(sym: EffSym): Boolean = sym match {
     case Read => true

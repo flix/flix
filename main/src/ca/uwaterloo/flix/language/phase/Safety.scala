@@ -75,7 +75,7 @@ object Safety {
   /**
     * Checks the safety and well-formedness of `exp0`.
     *
-    *   - [[Expr.Handler]] are not defined for primitive effects.
+    *   - [[Expr.Handler]] are not defined for effects marked `@Unhandleable`.
     *   - JVM operations and casts are allowed by the relevant [[SecurityContext]].
     *   - [[Expr.UncheckedCast]] are not impossible.
     *   - [[Expr.Throw]] only throws exceptions.
@@ -281,9 +281,9 @@ object Safety {
       checkThrow(exp)
 
     case Expr.Handler(symUse, rules, _, _, _, _, _) =>
-      // Check for [[PrimitiveEffectInRunWith]]
-      if (Symbol.isPrimitiveEff(symUse.sym) || Symbol.isHeapEff(symUse.sym)) {
-        sctx.errors.add(PrimitiveEffectInRunWith(symUse.sym, symUse.qname.loc))
+      // Check for [[UnhandleableEffInRunWith]]
+      if (root.effects(symUse.sym).ann.isUnhandleable) {
+        sctx.errors.add(UnhandleableEffInRunWith(symUse.sym, symUse.qname.loc))
       }
       rules.foreach(rule => visitExp(rule.exp))
 

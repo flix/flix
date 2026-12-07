@@ -114,4 +114,9 @@ case class Annotations(annotations: List[Annotation]) {
     */
   def isTailRecursive: Boolean = annotations exists (_.isInstanceOf[Annotation.TailRecursive])
 
+  /**
+    * Returns `true` if `this` sequence contains the `@Unhandleable` annotation.
+    */
+  def isUnhandleable: Boolean = annotations exists (_.isInstanceOf[Annotation.Unhandleable])
+
 }
