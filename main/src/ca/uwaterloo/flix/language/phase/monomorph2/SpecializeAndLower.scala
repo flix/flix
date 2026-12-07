@@ -15,6 +15,7 @@ import ca.uwaterloo.flix.language.ast.jvm.JavaMethod
 import ca.uwaterloo.flix.language.ast.ops.TypedAstOps
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.jvm.{ClassDescs, JavaMemberResolver}
+import ca.uwaterloo.flix.language.phase.monomorph.EffectFamilies
 import ca.uwaterloo.flix.language.phase.monomorph2.Specialize.*
 import ca.uwaterloo.flix.language.phase.monomorph2.Symbols.{Defs, Enums, Types}
 import ca.uwaterloo.flix.language.phase.typer.ConstraintSolver2
@@ -66,6 +67,10 @@ private[monomorph2] object SpecializeAndLower {
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
 
+    // The value type of an effect family is an enum. Its index is erased.
+    case Type.Apply(Type.Cst(TypeConstructor.EffectValue(fam), loc), _, _) =>
+      EffectFamilies.valueType(fam, loc)
+
     case Type.Apply(tpe1, tpe2, loc) =>
       val t1 = lowerType(tpe1)
       val t2 = lowerType(tpe2)
@@ -86,11 +91,23 @@ private[monomorph2] object SpecializeAndLower {
 
   /** Grounds, lowers, and rewrites `t` to its specialized form. */
   private def visitType(t: Type, subst: StrictSubstitution)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): Type =
-    Specialize.rewriteEnumStructType(lowerType(subst(t)))
+    visitTypeSubstituted(subst(t))
 
-  /** Lowers and rewrites `t` that has already been grounded. */
-  private def visitTypeSubstituted(t: Type)(implicit tables: SpecializationTables): Type =
-    Specialize.rewriteEnumStructType(lowerType(t))
+  /**
+    * Lowers and rewrites `t` that has already been grounded.
+    *
+    * The indices of effect families are erased last: the tables are keyed by types with indices.
+    */
+  private def visitTypeSubstituted(t: Type)(implicit tables: SpecializationTables, root: TypedAst.Root): Type = {
+    val rewritten = Specialize.rewriteEnumStructType(lowerType(t))
+    if (root.hasEffectFamilies) EffectFamilies.eraseIndices(rewritten) else rewritten
+  }
+
+  /** Grounds the effect `eff` and erases the indices of effect families from it. */
+  private def visitEff(eff: Type, subst: StrictSubstitution)(implicit root: TypedAst.Root, flix: Flix): Type = {
+    val e = subst(eff)
+    if (root.hasEffectFamilies) EffectFamilies.eraseIndices(e) else e
+  }
 
   /** Specializes and lowers `defn0` under `subst` into a `MonoAst.Def` with the specialized symbol `freshSym`. */
   private[monomorph2] def visitDef(freshSym: Symbol.DefnSym, defn0: TypedAst.Def, subst: StrictSubstitution)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): MonoAst.Def = {
@@ -102,7 +119,7 @@ private[monomorph2] object SpecializeAndLower {
         val fs = fparams.map(lowerFormalParam).map(Specialize.rewriteFormalParam)
         val spec = spec0 match {
           case TypedAst.Spec(doc, ann, mod, _, _, declaredScheme, retTpe, eff, _, _) =>
-            MonoAst.Spec(doc, ann, mod, fs, visitType(declaredScheme.base, subst), visitType(retTpe, subst), subst(eff), DefContext.Unknown)
+            MonoAst.Spec(doc, ann, mod, fs, visitType(declaredScheme.base, subst), visitType(retTpe, subst), visitEff(eff, subst), DefContext.Unknown)
         }
         val e = visitExp(exp, env0, subst)
         MonoAst.Def(freshSym, spec, e, loc)
@@ -142,7 +159,7 @@ private[monomorph2] object SpecializeAndLower {
 
     case TypedAst.Expr.Hole(sym, _, tpe, eff, loc) =>
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.HoleError(sym), List.empty, t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.HoleError(sym), List.empty, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.HoleWithExp(_, _, tpe, _, loc) =>
       val sym = Symbol.freshHoleSym(loc)
@@ -170,7 +187,7 @@ private[monomorph2] object SpecializeAndLower {
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.Binary(sop), List(e1, e2), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Binary(sop), List(e1, e2), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Let(bnd, exp1, exp2, tpe, eff, loc) =>
       val freshSym = Symbol.freshVarSym(bnd.sym)
@@ -178,7 +195,7 @@ private[monomorph2] object SpecializeAndLower {
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env1, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.Let(freshSym, e1, e2, t, subst(eff), Occur.Unknown, loc)
+      MonoAst.Expr.Let(freshSym, e1, e2, t, visitEff(eff, subst), Occur.Unknown, loc)
 
     case TypedAst.Expr.LocalDef(_, bnd, fparams, exp1, exp2, tpe, eff, loc) =>
       val freshSym = Symbol.freshVarSym(bnd.sym)
@@ -188,21 +205,21 @@ private[monomorph2] object SpecializeAndLower {
       val e1 = visitExp(exp1, env1 ++ env2, subst)
       val e2 = visitExp(exp2, env1, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.LocalDef(freshSym, fps, e1, e2, t, subst(eff), Occur.Unknown, loc)
+      MonoAst.Expr.LocalDef(freshSym, fps, e1, e2, t, visitEff(eff, subst), Occur.Unknown, loc)
 
     case TypedAst.Expr.Region(bnd, regSym, exp, tpe, eff, loc) =>
       val freshSym = Symbol.freshVarSym(bnd.sym)
       val env1 = env0 + (bnd.sym -> freshSym)
       val e = visitExp(exp, env1, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.Region(freshSym, regSym, e, t, subst(eff), loc)
+      MonoAst.Expr.Region(freshSym, regSym, e, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.IfThenElse(exp1, exp2, exp3, tpe, eff, loc) =>
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val e3 = visitExp(exp3, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.IfThenElse(e1, e2, e3, t, subst(eff), loc)
+      MonoAst.Expr.IfThenElse(e1, e2, e3, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Stm(exps, exp, tpe, eff, loc) =>
       // Strip auto-unboxing: `m.put("k", 42);` discards the result, so we must not unbox the
@@ -210,30 +227,30 @@ private[monomorph2] object SpecializeAndLower {
       val es = exps.map(e => stripAutoUnbox(visitExp(e, env0, subst)))
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.Stm(es, e, t, subst(eff), loc)
+      MonoAst.Expr.Stm(es, e, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Discard(exp, eff, loc) =>
       // Strip auto-unboxing: same reason as Stm above — discarded results must not be unboxed.
       val e = stripAutoUnbox(visitExp(exp, env0, subst))
-      MonoAst.Expr.Discard(e, subst(eff), loc)
+      MonoAst.Expr.Discard(e, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Match(exp, rules, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val rs = rules.map(visitMatchRule(_, env0, subst))
       val t = visitType(tpe, subst)
-      MonoAst.Expr.Match(e, rs, t, subst(eff), loc)
+      MonoAst.Expr.Match(e, rs, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.RestrictableChoose(_, exp, rules, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val rs = rules.map(visitRestrictableChooseRule(_, env0, subst))
       val t = visitType(tpe, subst)
-      MonoAst.Expr.Match(e, rs, t, subst(eff), loc)
+      MonoAst.Expr.Match(e, rs, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ExtMatch(exp, rules, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val rs = rules.map(visitExtMatchRule(_, env0, subst))
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ExtMatch(e, rs, t, subst(eff), loc)
+      MonoAst.Expr.ExtMatch(e, rs, t, visitEff(eff, subst), loc)
 
     case e: TypedAst.Expr.DataExpr => visitDataExpr(e, env0, subst)
 
@@ -256,33 +273,33 @@ private[monomorph2] object SpecializeAndLower {
       // In Java, `String` is a subtype of `Object`, but the Flix IR makes this upcast _explicit_.
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      mkCast(e, t, subst(eff), loc)
+      mkCast(e, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.UncheckedCast(exp, _, _, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      mkCast(e, t, subst(eff), loc)
+      mkCast(e, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Unsafe(exp, _, _, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      mkCast(e, t, subst(eff), loc)
+      mkCast(e, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Throw(exp, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.Throw, List(e), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Throw, List(e), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.TryCatch(exp, rules, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
       val rs = rules.map(visitCatchRule(_, env0, subst))
-      MonoAst.Expr.TryCatch(e, rs, t, subst(eff), loc)
+      MonoAst.Expr.TryCatch(e, rs, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Handler(symUse, rules, bodyTpe, bodyEff0, handledEff, tpe, loc) =>
       // `handler sym { rules }` lowers to `handlerBody -> try handlerBody() with sym { rules }`.
       val bodySym = Symbol.freshVarSym("handlerBody", BoundBy.FormalParam, loc.asSynthetic)(RegionScope.Top, flix)
-      val bodyEff = subst(bodyEff0)
+      val bodyEff = visitEff(bodyEff0, subst)
       val bt = visitType(bodyTpe, subst)
       val bodyThunkType = Type.mkArrowWithEffect(Type.Unit, bodyEff, bt, loc.asSynthetic)
       val param = MonoAst.FormalParam(bodySym, bodyThunkType, Occur.Unknown, loc.asSynthetic)
@@ -290,14 +307,14 @@ private[monomorph2] object SpecializeAndLower {
       val bodyVar = MonoAst.Expr.Var(bodySym, bodyThunkType, loc.asSynthetic)
       val body = MonoAst.Expr.ApplyClo(bodyVar, MonoAst.Expr.Cst(Constant.Unit, Type.Unit, loc.asSynthetic), bt, bodyEff, loc.asSynthetic)
       val rs = rules.map(visitHandlerRule(_, env0, subst))
-      val runWith = MonoAst.Expr.RunWith(body, symUse, rs, bt, subst(handledEff), loc)
+      val runWith = MonoAst.Expr.RunWith(body, symUse, rs, bt, visitEff(handledEff, subst), loc)
 
       val t = visitType(tpe, subst)
 
       MonoAst.Expr.Lambda(param, runWith, t, loc)
 
-    case TypedAst.Expr.Intercept(_, _, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case TypedAst.Expr.Intercept(exp, symUse, rules, tpe, eff, loc) =>
+      visitIntercept(exp, symUse, rules, tpe, eff, loc, env0, subst)
 
     case TypedAst.Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
       // `run exp1 with exp2` lowers to `exp2(_runWith -> exp1)`.
@@ -306,7 +323,7 @@ private[monomorph2] object SpecializeAndLower {
       val thunkType = Type.mkArrowWithEffect(Type.Unit, e1.eff, e1.tpe, loc.asSynthetic)
       val thunk = MonoAst.Expr.Lambda(unitParam, e1, thunkType, loc.asSynthetic)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyClo(visitExp(exp2, env0, subst), thunk, t, subst(eff), loc)
+      MonoAst.Expr.ApplyClo(visitExp(exp2, env0, subst), thunk, t, visitEff(eff, subst), loc)
 
     case e: TypedAst.Expr.JvmExpr => visitJvmExpr(e, env0, subst)
 
@@ -324,31 +341,31 @@ private[monomorph2] object SpecializeAndLower {
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyClo(e1, e2, t, subst(eff), loc)
+      MonoAst.Expr.ApplyClo(e1, e2, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ApplyDef(symUse, exps, targs0, itpe0, tpe, eff, _, loc) =>
       val groundArrowTpe = subst(itpe0)
       val groundTypeArgs = targs0.map(subst.apply)
       val newSym = lookupSym(symUse.sym, groundArrowTpe, groundTypeArgs)
       val es = exps.map(visitExp(_, env0, subst))
-      MonoAst.Expr.ApplyDef(newSym, es, visitTypeSubstituted(groundArrowTpe), visitType(tpe, subst), subst(eff), loc)
+      MonoAst.Expr.ApplyDef(newSym, es, visitTypeSubstituted(groundArrowTpe), visitType(tpe, subst), visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ApplyLocalDef(symUse, exps, _, tpe, eff, _, loc) =>
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyLocalDef(env0(symUse.sym), es, t, subst(eff), loc)
+      MonoAst.Expr.ApplyLocalDef(env0(symUse.sym), es, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ApplyOp(symUse, exps, tpe, eff, _, loc) =>
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyOp(symUse.sym, es, t, subst(eff), loc)
+      MonoAst.Expr.ApplyOp(symUse.sym, es, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ApplySig(symUse, exps, _, _, itpe0, tpe, eff, _, loc) =>
       val groundArrowTpe = subst(itpe0)
       val (defn, newSym) = resolveSigSym(symUse.sym, groundArrowTpe)
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      val ef = subst(eff)
+      val ef = visitEff(eff, subst)
       applyPrimitive(defn, es, t, ef, loc).getOrElse {
         MonoAst.Expr.ApplyDef(newSym, es, visitTypeSubstituted(groundArrowTpe), t, ef, loc)
       }
@@ -439,85 +456,89 @@ private[monomorph2] object SpecializeAndLower {
       } else {
         e
       }
-      MonoAst.Expr.ApplyAtomic(AtomicOp.Tag(caseSym), List(tagArg), resultType, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Tag(caseSym), List(tagArg), resultType, visitEff(eff, subst), loc)
 
     case _ =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.Unary(sop), List(e), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Unary(sop), List(e), t, visitEff(eff, subst), loc)
   }
 
   /** Specializes and lowers the data expression `exp0`: tags, tuples, records, arrays, structs, vectors and lazy values. */
   private def visitDataExpr(exp0: TypedAst.Expr.DataExpr, env0: Map[Symbol.VarSym, Symbol.VarSym], subst: StrictSubstitution)(implicit tables: SpecializationTables, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = exp0 match {
-    case TypedAst.Expr.EffectCase(_, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case TypedAst.Expr.EffectCase(symUse, exps, tpe, eff, loc) =>
+      // A case of an effect family is a tag of the enum of its value type.
+      val ordinal = root.effects(symUse.sym.eff).cases.indexWhere(_.sym == symUse.sym)
+      val caseSym = EffectFamilies.valueCaseSym(symUse.sym, ordinal)
+      val es = exps.map(visitExp(_, env0, subst))
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Tag(caseSym), es, visitType(tpe, subst), visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Tag(symUse, exps, tpe, eff, loc) =>
       val t = subst(tpe)
       val newSym = lookupCaseSym(symUse.sym, t)
       val es = exps.map(visitExp(_, env0, subst))
-      MonoAst.Expr.ApplyAtomic(AtomicOp.Tag(newSym), es, visitTypeSubstituted(t), subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Tag(newSym), es, visitTypeSubstituted(t), visitEff(eff, subst), loc)
 
     case TypedAst.Expr.RestrictableTag(symUse, exps, tpe, eff, loc) =>
       val t = subst(tpe)
       val newSym = lookupRestrictableCaseSym(symUse.sym, t)
       val es = exps.map(visitExp(_, env0, subst))
-      MonoAst.Expr.ApplyAtomic(AtomicOp.Tag(newSym), es, visitTypeSubstituted(t), subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Tag(newSym), es, visitTypeSubstituted(t), visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ExtTag(label, exps, tpe, eff, loc) =>
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.ExtTag(label), es, t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.ExtTag(label), es, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Tuple(exps, tpe, eff, loc) =>
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.Tuple, es, t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Tuple, es, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.RecordSelect(exp, label, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.RecordSelect(label), List(e), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.RecordSelect(label), List(e), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.RecordExtend(label, exp1, exp2, tpe, eff, loc) =>
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.RecordExtend(label), List(e1, e2), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.RecordExtend(label), List(e1, e2), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.RecordRestrict(label, exp, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.RecordRestrict(label), List(e), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.RecordRestrict(label), List(e), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ArrayLit(exps, exp, tpe, eff, loc) =>
       val es = exps.map(visitExp(_, env0, subst))
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayLit, e :: es, t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayLit, e :: es, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ArrayNew(exp1, exp2, exp3, tpe, eff, loc) =>
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val e3 = visitExp(exp3, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayNew, List(e1, e2, e3), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayNew, List(e1, e2, e3), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ArrayLoad(exp1, exp2, tpe, eff, loc) =>
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayLoad, List(e1, e2), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayLoad, List(e1, e2), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ArrayLength(exp, eff, loc) =>
       val e = visitExp(exp, env0, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayLength, List(e), Type.Int32, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayLength, List(e), Type.Int32, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ArrayStore(exp1, exp2, exp3, eff, loc) =>
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val e3 = visitExp(exp3, env0, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayStore, List(e1, e2, e3), Type.Unit, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayStore, List(e1, e2, e3), Type.Unit, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ArraySlice(exp1, exp2, exp3, exp4, tpe, eff, loc) =>
       val e1 = visitExp(exp1, env0, subst)
@@ -525,7 +546,7 @@ private[monomorph2] object SpecializeAndLower {
       val e3 = visitExp(exp3, env0, subst)
       val e4 = visitExp(exp4, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.ArraySlice, List(e1, e2, e3, e4), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.ArraySlice, List(e1, e2, e3, e4), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.StructNew(sym, fields0, region0, tpe, eff, loc) =>
       val t = subst(tpe)
@@ -538,10 +559,10 @@ private[monomorph2] object SpecializeAndLower {
       val tLow = visitTypeSubstituted(t)
       region0.map(visitExp(_, env0, subst)) match {
         case Some(region) =>
-          MonoAst.Expr.ApplyAtomic(AtomicOp.StructNew(newStructSym, Mutability.Mutable, names), region :: es, tLow, subst(eff), loc)
+          MonoAst.Expr.ApplyAtomic(AtomicOp.StructNew(newStructSym, Mutability.Mutable, names), region :: es, tLow, visitEff(eff, subst), loc)
 
         case None =>
-          MonoAst.Expr.ApplyAtomic(AtomicOp.StructNew(newStructSym, Mutability.Immutable, names), es, tLow, subst(eff), loc)
+          MonoAst.Expr.ApplyAtomic(AtomicOp.StructNew(newStructSym, Mutability.Immutable, names), es, tLow, visitEff(eff, subst), loc)
       }
 
     case TypedAst.Expr.StructGet(exp, field, tpe, eff, loc) =>
@@ -549,7 +570,7 @@ private[monomorph2] object SpecializeAndLower {
       val newStructSym = lookupStructSym(field.sym.structSym, subst(exp.tpe))
       val newFieldSym = new Symbol.StructFieldSym(newStructSym, field.sym.name, field.loc)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.StructGet(newFieldSym), List(e), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.StructGet(newFieldSym), List(e), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.StructPut(exp, field, exp1, tpe, eff, loc) =>
       val struct = visitExp(exp, env0, subst)
@@ -557,18 +578,18 @@ private[monomorph2] object SpecializeAndLower {
       val newFieldSym = new Symbol.StructFieldSym(newStructSym, field.sym.name, field.loc)
       val rhs = visitExp(exp1, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.StructPut(newFieldSym), List(struct, rhs), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.StructPut(newFieldSym), List(struct, rhs), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.VectorLit(exps, tpe, eff, loc) =>
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.VectorLit, es, t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.VectorLit, es, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.VectorLoad(exp1, exp2, tpe, eff, loc) =>
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.VectorLoad, List(e1, e2), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.VectorLoad, List(e1, e2), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.VectorLength(exp, loc) =>
       val e = visitExp(exp, env0, subst)
@@ -582,7 +603,7 @@ private[monomorph2] object SpecializeAndLower {
     case TypedAst.Expr.Force(exp, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.Force, List(e), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Force, List(e), t, visitEff(eff, subst), loc)
   }
 
   /** Specializes and lowers the Java interop expression `exp0`. */
@@ -593,25 +614,25 @@ private[monomorph2] object SpecializeAndLower {
       // Box primitive args to match the constructor's Object-typed parameters.
       val javaParamTypes = constructor.ref.descriptor.parameterList().asScala.toList
       val boxedArgs = ListOps.zip(es, javaParamTypes).map { case (arg, paramType) => boxIfNecessary(arg, paramType) }
-      MonoAst.Expr.ApplyAtomic(AtomicOp.InvokeConstructor(JConstructor.of(constructor)), boxedArgs, t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.InvokeConstructor(JConstructor.of(constructor)), boxedArgs, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.InvokeSuperConstructor(constructor, exps, tpe, eff, loc) =>
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.InvokeSuperConstructor(JConstructor.of(constructor)), es, t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.InvokeSuperConstructor(JConstructor.of(constructor)), es, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.InvokeMethod(method, exp, exps, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      mkJavaInvoke(method, List(e), es, t, subst(eff), loc, m => AtomicOp.InvokeMethod(JMethod.of(m)))
+      mkJavaInvoke(method, List(e), es, t, visitEff(eff, subst), loc, m => AtomicOp.InvokeMethod(JMethod.of(m)))
 
     case TypedAst.Expr.InvokeSuperMethod(method, exps, tpe, eff, loc) =>
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
       (lctx.sym, lctx.thisRef) match {
         case (Some(sym), Some(thisRef)) =>
-          MonoAst.Expr.ApplyAtomic(AtomicOp.InvokeSuperMethod(sym, JMethod.of(method)), thisRef :: es, t, subst(eff), loc)
+          MonoAst.Expr.ApplyAtomic(AtomicOp.InvokeSuperMethod(sym, JMethod.of(method)), thisRef :: es, t, visitEff(eff, subst), loc)
 
         case _ =>
           throw InternalCompilerException("InvokeSuperMethod outside NewObject context", loc)
@@ -620,27 +641,27 @@ private[monomorph2] object SpecializeAndLower {
     case TypedAst.Expr.InvokeStaticMethod(method, exps, tpe, eff, loc) =>
       val es = exps.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      mkJavaInvoke(method, Nil, es, t, subst(eff), loc, m => AtomicOp.InvokeStaticMethod(JMethod.of(m)))
+      mkJavaInvoke(method, Nil, es, t, visitEff(eff, subst), loc, m => AtomicOp.InvokeStaticMethod(JMethod.of(m)))
 
     case TypedAst.Expr.GetField(field, exp, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.GetField(JField.of(field)), List(e), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.GetField(JField.of(field)), List(e), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.PutField(field, exp1, exp2, tpe, eff, loc) =>
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.PutField(JField.of(field)), List(e1, e2), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.PutField(JField.of(field)), List(e1, e2), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.GetStaticField(field, tpe, eff, loc) =>
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.GetStaticField(JField.of(field)), List.empty, t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.GetStaticField(JField.of(field)), List.empty, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.PutStaticField(field, exp, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.PutStaticField(JField.of(field)), List(e), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.PutStaticField(JField.of(field)), List(e), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.NewObject(sym, clazz, tpe, eff, constructors, methods, loc) =>
       // Mint a fresh anonymous class symbol for each specialization. Otherwise distinct
@@ -650,7 +671,7 @@ private[monomorph2] object SpecializeAndLower {
       val freshSym = Symbol.mkFreshAnonClassSym(sym.loc)
       val cs = constructors.map {
         case TypedAst.JvmConstructor(cExp, cRetTpe, cEff, cLoc) =>
-          MonoAst.JvmConstructor(visitExp(cExp, env0, subst), visitType(cRetTpe, subst), subst(cEff), cLoc)
+          MonoAst.JvmConstructor(visitExp(cExp, env0, subst), visitType(cRetTpe, subst), visitEff(cEff, subst), cLoc)
       }
       val ms = methods.map {
         case TypedAst.JvmMethod(mAnn, mIdent, mFparams0, mExp, mRetTpe, mEff, mLoc) =>
@@ -673,28 +694,28 @@ private[monomorph2] object SpecializeAndLower {
               (Nel(thisParam, ps), boxIfNecessary(e1, m.ref.descriptor.returnType()))
             case None => (fs, e0)
           }
-          MonoAst.JvmMethod(mAnn, mIdent, fparams, e, e.tpe, subst(mEff), overridden.map(JMethod.of), mLoc)
+          MonoAst.JvmMethod(mAnn, mIdent, fparams, e, e.tpe, visitEff(mEff, subst), overridden.map(JMethod.of), mLoc)
       }
       val t = visitType(tpe, subst)
-      MonoAst.Expr.NewObject(freshSym, clazz, t, subst(eff), cs, ms, loc)
+      MonoAst.Expr.NewObject(freshSym, clazz, t, visitEff(eff, subst), cs, ms, loc)
   }
 
   /** Specializes and lowers the channel or concurrency expression `exp0`. */
   private def visitChannelExpr(exp0: TypedAst.Expr.ChannelExpr, env0: Map[Symbol.VarSym, Symbol.VarSym], subst: StrictSubstitution)(implicit tables: SpecializationTables, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = exp0 match {
     case TypedAst.Expr.NewChannel(exp, tpe, eff, loc) =>
       val e = visitExp(exp, env0, subst)
-      lowerNewChannel(e, subst(tpe), subst(eff), loc)
+      lowerNewChannel(e, subst(tpe), visitEff(eff, subst), loc)
 
     case TypedAst.Expr.GetChannel(innerExp, tpe, eff, loc) =>
       // N.B.: innerExp.tpe is threaded in RAW, since e.tpe is already enum/struct-rewritten.
       val e = visitExp(innerExp, env0, subst)
-      mkGetChannel(e, subst(innerExp.tpe), subst(tpe), subst(eff), loc)
+      mkGetChannel(e, subst(innerExp.tpe), subst(tpe), visitEff(eff, subst), loc)
 
     case TypedAst.Expr.PutChannel(innerExp1, innerExp2, _, eff, loc) =>
       // N.B.: innerExp1/2.tpe is threaded in RAW, since exp1/2.tpe is already enum/struct-rewritten.
       val exp1 = visitExp(innerExp1, env0, subst)
       val exp2 = visitExp(innerExp2, env0, subst)
-      SpecializeAndLower.mkPutChannel(exp1, exp2, subst(innerExp1.tpe), subst(innerExp2.tpe), subst(eff), loc)
+      SpecializeAndLower.mkPutChannel(exp1, exp2, subst(innerExp1.tpe), subst(innerExp2.tpe), visitEff(eff, subst), loc)
 
     case TypedAst.Expr.SelectChannel(rules0, default0, tpe, eff, loc) =>
       // N.B.: Each rule's RAW substituted channel type is threaded alongside the visited `chan` expr,
@@ -707,13 +728,13 @@ private[monomorph2] object SpecializeAndLower {
       }
       val default = default0.map(visitExp(_, env0, subst))
       val t = visitType(tpe, subst)
-      SpecializeAndLower.mkSelectChannel(rules, default, t, subst(eff), loc)
+      SpecializeAndLower.mkSelectChannel(rules, default, t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.Spawn(exp1, exp2, tpe, eff, loc) =>
       val e1 = visitExp(exp1, env0, subst)
       val e2 = visitExp(exp2, env0, subst)
       val t = visitType(tpe, subst)
-      MonoAst.Expr.ApplyAtomic(AtomicOp.Spawn, List(e1, e2), t, subst(eff), loc)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Spawn, List(e1, e2), t, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.ParYield(frags, exp, tpe, eff, loc) =>
       // N.B.: Each fragment's RAW substituted type is threaded alongside the visited expr,
@@ -727,7 +748,7 @@ private[monomorph2] object SpecializeAndLower {
       }
       val e = visitExp(exp, curEnv, subst)
       val t = visitType(tpe, subst)
-      SpecializeAndLower.mkParYield(fs, e, t, subst(eff), loc)
+      SpecializeAndLower.mkParYield(fs, e, t, visitEff(eff, subst), loc)
   }
 
   /** Specializes and lowers the Datalog expression `exp0`. */
@@ -740,22 +761,22 @@ private[monomorph2] object SpecializeAndLower {
       val defn = lookupSym(Defs.Fixpoint.Solver.Rename, resultType)
       val predExps = mkList(pparams.map(pparam => mkPredSym(pparam.pred)), Types.Fixpoint.Ast.Shared.PredSym, loc)
       val argExps = predExps :: visitExp(exp, env0, subst) :: Nil
-      MonoAst.Expr.ApplyDef(defn, argExps, Types.Fixpoint.Solver.RenameType, resultType, subst(eff), loc)
+      MonoAst.Expr.ApplyDef(defn, argExps, Types.Fixpoint.Solver.RenameType, resultType, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.FixpointMerge(exp1, exp2, _, eff, loc) =>
       val resultType = Types.Fixpoint.Ast.Datalog.Datalog
       val defn = lookupSym(Defs.Fixpoint.Solver.Union, resultType)
       val argExps = visitExp(exp1, env0, subst) :: visitExp(exp2, env0, subst) :: Nil
-      MonoAst.Expr.ApplyDef(defn, argExps, Types.Fixpoint.Solver.MergeType, resultType, subst(eff), loc)
+      MonoAst.Expr.ApplyDef(defn, argExps, Types.Fixpoint.Solver.MergeType, resultType, visitEff(eff, subst), loc)
 
     case TypedAst.Expr.FixpointQueryWithProvenance(exps, select, withh, tpe0, eff, loc) =>
-      lowerQueryWithProvenance(exps, select, withh, subst(tpe0), subst(eff), loc, env0, subst)
+      lowerQueryWithProvenance(exps, select, withh, subst(tpe0), visitEff(eff, subst), loc, env0, subst)
 
     case TypedAst.Expr.FixpointQueryWithSelect(exps, queryExp, selects, _, _, pred, tpe, eff, loc) =>
-      lowerQueryWithSelect(exps, queryExp, selects.length, pred, subst(tpe), subst(eff), loc, env0, subst)
+      lowerQueryWithSelect(exps, queryExp, selects.length, pred, subst(tpe), visitEff(eff, subst), loc, env0, subst)
 
     case TypedAst.Expr.FixpointSolveWithProject(exps, optPreds, mode, _, eff, loc) =>
-      lowerSolveWithProject(exps, optPreds, mode, subst(eff), loc, env0, subst)
+      lowerSolveWithProject(exps, optPreds, mode, visitEff(eff, subst), loc, env0, subst)
 
     case TypedAst.Expr.FixpointInjectInto(exps, predsAndArities, _, _, loc) =>
       lowerInjectInto(exps, predsAndArities, loc, env0, subst)
@@ -1024,11 +1045,138 @@ private[monomorph2] object SpecializeAndLower {
   }
 
   /** Lowers the given `effect`. */
-  private[monomorph2] def lowerEffect(effect: TypedAst.Effect)(implicit tables: SpecializationTables): MonoAst.Effect = effect match {
-    case TypedAst.Effect(doc, ann, mod, sym, _, ops0, loc) =>
+  private[monomorph2] def lowerEffect(effect: TypedAst.Effect)(implicit tables: SpecializationTables, root: TypedAst.Root): MonoAst.Effect = effect match {
+    case TypedAst.Effect(doc, ann, mod, sym, _, _, ops0, loc) =>
       // TODO EFFECT-TPARAMS use tparams
       val ops = ops0.map(lowerOp)
       MonoAst.Effect(doc, ann, mod, sym, ops, loc)
+  }
+
+  /**
+    * Lowers the value type of the effect family `effect` to an enum with a case for every case of the family.
+    *
+    * The index of the family is erased: the enum has no type parameters.
+    */
+  private[monomorph2] def lowerEffectValue(effect: TypedAst.Effect)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): MonoAst.Enum = effect match {
+    case TypedAst.Effect(doc, _, mod, sym, _, cases0, _, loc) =>
+      val cases = cases0.zipWithIndex.map {
+        case (TypedAst.EffectCase(caseSym0, tpes0, caseLoc), ordinal) =>
+          val caseSym = EffectFamilies.valueCaseSym(caseSym0, ordinal)
+          (caseSym, MonoAst.Case(caseSym, tpes0.map(tpe => visitTypeSubstituted(MonomorphHelpers.groundType(tpe))), caseLoc))
+      }.toMap
+      MonoAst.Enum(doc, Annotations.Empty, mod, EffectFamilies.valueEnumSym(sym), Nil, cases, loc)
+  }
+
+  /**
+    * Specializes and lowers an `intercept` expression to a handler of the one operation of the effect family.
+    *
+    * {{{ intercept e with F { case r @ L(x), k => e1  case _ => e2 } }}}
+    *
+    * is lowered to
+    *
+    * {{{ run e with handler F { def op(v, k0) = match v { case L(x) => let r = v; let k = k0; e1  case _ => e2 } } }}}
+    *
+    * The named clauses come first, in their order, since a named clause takes precedence over a wildcard.
+    *
+    * A handler without a wildcard clause that does not name every case of the family gets the last rule
+    *
+    * {{{ case _ => k0(F.op(v)) }}}
+    *
+    * which raises the value again. A handler clause runs outside its handler, so the value goes to the next
+    * handler of the family, and the answer of that handler resumes the computation.
+    */
+  private def visitIntercept(exp: TypedAst.Expr, symUse: SymUse.EffSymUse, rules: List[TypedAst.InterceptRule], tpe: Type, eff0: Type, loc: SourceLocation, env0: Map[Symbol.VarSym, Symbol.VarSym], subst: StrictSubstitution)(implicit tables: SpecializationTables, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
+    val effect = root.effects(symUse.sym)
+    val op = effect.ops match {
+      case o :: Nil if o.spec.fparams.tail.isEmpty => o
+      case _ => throw InternalCompilerException(s"Unexpected effect family '${effect.sym}': expected one operation with one parameter.", loc)
+    }
+    val sloc = loc.asSynthetic
+
+    val e = visitExp(exp, env0, subst)
+    val t = visitType(tpe, subst)
+    val eff = visitEff(eff0, subst)
+    val valueTpe = EffectFamilies.valueType(effect.sym, sloc)
+    val opResTpe = visitTypeSubstituted(MonomorphHelpers.groundType(op.spec.retTpe))
+    val contTpe = Type.mkArrowWithEffect(opResTpe, eff, t, sloc)
+
+    // The parameters of the handler: the raised value and the resumption.
+    val valueSym = Symbol.freshVarSym("value", BoundBy.FormalParam, sloc)(RegionScope.Top, flix)
+    val contSym = Symbol.freshVarSym("k", BoundBy.FormalParam, sloc)(RegionScope.Top, flix)
+    val valueVar = MonoAst.Expr.Var(valueSym, valueTpe, sloc)
+    val contVar = MonoAst.Expr.Var(contSym, contTpe, sloc)
+
+    // The cases of the family, as cases of the enum of its value type.
+    val cases = effect.cases.zipWithIndex.map {
+      case (TypedAst.EffectCase(caseSym, tpes, _), ordinal) =>
+        caseSym -> (EffectFamilies.valueCaseSym(caseSym, ordinal), tpes.map(tpe => visitTypeSubstituted(MonomorphHelpers.groundType(tpe))))
+    }.toMap
+
+    /**
+      * Returns the body of a clause: the caught value and the resumption are bound to the parameters of the handler.
+      *
+      * The binders of the clause in `env1` are renamed with the body.
+      */
+    def mkBody(alias: Option[TypedAst.Binder], resumption: Option[TypedAst.Binder], body: TypedAst.Expr, env1: Map[Symbol.VarSym, Symbol.VarSym]): MonoAst.Expr = {
+      def mkLet(bnd: Option[TypedAst.Binder], e1: MonoAst.Expr, e2: MonoAst.Expr): MonoAst.Expr = bnd match {
+        case None => e2
+        case Some(TypedAst.Binder(sym, _)) => MonoAst.Expr.Let(env1(sym), e1, e2, e2.tpe, e2.eff, Occur.Unknown, sloc)
+      }
+
+      mkLet(alias, valueVar, mkLet(resumption, contVar, visitExp(body, env0 ++ env1, subst)))
+    }
+
+    /** Returns fresh symbols for the binders `bnds`. */
+    def freshen(bnds: List[TypedAst.Binder]): Map[Symbol.VarSym, Symbol.VarSym] =
+      bnds.map(bnd => bnd.sym -> Symbol.freshVarSym(bnd.sym)).toMap
+
+    val namedRules = rules.collect {
+      case TypedAst.InterceptRule(TypedAst.InterceptPattern.Case(alias, caseUse, pats, patLoc), resumption, body, _) =>
+        val env1 = freshen(alias.toList ::: pats.flatten ::: resumption.toList)
+        val (caseSym, tpes) = cases(caseUse.sym)
+        val ps = ListOps.zip(pats, tpes).map {
+          case (Some(TypedAst.Binder(sym, bndTpe)), _) => MonoAst.Pattern.Var(env1(sym), visitType(bndTpe, subst), Occur.Unknown, patLoc)
+          case (None, payloadTpe) => MonoAst.Pattern.Wild(payloadTpe, patLoc)
+        }
+        val p = MonoAst.Pattern.Tag(SymUse.CaseSymUse(caseSym, caseUse.loc), ps, valueTpe, patLoc)
+        MonoAst.MatchRule(p, None, mkBody(alias, resumption, body, env1))
+    }
+
+    val wildRule = rules.collectFirst {
+      case TypedAst.InterceptRule(TypedAst.InterceptPattern.Wild(alias, patLoc), resumption, body, _) =>
+        val env1 = freshen(alias.toList ::: resumption.toList)
+        MonoAst.MatchRule(MonoAst.Pattern.Wild(valueTpe, patLoc), None, mkBody(alias, resumption, body, env1))
+    }
+
+    /** The rule that raises a value that no clause names again. */
+    def forwardRule: MonoAst.MatchRule = {
+      val famEff = Type.Cst(TypeConstructor.Effect(effect.sym, Kind.Eff), sloc)
+      val body = if (op.spec.retTpe.typeConstructor.contains(TypeConstructor.Void)) {
+        // An operation without a result never resumes: the raise has the type of the handler.
+        MonoAst.Expr.ApplyOp(op.sym, List(valueVar), t, famEff, sloc)
+      } else {
+        val raise = MonoAst.Expr.ApplyOp(op.sym, List(valueVar), opResTpe, famEff, sloc)
+        MonoAst.Expr.ApplyClo(contVar, raise, t, Type.mkUnion(famEff, eff, sloc), sloc)
+      }
+      MonoAst.MatchRule(MonoAst.Pattern.Wild(valueTpe, sloc), None, body)
+    }
+
+    val namedCases = rules.collect {
+      case TypedAst.InterceptRule(TypedAst.InterceptPattern.Case(_, caseUse, _, _), _, _, _) => caseUse.sym
+    }.toSet
+    val isTotal = namedRules.nonEmpty && effect.cases.forall(c => namedCases.contains(c.sym))
+    val lastRule = wildRule match {
+      case Some(rule) => List(rule)
+      case None if isTotal => Nil
+      case None => List(forwardRule)
+    }
+
+    val matchRules = namedRules ::: lastRule
+    val matchEff = Type.mkUnion(matchRules.map(_.exp.eff), sloc)
+    val matchExp = MonoAst.Expr.Match(valueVar, matchRules, t, matchEff, sloc)
+    val fparams = Nel(MonoAst.FormalParam(valueSym, valueTpe, Occur.Unknown, sloc), List(MonoAst.FormalParam(contSym, contTpe, Occur.Unknown, sloc)))
+    val rule = MonoAst.HandlerRule(SymUse.OpSymUse(op.sym, sloc), fparams, matchExp)
+    MonoAst.Expr.RunWith(e, symUse, List(rule), t, eff, loc)
   }
 
   /** Lowers the given struct `struct0`. */
@@ -1042,14 +1190,14 @@ private[monomorph2] object SpecializeAndLower {
   }
 
   /** Lowers the given `op`. */
-  private def lowerOp(op: TypedAst.Op)(implicit tables: SpecializationTables): MonoAst.Op = op match {
+  private def lowerOp(op: TypedAst.Op)(implicit tables: SpecializationTables, root: TypedAst.Root): MonoAst.Op = op match {
     case TypedAst.Op(sym, spec0, loc) =>
       val spec = lowerSpec(spec0)
       MonoAst.Op(sym, spec, loc)
   }
 
   /** Lowers the given `spec0`. */
-  private def lowerSpec(spec0: TypedAst.Spec)(implicit tables: SpecializationTables): MonoAst.Spec = spec0 match {
+  private def lowerSpec(spec0: TypedAst.Spec)(implicit tables: SpecializationTables, root: TypedAst.Root): MonoAst.Spec = spec0 match {
     case TypedAst.Spec(doc, ann, mod, _, fparams0, declaredScheme, retTpe, eff, _, _) =>
       val fs = fparams0.map(lowerFormalParam).map(Specialize.rewriteFormalParam)
       val fType = visitTypeSubstituted(declaredScheme.base)
@@ -2286,7 +2434,7 @@ private[monomorph2] object SpecializeAndLower {
 
         // Put everything together.
         val argExps = mkPredSym(pred) :: visitExp(exp, env0, subst) :: Nil
-        MonoAst.Expr.ApplyDef(sym, argExps, Specialize.rewriteEnumStructType(defTpe), Types.Fixpoint.Ast.Datalog.Datalog, subst(exp.eff), loc)
+        MonoAst.Expr.ApplyDef(sym, argExps, Specialize.rewriteEnumStructType(defTpe), Types.Fixpoint.Ast.Datalog.Datalog, visitEff(exp.eff, subst), loc)
     }
     mergeExps(loweredExps, loc)
 

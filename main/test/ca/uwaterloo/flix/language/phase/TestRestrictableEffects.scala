@@ -1949,4 +1949,92 @@ class TestRestrictableEffects extends AnyFunSuite with TestUtils {
     expectError[RedundancyError.UnusedVarSym](checkWithPrelude(input))
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // The operation of a family: exactly one, with one parameter of the value type.
+  // ---------------------------------------------------------------------------------------------
+
+  test("Operation.01") {
+    // The operation may return a value.
+    val input =
+      """
+        |eff Ask[i] {
+        |    closed enum Query[i] { case Name  case Age }
+        |    def ask(q: Query[i]): Int32
+        |}
+      """.stripMargin
+    expectSuccess(checkWithPrelude(input))
+  }
+
+  test("Operation.Sad.01") {
+    // A family without an operation.
+    val input =
+      """
+        |eff Ask[i] {
+        |    closed enum Query[i] { case Name  case Age }
+        |}
+      """.stripMargin
+    expectError[KindError.IllegalEffectFamilyOperation](checkWithPrelude(input))
+  }
+
+  test("Operation.Sad.02") {
+    // A family with two operations.
+    val input =
+      """
+        |eff Ask[i] {
+        |    closed enum Query[i] { case Name  case Age }
+        |    def ask(q: Query[i]): Int32
+        |    def tell(q: Query[i]): Unit
+        |}
+      """.stripMargin
+    expectError[KindError.IllegalEffectFamilyOperation](checkWithPrelude(input))
+  }
+
+  test("Operation.Sad.03") {
+    // An operation without a parameter.
+    val input =
+      """
+        |eff Ask[i] {
+        |    closed enum Query[i] { case Name  case Age }
+        |    def ask(): Int32
+        |}
+      """.stripMargin
+    expectError[KindError.IllegalEffectFamilyOperation](checkWithPrelude(input))
+  }
+
+  test("Operation.Sad.04") {
+    // An operation with a second parameter.
+    val input =
+      """
+        |eff Ask[i] {
+        |    closed enum Query[i] { case Name  case Age }
+        |    def ask(q: Query[i], default: Int32): Int32
+        |}
+      """.stripMargin
+    expectError[KindError.IllegalEffectFamilyOperation](checkWithPrelude(input))
+  }
+
+  test("Operation.Sad.05") {
+    // An operation that does not take a value of the family.
+    val input =
+      """
+        |eff Ask[i] {
+        |    closed enum Query[i] { case Name  case Age }
+        |    def ask(q: String): Int32
+        |}
+      """.stripMargin
+    expectError[KindError.IllegalEffectFamilyOperation](checkWithPrelude(input))
+  }
+
+  test("Operation.Sad.06") {
+    // An operation that takes a value at a fixed index, not at the index of the family.
+    val input =
+      """
+        |eff Ask[i] {
+        |    closed enum Query[i] { case Name  case Age }
+        |    def ask(q: Query[Name]): Int32
+        |}
+      """.stripMargin
+    expectError[KindError.IllegalEffectFamilyOperation](checkWithPrelude(input))
+  }
+
 }

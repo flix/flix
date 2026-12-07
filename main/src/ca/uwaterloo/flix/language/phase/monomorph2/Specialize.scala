@@ -166,7 +166,9 @@ private[monomorph2] object Specialize {
         // declaredScheme.base needs the same canonicalization as fparams/retTpe/eff because
         // enumTable/structTable lookups are keyed on canonicalized types.
         val canonScheme = declaredScheme.copy(base = MonomorphHelpers.groundType(declaredScheme.base))
-        val spec = TypedAst.Spec(doc, ann, mod, tparams, fparams, canonScheme, MonomorphHelpers.groundType(retTpe), MonomorphHelpers.groundType(eff), tconstrs, econstrs)
+        // The operation of an effect family has the family as its effect: the index is erased with the parameters.
+        val opEff = if (sym.eff.isFamily) Type.Cst(TypeConstructor.Effect(sym.eff, Kind.Eff), eff.loc) else MonomorphHelpers.groundType(eff)
+        val spec = TypedAst.Spec(doc, ann, mod, tparams, fparams, canonScheme, MonomorphHelpers.groundType(retTpe), opEff, tconstrs, econstrs)
         TypedAst.Op(sym, spec, loc)
     }
 
@@ -482,14 +484,21 @@ private[monomorph2] object Specialize {
       }.toMap
 
     val effects = ParOps.parMapValues(root.effects) {
-      case TypedAst.Effect(doc, ann, mod, sym, targs, ops0, loc) =>
+      case TypedAst.Effect(doc, ann, mod, sym, targs, cases, ops0, loc) =>
         val ops = ops0.map(visitEffectOp)
-        SpecializeAndLower.lowerEffect(TypedAst.Effect(doc, ann, mod, sym, targs, ops, loc))
+        SpecializeAndLower.lowerEffect(TypedAst.Effect(doc, ann, mod, sym, targs, cases, ops, loc))
+    }
+
+    // The value type of an effect family is an enum from here on.
+    val effectValueEnums = root.effects.collect {
+      case (sym, effect) if sym.isFamily =>
+        val enum0 = SpecializeAndLower.lowerEffectValue(effect)
+        enum0.sym -> enum0
     }
 
     MonoAst.Root(
       nonParametricDefs ++ specializedDefs,
-      nonParametricEnums ++ specializedEnums ++ specializedRestrictableEnums,
+      nonParametricEnums ++ specializedEnums ++ specializedRestrictableEnums ++ effectValueEnums,
       nonParametricStructs ++ specializedStructs,
       effects,
       root.mainEntryPoint,

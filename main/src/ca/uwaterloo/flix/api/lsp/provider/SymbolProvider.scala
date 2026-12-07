@@ -200,7 +200,7 @@ object SymbolProvider {
     * Returns an Interface SymbolInformation from an Effect node.
     */
   private def mkEffectWorkspaceSymbol(effect: TypedAst.Effect): List[WorkspaceSymbol] = effect match {
-    case TypedAst.Effect(_, _, _, sym, _, ops, _) =>
+    case TypedAst.Effect(_, _, _, sym, _, _, ops, _) =>
       ops.map(mkOpWorkspaceSymbol) :+ WorkspaceSymbol(
         sym.name, SymbolKind.Interface, Nil, None, Location.from(sym.loc))
   }
@@ -210,7 +210,7 @@ object SymbolProvider {
     * It navigates the AST and adds Sig and TypeParam of c and as children DocumentSymbols.
     */
   private def mkEffectDocumentSymbol(c: TypedAst.Effect): DocumentSymbol = c match {
-    case TypedAst.Effect(doc, _, _, sym, tparams, ops, _) => DocumentSymbol(
+    case TypedAst.Effect(doc, _, _, sym, tparams, _, ops, _) => DocumentSymbol(
       sym.name,
       Some(doc.text),
       SymbolKind.Interface,

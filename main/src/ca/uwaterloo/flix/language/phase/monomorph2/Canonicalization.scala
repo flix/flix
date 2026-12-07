@@ -11,6 +11,7 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.*
 import ca.uwaterloo.flix.language.ast.shared.RegionScope
 import ca.uwaterloo.flix.language.phase.typer.{Progress, TypeReduction2}
+import ca.uwaterloo.flix.language.phase.monomorph.EffectFamilies
 import ca.uwaterloo.flix.util.InternalCompilerException
 import ca.uwaterloo.flix.util.collection.CofiniteSet
 
@@ -26,7 +27,11 @@ import scala.collection.immutable.SortedSet
 private[monomorph2] object Canonicalization {
 
   /** Puts the effect formula `eff` into canonical form. */
-  private[monomorph2] def canonicalEffect(eff: Type): Type = coSetToType(evalEff(eff), eff.loc)
+  private[monomorph2] def canonicalEffect(eff: Type)(implicit root: TypedAst.Root): Type =
+    if (root.hasEffectFamilies && EffectFamilies.mentionsFamily(eff))
+      EffectFamilies.canonicalEffect(eff)
+    else
+      coSetToType(evalEff(eff), eff.loc)
 
   /**
     * Evaluates the effect formula `eff` to a set of atomic effects.
@@ -79,7 +84,7 @@ private[monomorph2] object Canonicalization {
     * N.B. If `isGround` and the result has effect kind, it is further canonicalized via
     * [[canonicalEffect]].
     */
-  private[monomorph2] def normalizeApply(normalize: Type => Type, app: Type.Apply, isGround: Boolean): Type = {
+  private[monomorph2] def normalizeApply(normalize: Type => Type, app: Type.Apply, isGround: Boolean)(implicit root: TypedAst.Root): Type = {
     val Type.Apply(tpe1, tpe2, loc) = app
     val nt1 = normalize(tpe1)
     val nt2 = normalize(tpe2)
@@ -87,6 +92,13 @@ private[monomorph2] object Canonicalization {
     // and the applied kind is computed from nt1.kind alone, so this avoids a throwaway Type.Apply.
     (nt1, nt2) match {
       case _ if isGround && (nt1.kind match { case Kind.Arrow(_, k) => k == Kind.Eff; case _ => false }) => canonicalEffect(Type.Apply(nt1, nt2, loc))
+      // The value type of an effect family is the enum it is lowered to: the tables are keyed by ground types,
+      // and a key must not depend on an index.
+      case (Type.Cst(TypeConstructor.EffectValue(fam), cstLoc), _) if isGround => EffectFamilies.valueType(fam, cstLoc)
+
+      // Index equations of effect families: a ground index is the list of its cases, in order.
+      case (x, y) if isGround && root.hasEffectFamilies && EffectFamilies.isIndexOperator(x) => EffectFamilies.canonicalIndex(Type.Apply(x, y, loc))
+
       case (Type.Cst(TypeConstructor.Complement, _), y) => Type.mkComplement(y, loc)
       case (Type.Apply(Type.Cst(TypeConstructor.Union, _), x, _), y) => Type.mkUnion(x, y, loc)
       case (Type.Apply(Type.Cst(TypeConstructor.Intersection, _), x, _), y) => Type.mkIntersection(x, y, loc)

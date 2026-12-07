@@ -227,7 +227,7 @@ object Visitor {
   }
 
   private def visitEffect(eff: Effect)(implicit a: Acceptor, c: Consumer): Unit = {
-    val Effect(_, ann, _, _, tparams, ops, loc) = eff
+    val Effect(_, ann, _, _, tparams, _, ops, loc) = eff
     if (!a.accept(loc)) {
       return
     }

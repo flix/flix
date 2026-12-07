@@ -129,11 +129,23 @@ object Specialization {
   protected[monomorph] case class StrictSubstitution(s: Substitution) {
 
     /**
+      * Applies `this` substitution to the given type `tpe`, returning a normalized type without indices
+      * of effect families.
+      *
+      * This is the type of everything in a specialized definition.
+      */
+    def apply(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type =
+      eraseIndices(withIndices(tpe0))
+
+    /**
       * Applies `this` substitution to the given type `tpe`, returning a normalized type.
+      *
+      * The indices of effect families are kept, in a canonical form. A definition must be looked up
+      * by such a type: its declared type has indices, and they do not unify with an erased type.
       *
       * Performance Note: We are on a hot path. We take extra care to avoid redundant type objects.
       */
-    def apply(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = tpe0 match {
+    def withIndices(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = tpe0 match {
       case v@Type.Var(sym, _) => s.m.get(sym) match {
         case None =>
           // Variable unbound. Use the default type.
@@ -151,14 +163,14 @@ object Specialization {
         cst
 
       case app@Type.Apply(_, _, _) =>
-        normalizeApply(apply, app, isGround = true)
+        normalizeApply(withIndices, app, isGround = true)
 
       case Type.Alias(_, _, t, _) =>
         // Remove the Alias and continue.
-        apply(t)
+        withIndices(t)
 
       case Type.AssocType(symUse, arg0, kind, loc) =>
-        val arg = apply(arg0)
+        val arg = withIndices(arg0)
         val assoc = Type.AssocType(symUse, arg, kind, loc)
         val reducedType = reduceAssocType(assoc)
         // `reducedType` is ground, but might need normalization.
@@ -315,7 +327,7 @@ object Specialization {
   /** Performs monomorphization of the given AST `root`. */
   def run(root: TypedAst.Root)(implicit flix: Flix): MonoAst.Root = flix.phase("Monomorpher") {
     // The heap effects are `IO` from here on, including those in the definitions of associated effects.
-    implicit val r: TypedAst.Root = root.copy(eqEnv = root.eqEnv.mapDefs(Type.eraseHeapEffects))
+    implicit val r: TypedAst.Root = visitEffectCases(root.copy(eqEnv = root.eqEnv.mapDefs(Type.eraseHeapEffects)))
     implicit val is: Map[(Symbol.TraitSym, TypeConstructor), Instance] = mkInstanceMap(root.instances)
     implicit val ctx: Context = new Context()
 
@@ -352,11 +364,18 @@ object Specialization {
       }
     }
 
-    val effects = ParOps.parMapValues(root.effects) {
-      case TypedAst.Effect(doc, ann, mod, sym, targs, ops0, loc) =>
+    val effects = ParOps.parMapValues(r.effects) {
+      case TypedAst.Effect(doc, ann, mod, sym, targs, cases, ops0, loc) =>
         val ops = ops0.map(visitEffectOp)
-        val specializedEffect = TypedAst.Effect(doc, ann, mod, sym, targs, ops, loc)
+        val specializedEffect = TypedAst.Effect(doc, ann, mod, sym, targs, cases, ops, loc)
         Lowering.lowerEffect(specializedEffect)
+    }
+
+    // The value type of an effect family is an enum from here on.
+    val effectValueEnums = r.effects.collect {
+      case (sym, effect) if sym.isFamily =>
+        val enum0 = Lowering.lowerEffectValue(effect)
+        enum0.sym -> enum0
     }
 
     val enums = ParOps.parMapValues(root.enums) {
@@ -385,7 +404,7 @@ object Specialization {
 
     val newEnums = enums ++ restrictableEnums.map {
       case (_, v) => v.sym -> v
-    }
+    } ++ effectValueEnums
 
     MonoAst.Root(
       ctx.getSpecializedDefs,
@@ -434,6 +453,22 @@ object Specialization {
     case TypedAst.TypeParam(name, sym, loc) => TypedAst.TypeParam(name, sym, loc)
   }
 
+  /** Returns `root0` with the payload types of the cases of every effect family simplified. */
+  private def visitEffectCases(root0: TypedAst.Root)(implicit flix: Flix): TypedAst.Root = {
+    if (!root0.hasEffectFamilies) {
+      return root0
+    }
+    val effects = MapOps.mapValues(root0.effects) {
+      case effect if effect.cases.isEmpty => effect
+      case effect =>
+        val cases = effect.cases.map {
+          case TypedAst.EffectCase(sym, tpes, loc) => TypedAst.EffectCase(sym, tpes.map(simplify(_, isGround = false)(root0, flix)), loc)
+        }
+        effect.copy(cases = cases)
+    }
+    root0.copy(effects = effects)
+  }
+
   /** Converts `op`, simplifying its type. */
   private def visitEffectOp(op: TypedAst.Op)(implicit root: TypedAst.Root, flix: Flix): TypedAst.Op =
     op match {
@@ -447,7 +482,9 @@ object Specialization {
         // `tparams` and `tconstrs` are ignored by `monomorph.Lowering`.
         // They are solely passed to adhere to the `TypedAst.spec`.
         // For `declaredScheme` we are only interested in the `base` attribute.
-        val spec = TypedAst.Spec(doc, ann, mod, tparams, fparams, declaredScheme, StrictSubstitution.empty(retTpe), StrictSubstitution.empty(eff), tconstrs, econstrs)
+        // The operation of an effect family has the family as its effect: the index is erased with the parameters.
+        val opEff = if (sym.eff.isFamily) Type.Cst(TypeConstructor.Effect(sym.eff, Kind.Eff), eff.loc) else StrictSubstitution.empty(eff)
+        val spec = TypedAst.Spec(doc, ann, mod, tparams, fparams, declaredScheme, StrictSubstitution.empty(retTpe), opEff, tconstrs, econstrs)
         TypedAst.Op(sym, spec, loc)
     }
 
@@ -654,8 +691,30 @@ object Specialization {
       val t = subst(tpe)
       Expr.Handler(symUse0, rules, bodyT, bodyE, handledE, t, loc0)
 
-    case Expr.Intercept(_, _, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case Expr.Intercept(exp, symUse, rules0, tpe, eff, loc0) =>
+      val e = specializeExp(exp, env0, subst)
+      val rules = rules0.map {
+        case TypedAst.InterceptRule(pat0, resumption0, body, loc) =>
+          // The binders of a clause: the caught value, the payload and the resumption.
+          val env1 = mutable.Map.empty[Symbol.VarSym, Symbol.VarSym]
+
+          def visitBinder(bnd: Binder): Binder = {
+            val freshSym = Symbol.freshVarSym(bnd.sym)
+            env1 += (bnd.sym -> freshSym)
+            Binder(freshSym, subst(bnd.tpe))
+          }
+
+          val pat = pat0 match {
+            case TypedAst.InterceptPattern.Case(alias, caseUse, pats, patLoc) =>
+              TypedAst.InterceptPattern.Case(alias.map(visitBinder), caseUse, pats.map(_.map(visitBinder)), patLoc)
+            case TypedAst.InterceptPattern.Wild(alias, patLoc) =>
+              TypedAst.InterceptPattern.Wild(alias.map(visitBinder), patLoc)
+          }
+          val resumption = resumption0.map(visitBinder)
+          val b = specializeExp(body, env0 ++ env1, subst)
+          TypedAst.InterceptRule(pat, resumption, b, loc)
+      }
+      Expr.Intercept(e, symUse, rules, subst(tpe), subst(eff), loc0)
 
     case Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
       val e1 = specializeExp(exp1, env0, subst)
@@ -682,10 +741,10 @@ object Specialization {
       Expr.ApplyClo(e1, e2, subst(tpe), subst(eff), pos, loc)
 
     case Expr.ApplyDef(symUse, exps, targs, itpe, tpe, eff, pos, loc) =>
-      val it = subst(itpe)
+      val it = subst.withIndices(itpe)
       val newSym = specializeDefnSym(symUse.sym, it)
       val es = exps.map(specializeExp(_, env0, subst))
-      Expr.ApplyDef(DefSymUse(newSym, symUse.loc), es, targs, it, subst(tpe), subst(eff), pos, loc)
+      Expr.ApplyDef(DefSymUse(newSym, symUse.loc), es, targs, eraseIndices(it), subst(tpe), subst(eff), pos, loc)
 
     case Expr.ApplyLocalDef(symUse, exps, arrowTpe, tpe, eff, pos, loc) =>
       val newSym = env0(symUse.sym)
@@ -700,14 +759,14 @@ object Specialization {
       Expr.ApplyOp(sym, es, subst(tpe), subst(eff), pos, loc)
 
     case Expr.ApplySig(symUse, exps, _, targs, itpe, tpe, eff, pos, loc) =>
-      val it = subst(itpe)
+      val it = subst.withIndices(itpe)
       val defn = resolveSigSym(symUse.sym, it)
       val es = exps.map(specializeExp(_, env0, subst))
       val t = subst(tpe)
       val ef = subst(eff)
       applyPrimitive(defn, es, t, ef, loc).getOrElse {
         val newSym = specializeDefCallsite(defn, it)
-        Expr.ApplyDef(DefSymUse(newSym, symUse.loc), es, targs, it, t, ef, pos, loc)
+        Expr.ApplyDef(DefSymUse(newSym, symUse.loc), es, targs, eraseIndices(it), t, ef, pos, loc)
       }
   }
 
@@ -832,8 +891,10 @@ object Specialization {
 
   /** Specializes the data expression `exp0`: tags, tuples, records, arrays, structs, vectors and lazy values. */
   private def specializeDataExpr(exp0: Expr.DataExpr, env0: Map[Symbol.VarSym, Symbol.VarSym], subst: StrictSubstitution)(implicit ctx: Context, instances: Map[(Symbol.TraitSym, TypeConstructor), Instance], root: TypedAst.Root, flix: Flix): TypedAst.Expr = exp0 match {
-    case Expr.EffectCase(_, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case Expr.EffectCase(symUse, exps, tpe, eff, loc) =>
+      val es = exps.map(specializeExp(_, env0, subst))
+      val t = subst(tpe)
+      Expr.EffectCase(symUse, es, t, subst(eff), loc)
 
     case Expr.Tag(symUse, exps, tpe, eff, loc) =>
       val es = exps.map(specializeExp(_, env0, subst))
@@ -1453,11 +1514,14 @@ object Specialization {
     *                  then `normalize` should also normalize the type.
     */
   @inline
-  private def normalizeApply(normalize: Type => Type, app: Type.Apply, isGround: Boolean): Type = {
+  private def normalizeApply(normalize: Type => Type, app: Type.Apply, isGround: Boolean)(implicit root: TypedAst.Root): Type = {
     val Type.Apply(tpe1, tpe2, loc) = app
     (normalize(tpe1), normalize(tpe2)) match {
       // Simplify effect equations.
       case (x, y) if isGround && app.kind == Kind.Eff => canonicalEffect(Type.Apply(x, y, loc))
+
+      // Simplify index equations of effect families.
+      case (x, y) if isGround && root.hasEffectFamilies && EffectFamilies.isIndexOperator(x) => EffectFamilies.canonicalIndex(Type.Apply(x, y, loc))
       case (Type.Cst(TypeConstructor.Complement, _), y) => Type.mkComplement(y, loc)
       case (Type.Apply(Type.Cst(TypeConstructor.Union, _), x, _), y) => Type.mkUnion(x, y, loc)
       case (Type.Apply(Type.Cst(TypeConstructor.Intersection, _), x, _), y) => Type.mkIntersection(x, y, loc)
@@ -1491,8 +1555,20 @@ object Specialization {
   }
 
   /** Returns the canonical effect equivalent to `eff`. */
-  private def canonicalEffect(eff: Type): Type =
-    coSetToType(eval(eff), eff.loc)
+  private def canonicalEffect(eff: Type)(implicit root: TypedAst.Root): Type =
+    if (root.hasEffectFamilies && EffectFamilies.mentionsFamily(eff))
+      EffectFamilies.canonicalEffect(eff)
+    else
+      coSetToType(eval(eff), eff.loc)
+
+  /**
+    * Returns the normalized type `tpe` without indices of effect families.
+    *
+    * N.B.: `tpe` must be normalized.
+    */
+  private def eraseIndices(tpe: Type)(implicit root: TypedAst.Root): Type =
+    if (root.hasEffectFamilies) EffectFamilies.eraseIndices(tpe) else tpe
+
 
   /**
     * Evaluates `eff`.

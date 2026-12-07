@@ -40,7 +40,11 @@ object TypedAst {
                   eqEnv: EqualityEnv,
                   precedenceGraph: LabelledPrecedenceGraph,
                   dependencyGraph: DependencyGraph,
-                  tokens: Map[Source, Array[Token]])
+                  tokens: Map[Source, Array[Token]]) {
+
+    /** `true` if the program declares an effect family, i.e. an effect with cases. */
+    val hasEffectFamilies: Boolean = effects.keysIterator.exists(_.isFamily)
+  }
 
   sealed trait Decl {
     val ann: Annotations
@@ -77,7 +81,10 @@ object TypedAst {
   // TODO ASSOC-TYPES can probably be combined with KindedAst.AssocTypeSig
   case class AssocTypeDef(doc: Doc, mod: Modifiers, symUse: AssocTypeSymUse, arg: Type, tpe: Type, loc: SourceLocation)
 
-  case class Effect(doc: Doc, ann: Annotations, mod: Modifiers, sym: Symbol.EffSym, tparams: List[TypeParam], ops: List[Op], loc: SourceLocation) extends Decl
+  case class Effect(doc: Doc, ann: Annotations, mod: Modifiers, sym: Symbol.EffSym, tparams: List[TypeParam], cases: List[EffectCase], ops: List[Op], loc: SourceLocation) extends Decl
+
+  /** A case of an effect family, with the types of its payload. */
+  case class EffectCase(sym: Symbol.EffCaseSym, tpes: List[Type], loc: SourceLocation)
 
   case class Op(sym: Symbol.OpSym, spec: Spec, loc: SourceLocation)
 

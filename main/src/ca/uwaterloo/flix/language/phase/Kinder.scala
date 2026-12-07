@@ -279,7 +279,31 @@ object Kinder {
       val targs = tparams.map(tparam => Type.Var(tparam.sym, tparam.loc.asSynthetic))
       val tpe = Type.mkApply(Type.Cst(TypeConstructor.Effect(sym, declKinds.effectKinds(sym)), sym.loc.asSynthetic), targs, sym.loc.asSynthetic)
       val ops = ops0.map(visitOp(_, tparams, tpe, kenv, root))
+      if (isFamily) {
+        checkEffectFamilyOperation(sym, tparams, ops)
+      }
       KindedAst.Effect(doc, ann, mod, sym, tparams, cases, ops, loc)
+  }
+
+  /**
+    * Reports an error unless the effect family `sym` has exactly one operation, and that operation takes exactly
+    * one argument: a value of the family at the index of the family.
+    *
+    * A handler of the family dispatches on that value, and the backend lowers a handler to that one operation.
+    */
+  private def checkEffectFamilyOperation(sym: Symbol.EffSym, tparams: List[KindedAst.TypeParam], ops: List[KindedAst.Op])(implicit sctx: SharedContext): Unit = {
+    def isValueAtIndex(tpe: Type): Boolean = (Type.eraseAliases(tpe), tparams) match {
+      case (Type.Apply(Type.Cst(TypeConstructor.EffectValue(fam), _), Type.Var(idx, _), _), tparam :: Nil) => fam == sym && idx == tparam.sym
+      case _ => false
+    }
+
+    ops match {
+      case op :: Nil => op.spec.fparams.toList match {
+        case fparam :: Nil if isValueAtIndex(fparam.tpe) => // OK
+        case _ => sctx.errors.add(KindError.IllegalEffectFamilyOperation(sym, op.sym.loc))
+      }
+      case _ => sctx.errors.add(KindError.IllegalEffectFamilyOperation(sym, sym.loc))
+    }
   }
 
   /**

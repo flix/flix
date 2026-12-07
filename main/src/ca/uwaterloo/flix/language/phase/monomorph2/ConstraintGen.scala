@@ -104,6 +104,14 @@ private[monomorph2] object ConstraintGen {
       }
     }
 
+    // The payload types of the cases of the effect families. The index is not a parameter: it is erased.
+    ParOps.parMap(root.effects.values.flatMap(_.cases)) { caze =>
+      implicit val tparamEnv: TypeParamEnv = TypeParamEnv(Map.empty)
+      for (tpe <- caze.tpes) {
+        visitType(MonomorphHelpers.groundType(tpe))
+      }
+    }
+
     ParOps.parMap(root.effects.values.flatMap(_.ops)) { op =>
       val defnSym = new Symbol.DefnSym(None, op.sym.namespace, op.sym.name, op.sym.loc)
       val mvar = MonoVar.Def(defnSym)
@@ -480,11 +488,16 @@ private[monomorph2] object ConstraintGen {
         visitExp(rule.exp)
       }
 
-    case Expr.EffectCase(_, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case Expr.EffectCase(_, exps, _, _, _) =>
+      for (exp <- exps) {
+        visitExp(exp)
+      }
 
-    case Expr.Intercept(_, _, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case Expr.Intercept(exp, _, rules, _, _, _) =>
+      visitExp(exp)
+      for (rule <- rules) {
+        visitExp(rule.exp)
+      }
 
     case Expr.RunWith(exp1, exp2, _, _, _) =>
       visitExp(exp1)

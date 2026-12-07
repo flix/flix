@@ -14,8 +14,8 @@ import ca.uwaterloo.flix.language.ast.MonoAst.{DefContext, Occur}
 import ca.uwaterloo.flix.language.ast.ops.TypedAstOps
 import ca.uwaterloo.flix.language.ast.TypedAst.ApplyPosition
 import ca.uwaterloo.flix.language.ast.jvm.JavaMethod
-import ca.uwaterloo.flix.language.ast.shared.{BoundBy, Constant, Decreasing, Denotation, Fixity, JClass, JConstructor, JField, JMethod, Mutability, Polarity, PredicateAndArity, RegionScope, SolveMode, SymUse, TypeSource}
-import ca.uwaterloo.flix.language.ast.{AtomicOp, MonoAst, Name, SemanticOp, SourceLocation, Symbol, Type, TypeConstructor, TypedAst}
+import ca.uwaterloo.flix.language.ast.shared.{Annotations, BoundBy, Constant, Decreasing, Denotation, Fixity, JClass, JConstructor, JField, JMethod, Mutability, Polarity, PredicateAndArity, RegionScope, SolveMode, SymUse, TypeSource}
+import ca.uwaterloo.flix.language.ast.{AtomicOp, Kind, MonoAst, Name, SemanticOp, SourceLocation, Symbol, Type, TypeConstructor, TypedAst}
 import ca.uwaterloo.flix.language.jvm.{ClassDescs, JavaMemberResolver}
 import ca.uwaterloo.flix.language.phase.monomorph.Specialization.Context
 import ca.uwaterloo.flix.language.phase.monomorph.Symbols.{Defs, Enums, Types}
@@ -66,6 +66,10 @@ object Lowering {
     case Type.Apply(Type.Cst(TypeConstructor.Receiver, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
+
+    // The value type of an effect family is an enum. Its index is erased.
+    case Type.Apply(Type.Cst(TypeConstructor.EffectValue(fam), loc), _, _) =>
+      EffectFamilies.valueType(fam, loc)
 
     case Type.Apply(tpe1, tpe2, loc) =>
       val t1 = lowerType(tpe1)
@@ -152,10 +156,25 @@ object Lowering {
     * Lowers the given `effect`.
     */
   protected[monomorph] def lowerEffect(effect: TypedAst.Effect): MonoAst.Effect = effect match {
-    case TypedAst.Effect(doc, ann, mod, sym, _, ops0, loc) =>
+    case TypedAst.Effect(doc, ann, mod, sym, _, _, ops0, loc) =>
       // TODO EFFECT-TPARAMS use tparams
       val ops = ops0.map(lowerOp)
       MonoAst.Effect(doc, ann, mod, sym, ops, loc)
+  }
+
+  /**
+    * Lowers the value type of the effect family `effect` to an enum with a case for every case of the family.
+    *
+    * The index of the family is erased: the enum has no type parameters.
+    */
+  protected[monomorph] def lowerEffectValue(effect: TypedAst.Effect): MonoAst.Enum = effect match {
+    case TypedAst.Effect(doc, _, mod, sym, _, cases0, _, loc) =>
+      val cases = cases0.zipWithIndex.map {
+        case (TypedAst.EffectCase(caseSym0, tpes0, caseLoc), ordinal) =>
+          val caseSym = EffectFamilies.valueCaseSym(caseSym0, ordinal)
+          (caseSym, MonoAst.Case(caseSym, tpes0.map(lowerType), caseLoc))
+      }.toMap
+      MonoAst.Enum(doc, Annotations.Empty, mod, EffectFamilies.valueEnumSym(sym), Nil, cases, loc)
   }
 
   /**
@@ -354,8 +373,8 @@ object Lowering {
       val param = MonoAst.FormalParam(bodySym, bodyThunkType, Occur.Unknown, loc.asSynthetic)
       MonoAst.Expr.Lambda(param, RunWith, t, loc)
 
-    case TypedAst.Expr.Intercept(_, _, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case TypedAst.Expr.Intercept(exp, symUse, rules, tpe, eff, loc) =>
+      lowerIntercept(exp, symUse, rules, tpe, eff, loc)
 
     case TypedAst.Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
       // run exp1 with exp2
@@ -409,8 +428,13 @@ object Lowering {
 
   /** Lowers the data expression `exp0`: tags, tuples, records, arrays, structs, vectors and lazy values. */
   private def lowerDataExpr(exp0: TypedAst.Expr.DataExpr)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = exp0 match {
-    case TypedAst.Expr.EffectCase(_, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case TypedAst.Expr.EffectCase(symUse, exps, tpe, eff, loc) =>
+      // A case of an effect family is a tag of the enum of its value type.
+      val ordinal = root.effects(symUse.sym.eff).cases.indexWhere(_.sym == symUse.sym)
+      val caseSym = EffectFamilies.valueCaseSym(symUse.sym, ordinal)
+      val es = exps.map(lowerExp)
+      val t = lowerType(tpe)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.Tag(caseSym), es, t, eff, loc)
 
     case TypedAst.Expr.Tag(symUse, exps, tpe, eff, loc) =>
       val es = exps.map(lowerExp)
@@ -1029,6 +1053,106 @@ object Lowering {
     val handlerDefSymUse = SymUse.DefSymUse(defnSym, expLoc)
     val handlerCall = TypedAst.Expr.ApplyDef(handlerDefSymUse, List(innerLambda), List(innerLambda.tpe), handlerArrowType, defn.spec.retTpe, eff, ApplyPosition.NonTail, expLoc)
     defn.copy(spec = spec, exp = handlerCall)
+  }
+
+  /**
+    * Lowers an `intercept` expression to a handler of the one operation of the effect family.
+    *
+    * {{{ intercept e with F { case r @ L(x), k => e1  case _ => e2 } }}}
+    *
+    * is lowered to
+    *
+    * {{{ run e with handler F { def op(v, k0) = match v { case L(x) => let r = v; let k = k0; e1  case _ => e2 } } }}}
+    *
+    * The named clauses come first, in their order, since a named clause takes precedence over a wildcard.
+    *
+    * A handler without a wildcard clause that does not name every case of the family gets the last rule
+    *
+    * {{{ case _ => k0(F.op(v)) }}}
+    *
+    * which raises the value again. A handler clause runs outside its handler, so the value goes to the next
+    * handler of the family, and the answer of that handler resumes the computation.
+    */
+  private def lowerIntercept(exp: TypedAst.Expr, symUse: SymUse.EffSymUse, rules: List[TypedAst.InterceptRule], tpe: Type, eff: Type, loc: SourceLocation)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
+    val effect = root.effects(symUse.sym)
+    val op = effect.ops match {
+      case o :: Nil if o.spec.fparams.tail.isEmpty => o
+      case _ => throw InternalCompilerException(s"Unexpected effect family '${effect.sym}': expected one operation with one parameter.", loc)
+    }
+    val sloc = loc.asSynthetic
+
+    val e = lowerExp(exp)
+    val t = lowerType(tpe)
+    val valueTpe = EffectFamilies.valueType(effect.sym, sloc)
+    val opResTpe = lowerType(op.spec.retTpe)
+    val contTpe = Type.mkArrowWithEffect(opResTpe, eff, t, sloc)
+
+    // The parameters of the handler: the raised value and the resumption.
+    val valueSym = Symbol.freshVarSym("value", BoundBy.FormalParam, sloc)(RegionScope.Top, flix)
+    val contSym = Symbol.freshVarSym("k", BoundBy.FormalParam, sloc)(RegionScope.Top, flix)
+    val valueVar = MonoAst.Expr.Var(valueSym, valueTpe, sloc)
+    val contVar = MonoAst.Expr.Var(contSym, contTpe, sloc)
+
+    // The cases of the family, as cases of the enum of its value type.
+    val cases = effect.cases.zipWithIndex.map {
+      case (TypedAst.EffectCase(caseSym, tpes, _), ordinal) => caseSym -> (EffectFamilies.valueCaseSym(caseSym, ordinal), tpes.map(lowerType))
+    }.toMap
+
+    /** Binds the binder `bnd`, if any, to `e1` in `e2`. */
+    def mkLet(bnd: Option[TypedAst.Binder], e1: MonoAst.Expr, e2: MonoAst.Expr): MonoAst.Expr = bnd match {
+      case None => e2
+      case Some(TypedAst.Binder(sym, _)) => MonoAst.Expr.Let(sym, e1, e2, e2.tpe, e2.eff, Occur.Unknown, sloc)
+    }
+
+    /** Returns the body of a clause: the caught value and the resumption are bound to the parameters of the handler. */
+    def mkBody(alias: Option[TypedAst.Binder], resumption: Option[TypedAst.Binder], body: TypedAst.Expr): MonoAst.Expr =
+      mkLet(alias, valueVar, mkLet(resumption, contVar, lowerExp(body)))
+
+    val namedRules = rules.collect {
+      case TypedAst.InterceptRule(TypedAst.InterceptPattern.Case(alias, caseUse, pats, patLoc), resumption, body, _) =>
+        val (caseSym, tpes) = cases(caseUse.sym)
+        val ps = ListOps.zip(pats, tpes).map {
+          case (Some(TypedAst.Binder(sym, bndTpe)), _) => MonoAst.Pattern.Var(sym, lowerType(bndTpe), Occur.Unknown, patLoc)
+          case (None, payloadTpe) => MonoAst.Pattern.Wild(payloadTpe, patLoc)
+        }
+        val p = MonoAst.Pattern.Tag(SymUse.CaseSymUse(caseSym, caseUse.loc), ps, valueTpe, patLoc)
+        MonoAst.MatchRule(p, None, mkBody(alias, resumption, body))
+    }
+
+    val wildRule = rules.collectFirst {
+      case TypedAst.InterceptRule(TypedAst.InterceptPattern.Wild(alias, patLoc), resumption, body, _) =>
+        MonoAst.MatchRule(MonoAst.Pattern.Wild(valueTpe, patLoc), None, mkBody(alias, resumption, body))
+    }
+
+    /** The rule that raises a value that no clause names again. */
+    def forwardRule: MonoAst.MatchRule = {
+      val famEff = Type.Cst(TypeConstructor.Effect(effect.sym, Kind.Eff), sloc)
+      val body = if (op.spec.retTpe.typeConstructor.contains(TypeConstructor.Void)) {
+        // An operation without a result never resumes: the raise has the type of the handler.
+        MonoAst.Expr.ApplyOp(op.sym, List(valueVar), t, famEff, sloc)
+      } else {
+        val raise = MonoAst.Expr.ApplyOp(op.sym, List(valueVar), opResTpe, famEff, sloc)
+        MonoAst.Expr.ApplyClo(contVar, raise, t, Type.mkUnion(famEff, eff, sloc), sloc)
+      }
+      MonoAst.MatchRule(MonoAst.Pattern.Wild(valueTpe, sloc), None, body)
+    }
+
+    val namedCases = rules.collect {
+      case TypedAst.InterceptRule(TypedAst.InterceptPattern.Case(_, caseUse, _, _), _, _, _) => caseUse.sym
+    }.toSet
+    val isTotal = namedRules.nonEmpty && effect.cases.forall(c => namedCases.contains(c.sym))
+    val lastRule = wildRule match {
+      case Some(rule) => List(rule)
+      case None if isTotal => Nil
+      case None => List(forwardRule)
+    }
+
+    val matchRules = namedRules ::: lastRule
+    val matchEff = Type.mkUnion(matchRules.map(_.exp.eff), sloc)
+    val matchExp = MonoAst.Expr.Match(valueVar, matchRules, t, matchEff, sloc)
+    val fparams = Nel(MonoAst.FormalParam(valueSym, valueTpe, Occur.Unknown, sloc), List(MonoAst.FormalParam(contSym, contTpe, Occur.Unknown, sloc)))
+    val rule = MonoAst.HandlerRule(SymUse.OpSymUse(op.sym, sloc), fparams, matchExp)
+    MonoAst.Expr.RunWith(e, symUse, List(rule), t, eff, loc)
   }
 
   /**

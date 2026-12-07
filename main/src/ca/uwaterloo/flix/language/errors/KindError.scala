@@ -49,6 +49,38 @@ object KindError {
   }
 
   /**
+    * An error raised when an effect family does not have exactly one operation that takes one value of the family.
+    *
+    * @param sym the symbol of the effect family.
+    * @param loc the location of the offending operation, or of the family if the number of operations is wrong.
+    */
+  case class IllegalEffectFamilyOperation(sym: Symbol.EffSym, loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3471
+
+    def summary: String =
+      s"Illegal operation of the effect family '${sym.name}'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      val value = sym.valueName.getOrElse("Value")
+      s""">> Illegal operation of the effect family '${cyan(sym.name)}'.
+         |
+         |${highlight(loc, s"expected one operation with one parameter of type '$value[i]'", fmt)}
+         |
+         |${underline("Explanation:")} An effect with cases has exactly one operation. The operation takes
+         |exactly one argument: a value of the cases, at the index of the effect. For example:
+         |
+         |  eff ${sym.name}[i] {
+         |      closed enum $value[i] { ... }
+         |      def raise(v: $value[i]): Void
+         |  }
+         |
+         |A handler of the effect dispatches on that value.
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised when a type variable is applied as an effect constructor.
     *
     * @param sym the type variable symbol.

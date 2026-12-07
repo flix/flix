@@ -131,6 +131,7 @@ object ErrorCode {
   case object E3449 extends ErrorCode
   case object E3458 extends ErrorCode
   case object E3463 extends ErrorCode
+  case object E3471 extends ErrorCode
   case object E3489 extends ErrorCode
   case object E3512 extends ErrorCode
   case object E3561 extends ErrorCode

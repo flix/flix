@@ -322,7 +322,7 @@ object SemanticTokensProvider {
     * Returns all semantic tokens in the given effect.
     */
   private def visitEffect(effect: TypedAst.Effect): Iterator[SemanticToken] = effect match {
-    case TypedAst.Effect(_, ann, _, sym, tparams, ops, _) =>
+    case TypedAst.Effect(_, ann, _, sym, tparams, _, ops, _) =>
       val t = SemanticToken(SemanticTokenType.Effect, Nil, sym.loc)
       IteratorOps.all(
         visitAnnotations(ann),

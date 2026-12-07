@@ -169,7 +169,7 @@ object HighlightProvider {
     case TypedAst.TypeAlias(_, _, _, _, _, _, loc) => loc.isReal
     case TypedAst.AssocTypeSig(_, _, _, _, _, _, loc) => loc.isReal
     case TypedAst.AssocTypeDef(_, _, _, _, _, loc) => loc.isReal
-    case TypedAst.Effect(_, _, _, _, _, _, loc) => loc.isReal
+    case TypedAst.Effect(_, _, _, _, _, _, _, loc) => loc.isReal
     case TypedAst.Op(_, _, loc) => loc.isReal
     case exp: TypedAst.Expr => exp.loc.isReal
     case pat: TypedAst.Pattern => pat.loc.isReal
@@ -261,7 +261,7 @@ object HighlightProvider {
       case TypedAst.Def(sym, _, _, _) => Some(getDefnSymOccurs(sym))
       case SymUse.DefSymUse(sym, _) => Some(getDefnSymOccurs(sym))
       // Effects
-      case TypedAst.Effect(_, _, _, sym, _, _, _) => Some(getEffSymOccurs(sym))
+      case TypedAst.Effect(_, _, _, sym, _, _, _, _) => Some(getEffSymOccurs(sym))
       case Type.Cst(TypeConstructor.Effect(sym, _), _) => Some(getEffSymOccurs(sym))
       case SymUse.EffSymUse(sym, _) => Some(getEffSymOccurs(sym))
       // Enums & Cases

@@ -268,11 +268,11 @@ object TreeShaker1 {
     case Expr.NewObject(_, _, _, _, constructors, methods, _) =>
       visitExps(constructors.map(_.exp) ++ methods.map(_.exp))
 
-    case Expr.EffectCase(_, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case Expr.EffectCase(_, exps, _, _, _) =>
+      visitExps(exps)
 
-    case Expr.Intercept(_, _, _, _, _, loc) =>
-      throw InternalCompilerException("Unexpected restrictable effect expression: the prototype only supports type checking.", loc)
+    case Expr.Intercept(exp, _, rules, _, _, _) =>
+      visitExp(exp) ++ visitExps(rules.map(_.exp))
 
     case Expr.RunWith(exp1, exp2, _, _, _) =>
       visitExp(exp1) ++ visitExp(exp2)
