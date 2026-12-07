@@ -534,8 +534,7 @@ class TestSafety extends AnyFunSuite with TestUtils {
   test("UnhandleableEffInRunWith.01") {
     val input =
       """
-        |def f(): Unit =
-        |    run g() with handler IO {}
+        |def f(): Unit = run g() with handler IO {}
         |
         |def g(): Unit \ IO = checked_ecast(())
       """.stripMargin
@@ -549,8 +548,7 @@ class TestSafety extends AnyFunSuite with TestUtils {
         |@Unhandleable
         |eff A
         |
-        |def f(): Unit =
-        |    run g() with handler A {}
+        |def f(): Unit = run g() with handler A {}
         |
         |def g(): Unit \ A = ???
       """.stripMargin
