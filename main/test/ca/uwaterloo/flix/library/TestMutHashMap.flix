@@ -265,7 +265,7 @@ mod TestMutHashMap {
     def putAll01(): Unit \ Assert = region rc {
         let m1 = (MutHashMap.empty(rc): MutHashMap[Int32, Int32, _]);
         let m2 = (MutHashMap.empty(rc): MutHashMap[Int32, Int32, _]);
-        MutHashMap.putAll(MutHashMap.toList(m1), m2);
+        MutHashMap.putAll(m1, m2);
         assertTrue(MutHashMap.isEmpty(m2))
     }
 
@@ -275,7 +275,7 @@ mod TestMutHashMap {
         let m2 = MutHashMap.empty(rc);
         MutHashMap.put(1, 101, m1);
         MutHashMap.put(1, 101, m1);
-        MutHashMap.putAll(MutHashMap.toList(m1), m2);
+        MutHashMap.putAll(m1, m2);
         assertEq(expected = MutHashMap.toList(m1), MutHashMap.toList(m2))
     }
 
@@ -285,7 +285,7 @@ mod TestMutHashMap {
         let m2 = MutHashMap.empty(rc);
         MutHashMap.put(1, 10, m1);
         MutHashMap.put(2, 20, m1);
-        MutHashMap.putAll(MutHashMap.toList(m1), m2);
+        MutHashMap.putAll(m1, m2);
         assertEq(expected = 30, MutHashMap.foldLeft((acc, v) -> acc + v, 0, m2))
     }
 
@@ -296,7 +296,7 @@ mod TestMutHashMap {
         MutHashMap.put(1, 10, m1);
         MutHashMap.put(2, 20, m1);
         MutHashMap.put(3, 30, m1);
-        MutHashMap.putAll(MutHashMap.toList(m1), m2);
+        MutHashMap.putAll(m1, m2);
         assertEq(expected = 60, MutHashMap.foldLeft((acc, v) -> acc + v, 0, m2))
     }
 
@@ -308,7 +308,7 @@ mod TestMutHashMap {
         MutHashMap.put("c", 3, m1);
 
         let m2 = MutHashMap.empty(rc);
-        MutHashMap.putAll(MutHashMap.toList(m1), m2);
+        MutHashMap.putAll(m1, m2);
         assertEq(expected = MutHashMap.toList(m1), MutHashMap.toList(m2))
     }
 
@@ -321,6 +321,61 @@ mod TestMutHashMap {
         assertEq(expected = Some(10), MutHashMap.get(1, m));
         assertEq(expected = Some(20), MutHashMap.get(2, m));
         assertEq(expected = Some(30), MutHashMap.get(3, m))
+    }
+
+    @Test
+    def putAll07(): Unit \ Assert = region rc {
+        let m = MutHashMap.empty(rc);
+        MutHashMap.putAll(Map#{1 => 10, 2 => 20}, m);
+        assertEq(expected = (1, 10) :: (2, 20) :: Nil, MutHashMap.toList(m))
+    }
+
+    @Test
+    def putAll08(): Unit \ Assert = region rc {
+        let m = MutHashMap.empty(rc);
+        MutHashMap.putAll(Array#{(2, 20), (1, 10)} @ rc, m);
+        assertEq(expected = (2, 20) :: (1, 10) :: Nil, MutHashMap.toList(m))
+    }
+
+    @Test
+    def putAll09(): Unit \ Assert = region rc1 {
+        let m1 = MutHashMap.empty(rc1);
+        MutHashMap.put("a", 1, m1);
+        MutHashMap.put("b", 2, m1);
+
+        region rc2 {
+            let m2 = MutHashMap.empty(rc2);
+            MutHashMap.putAll(m1, m2);
+            assertEq(expected = ("a", 1) :: ("b", 2) :: Nil, MutHashMap.toList(m2))
+        }
+    }
+
+    @Test
+    def putAll10(): Unit \ Assert = region rc {
+        let m1 = MutMap.empty(rc);
+        MutMap.put(2, 20, m1);
+        MutMap.put(1, 10, m1);
+        let m2 = MutHashMap.empty(rc);
+        MutHashMap.putAll(m1, m2);
+        assertEq(expected = (1, 10) :: (2, 20) :: Nil, MutHashMap.toList(m2))
+    }
+
+    @Test
+    def putAll11(): Unit \ Assert = region rc {
+        let m = MutHashMap.empty(rc);
+        MutHashMap.put(1, 10, m);
+        MutHashMap.put(2, 20, m);
+        MutHashMap.putAll((1, 11) :: (3, 30) :: Nil, m);
+        assertEq(expected = (1, 11) :: (2, 20) :: (3, 30) :: Nil, MutHashMap.toList(m))
+    }
+
+    @Test
+    def putAll12(): Unit \ Assert = region rc {
+        let m = MutHashMap.empty(rc);
+        MutHashMap.put(1, 10, m);
+        MutHashMap.put(2, 20, m);
+        MutHashMap.putAll(m, m);
+        assertEq(expected = (1, 10) :: (2, 20) :: Nil, MutHashMap.toList(m))
     }
 
     /////////////////////////////////////////////////////////////////////////////

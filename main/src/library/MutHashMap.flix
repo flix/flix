@@ -320,8 +320,10 @@ pub mod MutHashMap {
     ///
     /// Adds all key-value pairs in the collection `kvs` to the mutable map `m`.
     ///
-    pub def putAll(kvs: f[(k, v)], m: MutHashMap[k, v, r]): Unit \ { Foldable.Aef[f], Read[r], Write[r] } with Eq[k], Hash[k], Foldable[f] =
-        Foldable.forEach(match (k, v) -> put(k, v, m), kvs)
+    pub def putAll(kvs: t, m: MutHashMap[k, v, r]): Unit \ { ForEach.Aef[t], Read[r], Write[r] } with Eq[k], Hash[k], ForEach[t] where ForEach.Elm[t] ~ (k, v) =
+        foreach ((k, v) <- kvs) {
+            put(k, v, m)
+        }
 
     ///
     /// Inserts key `k` with value `v` into `m`, using combiner function `f` if key exists.
