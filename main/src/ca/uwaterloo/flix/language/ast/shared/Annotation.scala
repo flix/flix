@@ -213,7 +213,7 @@ object Annotation {
     *
     * An effect marked with `@Unhandleable` cannot be handled: no handler may be written for it.
     *
-    * An unhandleable effect has no operations.
+    * Its operations, if any, can still be called: a function that does so has the effect.
     *
     * @param loc the source location of the annotation.
     */

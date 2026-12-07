@@ -557,22 +557,7 @@ object Weeder2 {
       val ident = pickNameIdent(tree)
       val tparams = Types.pickParameters(tree)
       val ops = pickAll(TreeKind.Decl.Op, tree).map(visitOperationDecl)
-      checkUnhandleableEffect(ident, ann, ops)
       Declaration.Effect(doc, ann, mod, ident, tparams, ops, tree.loc)
-    }
-
-    /**
-      * Reports an error if the effect `ident` is marked `@Unhandleable` and declares an operation.
-      *
-      * An operation gets its meaning from a handler, and no handler may be written for an unhandleable effect.
-      */
-    private def checkUnhandleableEffect(ident: Name.Ident, ann: Annotations, ops: List[Declaration.Op])(implicit sctx: SharedContext): Unit = {
-      if (ann.isUnhandleable) {
-        ops.headOption match {
-          case None => () // OK: The effect has no operations.
-          case Some(op) => sctx.errors.add(UnhandleableEffWithOperations(ident, op.ident.loc))
-        }
-      }
     }
 
     private def visitOperationDecl(tree: Tree)(implicit sctx: SharedContext): Declaration.Op = {

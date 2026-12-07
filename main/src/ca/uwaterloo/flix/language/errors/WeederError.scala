@@ -1334,28 +1334,6 @@ object WeederError {
   }
 
   /**
-    * An error raised to indicate that an effect marked `@Unhandleable` declares an operation.
-    *
-    * @param eff the name of the effect.
-    * @param loc the location of the first operation of the effect.
-    */
-  case class UnhandleableEffWithOperations(eff: Name.Ident, loc: SourceLocation) extends WeederError {
-    def code: ErrorCode = ErrorCode.E3727
-
-    def summary: String = s"Unexpected operation in unhandleable effect '${eff.name}'."
-
-    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import formatter.*
-      s""">> Unexpected operation in unhandleable effect '${red(eff.name)}'.
-         |
-         |${src(loc, "unexpected operation")}
-         |
-         |${underline("Explanation:")} An effect marked '@Unhandleable' cannot be handled, so it cannot declare operations.
-         |""".stripMargin
-    }
-  }
-
-  /**
     * An error raised to indicate an unqualified use.
     *
     * @param qn  the qualified name.
