@@ -1877,7 +1877,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.IllegalUse](result)
   }
 
-  test("UnhandleableEffectWithOperations.01") {
+  test("UnhandleableEffWithOperations.01") {
     val input =
       """
         |@Unhandleable
@@ -1886,10 +1886,10 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.UnhandleableEffectWithOperations](result)
+    expectError[WeederError.UnhandleableEffWithOperations](result)
   }
 
-  test("UnhandleableEffectWithOperations.02") {
+  test("UnhandleableEffWithOperations.02") {
     val input =
       """
         |mod M {
@@ -1901,10 +1901,10 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.UnhandleableEffectWithOperations](result)
+    expectError[WeederError.UnhandleableEffWithOperations](result)
   }
 
-  test("UnhandleableEffectWithOperations.03") {
+  test("UnhandleableEffWithOperations.03") {
     // An unhandleable effect without operations is allowed.
     val input =
       """

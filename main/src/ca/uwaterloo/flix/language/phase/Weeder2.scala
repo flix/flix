@@ -570,7 +570,7 @@ object Weeder2 {
       if (ann.isUnhandleable) {
         ops.headOption match {
           case None => () // OK: The effect has no operations.
-          case Some(op) => sctx.errors.add(UnhandleableEffectWithOperations(ident, op.ident.loc))
+          case Some(op) => sctx.errors.add(UnhandleableEffWithOperations(ident, op.ident.loc))
         }
       }
     }

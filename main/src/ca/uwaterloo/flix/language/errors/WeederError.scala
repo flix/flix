@@ -1339,7 +1339,7 @@ object WeederError {
     * @param eff the name of the effect.
     * @param loc the location of the first operation of the effect.
     */
-  case class UnhandleableEffectWithOperations(eff: Name.Ident, loc: SourceLocation) extends WeederError {
+  case class UnhandleableEffWithOperations(eff: Name.Ident, loc: SourceLocation) extends WeederError {
     def code: ErrorCode = ErrorCode.E3727
 
     def summary: String = s"Unexpected operation in unhandleable effect '${eff.name}'."
