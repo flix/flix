@@ -10,7 +10,7 @@ package ca.uwaterloo.flix.language.phase
 import ca.uwaterloo.flix.TestUtils
 import ca.uwaterloo.flix.language.CompilationMessage
 import ca.uwaterloo.flix.language.ast.TypedAst
-import ca.uwaterloo.flix.language.errors.{KindError, RedundancyError, ResolutionError, TypeError}
+import ca.uwaterloo.flix.language.errors.{KindError, NameError, RedundancyError, ResolutionError, TypeError}
 import ca.uwaterloo.flix.language.fmt.{FormatOptions, Pretty}
 import ca.uwaterloo.flix.util.Options
 import org.scalatest.funsuite.AnyFunSuite
@@ -182,6 +182,21 @@ class TestRestrictableEffects extends AnyFunSuite with TestUtils {
     // An index mentions only the cases of its own family.
     val input = """def f(): Int32 \ Abort[Stall] = 1"""
     expectError[ResolutionError](checkWithPrelude(input))
+  }
+
+  test("Raise.Sad.06") {
+    // An ordinary effect with the name of a family: a name error, and the solver meets a family without cases.
+    val input =
+      """
+        |eff Abort {
+        |    def abort(m: String): Void
+        |}
+        |
+        |def f(): Int32 \ Abort[DivByZero] = Abort.abort(Abort.DivByZero)
+        |
+        |def g(): Int32 \ Abort = Abort.abort("message")
+      """.stripMargin
+    expectError[NameError](checkWithPrelude(input), allowUnknown = true)
   }
 
   //

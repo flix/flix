@@ -160,9 +160,9 @@ object EffUnification3 {
   private def mask(fam: Symbol.EffSym)(implicit m: AtomBimap): SetFormula = {
     val elms = fam.universe.foldLeft(SortedSet.empty[Int]) {
       case (acc, c) =>
+        // Note: A case is unbound only for a program with two effects of one name, which the Namer reports.
         val x = m.getForwardIndex(EffAtom.Case(c))
-        if (x < 0) throw InternalCompilerException(s"Unexpected unbound case: '$c'.", c.loc)
-        acc + x
+        if (x < 0) acc else acc + x
     }
     SetFormula.mkElemSet(elms)
   }

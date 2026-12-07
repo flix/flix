@@ -77,9 +77,8 @@ private object EffAtom {
     * Together they are the mask of `fam`: every index of `fam` denotes a subset of them.
     */
   def addMask(fam: Symbol.EffSym, acc: mutable.HashSet[EffAtom]): Unit = {
-    if (!fam.isFamily) {
-      throw InternalCompilerException(s"Unexpected effect symbol without cases: '$fam'.", fam.loc)
-    }
+    // Note: A symbol without cases reaches this point when a program declares an effect family and an
+    // ordinary effect of one name. That is an error, reported by the Namer. Such a symbol has no mask.
     fam.universe.foreach(c => acc += EffAtom.Case(c))
   }
 
@@ -135,7 +134,9 @@ private object EffAtom {
       }
       if (renv.isRigid(sym)) acc += EffAtom.VarRigid(sym) else acc += EffAtom.VarFlex(sym)
     case Type.Cst(TypeConstructor.Effect(sym, Kind.Eff), _) => acc += EffAtom.Eff(sym)
-    case Type.Cst(TypeConstructor.IndexCase(sym), _) => addMask(sym.eff, acc)
+    case Type.Cst(TypeConstructor.IndexCase(sym), _) =>
+      acc += EffAtom.Case(sym)
+      addMask(sym.eff, acc)
     case Type.Cst(TypeConstructor.IndexEmpty(fam), _) => addMask(fam, acc)
     case Type.Cst(TypeConstructor.IndexComplement(fam), _) => addMask(fam, acc)
     case Type.Cst(TypeConstructor.IndexUnion(fam), _) => addMask(fam, acc)
