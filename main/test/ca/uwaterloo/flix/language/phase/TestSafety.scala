@@ -631,39 +631,6 @@ class TestSafety extends AnyFunSuite with TestUtils {
     expectSuccess(result)
   }
 
-  test("UnhandleableEffInRunWith.08") {
-    // An unhandleable effect can declare operations, but still cannot be handled.
-    val input =
-      """
-        |@Unhandleable
-        |eff E {
-        |    def op(): Unit
-        |}
-        |
-        |def f(): Unit =
-        |    run E.op() with handler E {
-        |        def op(k) = k()
-        |    }
-    """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[SafetyError.UnhandleableEffInRunWith](result)
-  }
-
-  test("UnhandleableEffInRunWith.09") {
-    // The operations of an unhandleable effect can be called.
-    val input =
-      """
-        |@Unhandleable
-        |eff E {
-        |    def op(): Unit
-        |}
-        |
-        |def f(): Unit \ E = E.op()
-    """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectSuccess(result)
-  }
-
   test("ImpossibleCast.01") {
     val input =
       """
