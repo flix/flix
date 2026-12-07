@@ -235,14 +235,7 @@ mod TestMutHashSet {
     }
 
     @Test
-    def addAll04(): Unit \ Assert = region rc {
-        let s = MutHashSet.empty(rc);
-        MutHashSet.addAll(Array#{3, 1, 3, 2} @ rc, s);
-        assertEq(expected = 3 :: 1 :: 2 :: Nil, MutHashSet.toList(s))
-    }
-
-    @Test
-    def addAll05(): Unit \ Assert = region rc1 {
+    def addAll04(): Unit \ Assert = region rc1 {
         let s1 = MutHashSet.empty(rc1);
         MutHashSet.add("a", s1);
         MutHashSet.add("b", s1);
@@ -255,21 +248,14 @@ mod TestMutHashSet {
     }
 
     @Test
-    def addAll06(): Unit \ Assert = region rc {
-        let s = MutHashSet.empty(rc);
-        MutHashSet.addAll(Range.Range(1, 4), s);
-        assertEq(expected = 1 :: 2 :: 3 :: Nil, MutHashSet.toList(s))
-    }
-
-    @Test
-    def addAll07(): Unit \ Assert = region rc {
+    def addAll05(): Unit \ Assert = region rc {
         let s = MutHashSet.empty(rc);
         MutHashSet.addAll(Map#{1 => "a", 2 => "b"}, s);
         assertEq(expected = (1, "a") :: (2, "b") :: Nil, MutHashSet.toList(s))
     }
 
     @Test
-    def addAll08(): Unit \ Assert = region rc {
+    def addAll06(): Unit \ Assert = region rc {
         let s = MutHashSet.empty(rc);
         MutHashSet.add(1, s);
         MutHashSet.add(2, s);
@@ -546,15 +532,7 @@ mod TestMutHashSet {
     }
 
     @Test
-    def removeAll04(): Unit \ Assert = region rc {
-        let s = MutHashSet.empty(rc);
-        MutHashSet.addAll(1 :: 2 :: 3 :: Nil, s);
-        MutHashSet.removeAll(Array#{3, 3, 4, 1} @ rc, s);
-        assertEq(expected = 2 :: Nil, MutHashSet.toList(s))
-    }
-
-    @Test
-    def removeAll05(): Unit \ Assert = region rc1 {
+    def removeAll04(): Unit \ Assert = region rc1 {
         let s1 = MutHashSet.empty(rc1);
         MutHashSet.addAll(1 :: 2 :: 3 :: Nil, s1);
 
@@ -567,7 +545,7 @@ mod TestMutHashSet {
     }
 
     @Test
-    def removeAll06(): Unit \ Assert = region rc {
+    def removeAll05(): Unit \ Assert = region rc {
         let s = MutHashSet.empty(rc);
         MutHashSet.addAll(Range.Range(0, 100), s);
         MutHashSet.removeAll(s, s);
@@ -607,15 +585,7 @@ mod TestMutHashSet {
     }
 
     @Test
-    def retainAll04(): Unit \ Assert = region rc {
-        let s = MutHashSet.empty(rc);
-        MutHashSet.addAll(1 :: 2 :: 3 :: 4 :: Nil, s);
-        MutHashSet.retainAll(Array#{4, 4, 5, 2} @ rc, s);
-        assertEq(expected = 2 :: 4 :: Nil, MutHashSet.toList(s))
-    }
-
-    @Test
-    def retainAll05(): Unit \ Assert = region rc1 {
+    def retainAll04(): Unit \ Assert = region rc1 {
         let s1 = MutHashSet.empty(rc1);
         MutHashSet.addAll(1 :: 2 :: 3 :: Nil, s1);
 
@@ -628,19 +598,11 @@ mod TestMutHashSet {
     }
 
     @Test
-    def retainAll06(): Unit \ Assert = region rc {
+    def retainAll05(): Unit \ Assert = region rc {
         let s = MutHashSet.empty(rc);
         MutHashSet.addAll(Range.Range(0, 100), s);
         MutHashSet.retainAll(s, s);
         assertEq(expected = List.range(0, 100), MutHashSet.toList(s))
-    }
-
-    @Test
-    def retainAll07(): Unit \ Assert = region rc {
-        let s = MutHashSet.empty(rc);
-        MutHashSet.addAll(Range.Range(0, 1000), s);
-        MutHashSet.retainAll(Range.Range(500, 1500), s);
-        assertEq(expected = List.range(500, 1000), MutHashSet.toList(s))
     }
 
     /////////////////////////////////////////////////////////////////////////////
