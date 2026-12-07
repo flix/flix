@@ -20,6 +20,7 @@ import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.collection.immutable.SortedSet
+import scala.collection.mutable
 import scala.jdk.CollectionConverters.CollectionHasAsScala
 
 /**
@@ -415,7 +416,52 @@ object Kinder {
       val allQuantifiers = quantifiers ::: tparams.map(_.sym)
       val base = Type.mkUncurriedArrowWithEffect(fparams.map(_.tpe), eff.getOrElse(Type.Pure), tpe, tpe.loc)
       val sc = Scheme(allQuantifiers, tconstrs, econstrs, base)
+      checkRegionsOccurOutsideEffects(tparams, tpe :: fparams.toList.map(_.tpe))
       KindedAst.Spec(doc, ann, mod, tparams, fparams, sc, tpe, eff, tconstrs, econstrs)
+  }
+
+  /**
+    * Reports an error for every region type parameter in `tparams` that does not occur outside effects in `tpes`.
+    *
+    * A region is determined by ordinary unification of types, never by an effect. Hence a region variable
+    * that only occurs in effects, as `r` in `def f(g: Unit -> Unit \ Read[r]): Unit \ Read[r]`, can never
+    * be determined by a call.
+    */
+  private def checkRegionsOccurOutsideEffects(tparams: List[KindedAst.TypeParam], tpes: List[Type])(implicit sctx: SharedContext): Unit = {
+    val regionParams = tparams.filter(_.sym.kind == Kind.Region)
+    if (regionParams.nonEmpty) {
+      val determined = mutable.Set.empty[Symbol.KindedTypeVarSym]
+      tpes.foreach(collectDeterminedRegions(_, determined))
+      for (tparam <- regionParams if !determined.contains(tparam.sym)) {
+        sctx.errors.add(KindError.UninferrableRegion(tparam.name.name, tparam.loc))
+      }
+    }
+  }
+
+  /**
+    * Adds to `acc` the region variables in `tpe` that occur outside effects (and other formulas).
+    *
+    * These are the positions that ordinary unification reaches: `r` in `Array[a, r]` is determined
+    * when the array type is unified, whereas `r` in `Read[r]` is not. Associated types are not
+    * injective, so their arguments do not count.
+    */
+  private def collectDeterminedRegions(tpe: Type, acc: mutable.Set[Symbol.KindedTypeVarSym]): Unit = tpe match {
+    case Type.Var(sym, _) => if (sym.kind == Kind.Region) acc += sym
+    case Type.Cst(_, _) => ()
+    case Type.Apply(tpe1, tpe2, _) =>
+      Kind.resultKind(tpe.kind) match {
+        case Kind.Eff => ()
+        case Kind.Bool => ()
+        case Kind.CaseSet(_) => ()
+        case _ =>
+          collectDeterminedRegions(tpe1, acc)
+          collectDeterminedRegions(tpe2, acc)
+      }
+    case Type.Alias(_, _, t, _) => collectDeterminedRegions(t, acc)
+    case Type.AssocType(_, _, _, _) => ()
+    case Type.JvmToType(_, _) => ()
+    case Type.JvmToEff(_, _) => ()
+    case Type.UnresolvedJvmType(_, _) => ()
   }
 
   /**
