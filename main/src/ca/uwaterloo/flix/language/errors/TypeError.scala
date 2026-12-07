@@ -36,6 +36,7 @@ sealed trait TypeError extends CompilationMessage {
     case _: TypeError.ImplicitlyPureFunctionUsesEffect => true
     case _: TypeError.ImplicitlyPureFunctionUsesIO => true
     case _: TypeError.MismatchedEffects => true
+    case _: TypeError.UnpinnedRegion => true
     case _: TypeError.UnusedEffectInSignature => true
     case _ => false
   }
@@ -971,6 +972,38 @@ object TypeError {
       s""">> Unexpected type: expected '${Pretty.tpe(expected).ansi(fmt)}', found '${Pretty.tpe(inferred).ansi(fmt)}'.
          |
          |${highlight(loc, "unexpected type", fmt)}
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised when a heap effect mentions a region that nothing determines.
+    *
+    * @param eff the heap effect, e.g. `Read[r]` where `r` is an undetermined region variable.
+    * @param loc the location where the effect arises.
+    */
+  case class UnpinnedRegion(eff: Type, loc: SourceLocation) extends TypeError {
+    def code: ErrorCode = ErrorCode.E6851
+
+    private implicit lazy val opts: FormatOptions = FormatOptions.forTypes(eff)
+
+    def summary: String = s"Unable to determine the region of the effect '${Pretty.tpe(eff).plain}'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Unable to determine the region of the effect '${Pretty.tpe(eff).ansi(fmt)}'.
+         |
+         |${highlight(loc, "undetermined region", fmt)}
+         |
+         |${underline("Explanation:")} A region is determined by the types of the values that live in it,
+         |never by an effect. Here a value is read or written, but nothing determines
+         |the region it belongs to. For example, a lambda that reads an array but is
+         |never applied to an array.
+         |
+         |${underline("Possible fixes:")}
+         |
+         |  (a) Add a type annotation that mentions the region, e.g. 'Array[Int32, rc]'.
+         |  (b) Remove the unused expression.
          |""".stripMargin
     }
   }
