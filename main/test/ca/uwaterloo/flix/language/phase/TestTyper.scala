@@ -4012,4 +4012,33 @@ class TestTyper extends AnyFunSuite with TestUtils {
     expectError[TypeError](result)
   }
 
+  test("TypeError.UnexpectedType.Val.01") {
+    val input =
+      """
+        |val x: Int32 = true
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[TypeError.UnexpectedType](result)
+  }
+
+  test("Test.Val.01") {
+    val input =
+      """
+        |val x: Int32 = 1
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectSuccess(result)
+  }
+
+  test("Test.Val.02") {
+    // Confirms no free type variable is left over after generalizing: `List[a]`'s `a` must unify
+    // away completely against the concrete `List.Nil` body, with no residual variable reaching the end.
+    val input =
+      """
+        |val x: List[Int32] = List.Nil
+      """.stripMargin
+    val result = check(input, Options.TestWithLibAll)
+    expectSuccess(result)
+  }
+
 }

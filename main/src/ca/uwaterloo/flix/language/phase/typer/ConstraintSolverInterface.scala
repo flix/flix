@@ -35,19 +35,26 @@ object ConstraintSolverInterface {
 
   /**
     * Resolves constraints in the given val using the given inference result.
-    * TODO: declaration-level checking (type/purity) is not yet implemented; the follow-up on `feat/val-typer-constraints` adds it.
+    *
+    * A val is monomorphic (no type parameters), so unlike a def's scheme, there is nothing to generalize over.
     */
-  def visitVal(v: KindedAst.Val, infResult: InfResult, tenv0: TraitEnv, eqEnv0: EqualityEnv, root: KindedAst.Root)(implicit flix: Flix): (SubstitutionTree, List[TypeError]) = {
-    val InfResult(infConstrs, _, _) = infResult
-    // A val has no type parameters, so there are no rigid variables to carry in.
-    val renv = RigidityEnv.empty
-    // The limit on the variables of an effect equation is the default unless the val is annotated with `@MaxEffVars`.
-    val maxEffVars = v.ann.maxEffVars.getOrElse(CompilerConstants.MaxEffUnificationVars)
-    val (leftovers, subst) = ConstraintSolver2.solveAll(infConstrs, SubstitutionTree.empty, maxEffVars)(RegionScope.Top, renv, tenv0, eqEnv0, flix)
-    leftovers match {
-      case Nil => (subst, Nil)
-      case _ => (subst, mkTypeErrors(leftovers, subst, root))
-    }
+  def visitVal(v: KindedAst.Val, infResult: InfResult, tenv0: TraitEnv, eqEnv0: EqualityEnv, root: KindedAst.Root)(implicit flix: Flix): (SubstitutionTree, List[TypeError]) = v match {
+    case KindedAst.Val(_, _, ann, _, tpe, _, loc) =>
+
+      val InfResult(infConstrs, infTpe, infEff) = infResult
+
+      // A val has no type parameters, so there are no rigid variables to carry in.
+      val renv = RigidityEnv.empty
+
+      // The limit on the variables of an effect equation is the default unless the val is annotated with `@MaxEffVars`.
+      val maxEffVars = ann.maxEffVars.getOrElse(CompilerConstants.MaxEffUnificationVars)
+
+      // A val has no syntax for an effect annotation, so it is implicitly pure (like a def with no effect annotation).
+      val (declaredTpeConstr, declaredEffConstr, declaredEffConstrDebug) = mkDeclaredConstraints(tpe, None, infTpe, infEff, loc)
+      val constrs = declaredTpeConstr :: declaredEffConstr :: infConstrs
+      val constrsWithDebug = declaredTpeConstr :: declaredEffConstrDebug :: infConstrs
+
+      solveWithDebugRetry(constrs, constrsWithDebug, SubstitutionTree.empty, maxEffVars, renv, tenv0, eqEnv0, root)
   }
 
   /**
