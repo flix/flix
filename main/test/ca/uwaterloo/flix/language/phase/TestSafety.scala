@@ -567,8 +567,7 @@ class TestSafety extends AnyFunSuite with TestUtils {
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[SafetyError.UnhandleableEffInRunWith](result)
-    // The handler is reported once: the type checker says nothing about it.
-    assert(!result._2.exists(_.isInstanceOf[TypeError]))
+    rejectError[TypeError](result)
   }
 
   test("UnhandleableEffInRunWith.04") {
