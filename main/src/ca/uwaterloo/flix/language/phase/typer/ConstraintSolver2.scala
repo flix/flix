@@ -777,9 +777,9 @@ object ConstraintSolver2 {
     */
   private def isUndetermined(constr: TypeConstraint)(implicit scope: RegionScope, renv: RigidityEnv): Boolean = constr match {
     case TypeConstraint.Equality(tpe1, tpe2, _) =>
-      EffUnification3.hasFlexibleHeapRegion(tpe1) || EffUnification3.hasFlexibleHeapRegion(tpe2)
+      EffUnification3.flexibleHeapEffects(tpe1).nonEmpty || EffUnification3.flexibleHeapEffects(tpe2).nonEmpty
     case TypeConstraint.SubEff(eff1, eff2, _) =>
-      EffUnification3.hasFlexibleHeapRegion(eff1) || EffUnification3.hasFlexibleHeapRegion(eff2)
+      EffUnification3.flexibleHeapEffects(eff1).nonEmpty || EffUnification3.flexibleHeapEffects(eff2).nonEmpty
     case _ => false
   }
 

@@ -74,7 +74,7 @@ object EffUnification3 {
     * The invariant does not apply to the heap effects `Read` and `Write`, which are identified by
     * their region argument too. Instead the region argument of every heap effect must be a rigid
     * variable, a region constant, or the global region. The caller must defer a system in which a
-    * heap effect has a flexible region variable; see [[hasFlexibleHeapRegion]].
+    * heap effect has a flexible region variable; see [[flexibleHeapEffects]].
     */
   def unifyAll(eqs0: List[TypeConstraint.Equality], subs0: List[TypeConstraint.SubEff], scope: RegionScope, renv: RigidityEnv, maxVars: Int)(implicit flix: Flix): Result[Substitution, List[TypeConstraint]] = {
     // Performance: Nothing to do if there are no constraints.
@@ -134,24 +134,10 @@ object EffUnification3 {
   }
 
   /**
-    * Returns `true` if `tpe` contains a heap effect, i.e. `Read` or `Write`, whose region argument is a flexible variable.
+    * Returns the heap effects in `tpe`, i.e. `Read` and `Write`, whose region argument is a flexible variable,
+    * each with that variable.
     *
     * Such an effect cannot be represented as an atom, since effect unification never binds a region variable.
-    */
-  def hasFlexibleHeapRegion(tpe: Type)(implicit scope: RegionScope, renv: RigidityEnv): Boolean = tpe match {
-    case Type.Var(_, _) => false
-    case Type.Cst(_, _) => false
-    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), r, _) if Symbol.isHeapEff(sym) => isFlexibleRegionVar(r)
-    case Type.Apply(tpe1, tpe2, _) => hasFlexibleHeapRegion(tpe1) || hasFlexibleHeapRegion(tpe2)
-    case Type.Alias(_, _, t, _) => hasFlexibleHeapRegion(t)
-    case Type.AssocType(_, _, _, _) => false
-    case Type.JvmToType(_, _) => false
-    case Type.JvmToEff(_, _) => false
-    case Type.UnresolvedJvmType(_, _) => false
-  }
-
-  /**
-    * Returns the heap effects in `tpe` whose region argument is a flexible variable, each with that variable.
     *
     * For example, `ef + Read[r1] + Write[Global]` has the heap effect `Read[r1]` with the variable `r1`, if `r1` is flexible.
     */
@@ -169,16 +155,6 @@ object EffUnification3 {
     case Type.JvmToType(_, _) => Nil
     case Type.JvmToEff(_, _) => Nil
     case Type.UnresolvedJvmType(_, _) => Nil
-  }
-
-  /**
-    * Returns `true` if the region `r` is a flexible variable.
-    */
-  @scala.annotation.tailrec
-  private def isFlexibleRegionVar(r: Type)(implicit scope: RegionScope, renv: RigidityEnv): Boolean = r match {
-    case Type.Var(sym, _) => renv.isFlexible(sym)
-    case Type.Alias(_, _, t, _) => isFlexibleRegionVar(t)
-    case _ => false
   }
 
   /**
