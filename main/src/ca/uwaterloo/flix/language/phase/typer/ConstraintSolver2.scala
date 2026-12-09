@@ -810,18 +810,13 @@ object ConstraintSolver2 {
   /**
     * Returns one error per region variable in `undetermined`, in source order.
     *
-    * A region variable that occurs in several constraints is reported at the smallest of them.
+    * A region variable that occurs in several constraints is reported at the first of them in the source.
     */
-  private def unpinnedRegionErrors(undetermined: List[UndeterminedEffect]): List[TypeConstraint] = {
-    /** Returns the number of lines and the number of columns that `loc` spans. */
-    def size(loc: SourceLocation): (Int, Int) = (loc.endLine - loc.startLine, loc.endCol - loc.startCol)
-
+  private def unpinnedRegionErrors(undetermined: List[UndeterminedEffect]): List[TypeConstraint] =
     undetermined
-      .sortBy(u => size(u.loc)) // The smallest constraint first.
-      .distinctBy(_.sym) // Keeps the first, i.e. the smallest, for each region variable.
       .sortBy(_.loc)
+      .distinctBy(_.sym) // Keeps the first occurrence of each region variable.
       .map(u => TypeConstraint.EffConflicted(TypeError.UnpinnedRegion(u.eff, u.loc)))
-  }
 
   /**
     * Reports the regions that nothing determines.
