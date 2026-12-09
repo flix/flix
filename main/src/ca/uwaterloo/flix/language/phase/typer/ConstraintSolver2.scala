@@ -784,16 +784,16 @@ object ConstraintSolver2 {
   }
 
   /**
-    * Returns the heap effects in `constr` whose region is a flexible variable, each with the location
-    * of the constraint.
+    * Returns the heap effects in `constr` whose region is a flexible variable, each with that variable
+    * and the location of the constraint.
     *
     * Returns the empty list if `constr` is not an effect constraint.
     */
-  private def undeterminedHeapEffects(constr: TypeConstraint)(implicit scope: RegionScope, renv: RigidityEnv): List[(Type, SourceLocation)] = constr match {
+  private def undeterminedHeapEffects(constr: TypeConstraint)(implicit scope: RegionScope, renv: RigidityEnv): List[(Symbol.KindedTypeVarSym, Type, SourceLocation)] = constr match {
     case TypeConstraint.Equality(tpe1, tpe2, prov) if tpe1.kind == Kind.Eff =>
-      (EffUnification3.flexibleHeapEffects(tpe1) ::: EffUnification3.flexibleHeapEffects(tpe2)).map(eff => (eff, prov.loc))
+      (EffUnification3.flexibleHeapEffects(tpe1) ::: EffUnification3.flexibleHeapEffects(tpe2)).map { case (sym, eff) => (sym, eff, prov.loc) }
     case TypeConstraint.SubEff(eff1, eff2, prov) =>
-      (EffUnification3.flexibleHeapEffects(eff1) ::: EffUnification3.flexibleHeapEffects(eff2)).map(eff => (eff, prov.loc))
+      (EffUnification3.flexibleHeapEffects(eff1) ::: EffUnification3.flexibleHeapEffects(eff2)).map { case (sym, eff) => (sym, eff, prov.loc) }
     case _ => Nil
   }
 
@@ -801,7 +801,7 @@ object ConstraintSolver2 {
     * Returns the region variables of the heap effects in `constrs` whose region is a flexible variable.
     */
   private def undeterminedRegionVars(constrs: List[TypeConstraint])(implicit scope: RegionScope, renv: RigidityEnv): List[Symbol.KindedTypeVarSym] =
-    constrs.flatMap(undeterminedHeapEffects(_)).flatMap { case (eff, _) => Type.heapEffRegionVars(eff).map(_.sym) }
+    constrs.flatMap(undeterminedHeapEffects(_)).map(_._1)
 
   /**
     * Reports the regions that nothing determines.
@@ -834,9 +834,9 @@ object ConstraintSolver2 {
       constrs
     } else {
       // One error per region variable, at the smallest constraint that mentions it.
-      val errors = undetermined.groupBy { case (eff, _) => Type.heapEffRegionVars(eff).map(_.sym) }.values.toList.map {
+      val errors = undetermined.groupBy(_._1).values.toList.map {
         occurrences =>
-          val (eff, loc) = occurrences.minBy { case (_, l) => (l.end.lineOneIndexed - l.start.lineOneIndexed, l.end.colOneIndexed - l.start.colOneIndexed) }
+          val (_, eff, loc) = occurrences.minBy { case (_, _, l) => (l.end.lineOneIndexed - l.start.lineOneIndexed, l.end.colOneIndexed - l.start.colOneIndexed) }
           TypeConstraint.EffConflicted(TypeError.UnpinnedRegion(eff, loc))
       }.sortBy(c => (c.error.loc.start.lineOneIndexed, c.error.loc.start.colOneIndexed))
       errors ::: constrs.filterNot(isEffConstr)

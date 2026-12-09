@@ -1294,27 +1294,6 @@ object Type {
   def mkWrite(r: Type, loc: SourceLocation): Type = r
 
   /**
-    * Returns the region variables that occur as the argument of a heap effect in `tpe`.
-    *
-    * For example, `ef + Read[r1] + Write[Global]` has the region variable `r1`.
-    */
-  def heapEffRegionVars(tpe: Type): List[Type.Var] = tpe match {
-    case Type.Var(_, _) => Nil
-    case Type.Cst(_, _) => Nil
-    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), r, _) if Symbol.isHeapEff(sym) =>
-      Type.eraseTopAliases(r) match {
-        case v: Type.Var => List(v)
-        case _ => Nil
-      }
-    case Type.Apply(tpe1, tpe2, _) => heapEffRegionVars(tpe1) ::: heapEffRegionVars(tpe2)
-    case Type.Alias(_, _, t, _) => heapEffRegionVars(t)
-    case Type.AssocType(_, arg, _, _) => heapEffRegionVars(arg)
-    case Type.JvmToType(t, _) => heapEffRegionVars(t)
-    case Type.JvmToEff(t, _) => heapEffRegionVars(t)
-    case Type.UnresolvedJvmType(member, _) => member.getTypeArguments.flatMap(heapEffRegionVars)
-  }
-
-  /**
     * Replaces every heap effect in `t`, i.e. `Read[r]` and `Write[r]` for any region `r`, with `IO`.
     *
     * The distinction between reading, writing, and other side effects only exists in the type checker.

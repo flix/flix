@@ -151,12 +151,18 @@ object EffUnification3 {
   }
 
   /**
-    * Returns the heap effects in `tpe` whose region argument is a flexible variable.
+    * Returns the heap effects in `tpe` whose region argument is a flexible variable, each with that variable.
+    *
+    * For example, `ef + Read[r1] + Write[Global]` has the heap effect `Read[r1]` with the variable `r1`, if `r1` is flexible.
     */
-  def flexibleHeapEffects(tpe: Type)(implicit scope: RegionScope, renv: RigidityEnv): List[Type] = tpe match {
+  def flexibleHeapEffects(tpe: Type)(implicit scope: RegionScope, renv: RigidityEnv): List[(Symbol.KindedTypeVarSym, Type)] = tpe match {
     case Type.Var(_, _) => Nil
     case Type.Cst(_, _) => Nil
-    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), r, _) if Symbol.isHeapEff(sym) => if (isFlexibleRegionVar(r)) List(tpe) else Nil
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), r, _) if Symbol.isHeapEff(sym) =>
+      Type.eraseTopAliases(r) match {
+        case Type.Var(x, _) if renv.isFlexible(x) => List((x, tpe))
+        case _ => Nil
+      }
     case Type.Apply(tpe1, tpe2, _) => flexibleHeapEffects(tpe1) ::: flexibleHeapEffects(tpe2)
     case Type.Alias(_, _, t, _) => flexibleHeapEffects(t)
     case Type.AssocType(_, _, _, _) => Nil
