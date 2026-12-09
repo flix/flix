@@ -1296,9 +1296,6 @@ object Type {
   /**
     * Returns the heap effects in `tpe` whose region is a flexible variable, each with that variable.
     *
-    * A heap effect is `Read[r]` or `Write[r]`. Effect unification never binds a region variable, so it
-    * cannot solve a constraint with a heap effect whose region is still a flexible variable.
-    *
     * For example, where `x` and `y` are flexible variables and `r` is a rigid variable:
     *   - `flexibleHeapEffects(Read[x])` returns `(x, Read[x])`.
     *   - `flexibleHeapEffects(ef + Read[x] + Write[y])` returns `(x, Read[x])` and `(y, Write[y])`.
