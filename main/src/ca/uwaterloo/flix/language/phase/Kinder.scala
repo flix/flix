@@ -1353,15 +1353,6 @@ object Kinder {
   }
 
   /**
-    * Returns `true` if one of the two kinds is `Region` and the other is `Eff`.
-    */
-  private def isRegionAndEff(k1: Kind, k2: Kind): Boolean = (k1, k2) match {
-    case (Kind.Region, Kind.Eff) => true
-    case (Kind.Eff, Kind.Region) => true
-    case _ => false
-  }
-
-  /**
     * Creates the appropriate kind error for an unexpected kind.
     * Returns specialized errors for Type/Eff mismatches.
     */
@@ -1844,6 +1835,15 @@ object Kinder {
         }
         acc
       }
+    }
+
+    /**
+      * Returns `true` if one of the two kinds is `Region` and the other is `Eff`.
+      */
+    private def isRegionAndEff(k1: Kind, k2: Kind): Boolean = (k1, k2) match {
+      case (Kind.Region, Kind.Eff) => true
+      case (Kind.Eff, Kind.Region) => true
+      case _ => false
     }
   }
 
