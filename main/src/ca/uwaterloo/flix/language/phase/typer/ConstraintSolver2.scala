@@ -777,9 +777,9 @@ object ConstraintSolver2 {
     */
   private def isUndetermined(constr: TypeConstraint)(implicit scope: RegionScope, renv: RigidityEnv): Boolean = constr match {
     case TypeConstraint.Equality(tpe1, tpe2, _) =>
-      EffUnification3.flexibleHeapEffects(tpe1).nonEmpty || EffUnification3.flexibleHeapEffects(tpe2).nonEmpty
+      Type.flexibleHeapEffects(tpe1).nonEmpty || Type.flexibleHeapEffects(tpe2).nonEmpty
     case TypeConstraint.SubEff(eff1, eff2, _) =>
-      EffUnification3.flexibleHeapEffects(eff1).nonEmpty || EffUnification3.flexibleHeapEffects(eff2).nonEmpty
+      Type.flexibleHeapEffects(eff1).nonEmpty || Type.flexibleHeapEffects(eff2).nonEmpty
     case _ => false
   }
 
@@ -791,9 +791,9 @@ object ConstraintSolver2 {
     */
   private def undeterminedHeapEffects(constr: TypeConstraint)(implicit scope: RegionScope, renv: RigidityEnv): List[(Symbol.KindedTypeVarSym, Type, SourceLocation)] = constr match {
     case TypeConstraint.Equality(tpe1, tpe2, prov) if tpe1.kind == Kind.Eff =>
-      (EffUnification3.flexibleHeapEffects(tpe1) ::: EffUnification3.flexibleHeapEffects(tpe2)).map { case (sym, eff) => (sym, eff, prov.loc) }
+      (Type.flexibleHeapEffects(tpe1) ::: Type.flexibleHeapEffects(tpe2)).map { case (sym, eff) => (sym, eff, prov.loc) }
     case TypeConstraint.SubEff(eff1, eff2, prov) =>
-      (EffUnification3.flexibleHeapEffects(eff1) ::: EffUnification3.flexibleHeapEffects(eff2)).map { case (sym, eff) => (sym, eff, prov.loc) }
+      (Type.flexibleHeapEffects(eff1) ::: Type.flexibleHeapEffects(eff2)).map { case (sym, eff) => (sym, eff, prov.loc) }
     case _ => Nil
   }
 

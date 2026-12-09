@@ -74,7 +74,7 @@ object EffUnification3 {
     * The invariant does not apply to the heap effects `Read` and `Write`, which are identified by
     * their region argument too. Instead the region argument of every heap effect must be a rigid
     * variable, a region constant, or the global region. The caller must defer a system in which a
-    * heap effect has a flexible region variable; see [[flexibleHeapEffects]].
+    * heap effect has a flexible region variable; see [[Type.flexibleHeapEffects]].
     */
   def unifyAll(eqs0: List[TypeConstraint.Equality], subs0: List[TypeConstraint.SubEff], scope: RegionScope, renv: RigidityEnv, maxVars: Int)(implicit flix: Flix): Result[Substitution, List[TypeConstraint]] = {
     // Performance: Nothing to do if there are no constraints.
@@ -131,30 +131,6 @@ object EffUnification3 {
         val constrs: List[TypeConstraint] = eqs ::: subs
         Result.Err(constrs)
     }
-  }
-
-  /**
-    * Returns the heap effects in `tpe`, i.e. `Read` and `Write`, whose region argument is a flexible variable,
-    * each with that variable.
-    *
-    * Such an effect cannot be represented as an atom, since effect unification never binds a region variable.
-    *
-    * For example, `ef + Read[r1] + Write[Global]` has the heap effect `Read[r1]` with the variable `r1`, if `r1` is flexible.
-    */
-  def flexibleHeapEffects(tpe: Type)(implicit scope: RegionScope, renv: RigidityEnv): List[(Symbol.KindedTypeVarSym, Type)] = tpe match {
-    case Type.Var(_, _) => Nil
-    case Type.Cst(_, _) => Nil
-    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), r, _) if Symbol.isHeapEff(sym) =>
-      Type.eraseTopAliases(r) match {
-        case Type.Var(x, _) if renv.isFlexible(x) => List((x, tpe))
-        case _ => Nil
-      }
-    case Type.Apply(tpe1, tpe2, _) => flexibleHeapEffects(tpe1) ::: flexibleHeapEffects(tpe2)
-    case Type.Alias(_, _, t, _) => flexibleHeapEffects(t)
-    case Type.AssocType(_, _, _, _) => Nil
-    case Type.JvmToType(_, _) => Nil
-    case Type.JvmToEff(_, _) => Nil
-    case Type.UnresolvedJvmType(_, _) => Nil
   }
 
   /**

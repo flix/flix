@@ -1294,6 +1294,36 @@ object Type {
   def mkWrite(r: Type, loc: SourceLocation): Type = r
 
   /**
+    * Returns the heap effects in `tpe` whose region is a flexible variable, each with that variable.
+    *
+    * A heap effect is `Read[r]` or `Write[r]`. Effect unification never binds a region variable, so it
+    * cannot solve a constraint with a heap effect whose region is still a flexible variable.
+    *
+    * For example, where `x` and `y` are flexible variables and `r` is a rigid variable:
+    *   - `flexibleHeapEffects(Read[x])` returns `(x, Read[x])`.
+    *   - `flexibleHeapEffects(ef + Read[x] + Write[y])` returns `(x, Read[x])` and `(y, Write[y])`.
+    *   - `flexibleHeapEffects(Read[x] + Write[x])` returns `(x, Read[x])` and `(x, Write[x])`:
+    *     there is one entry per effect, not per variable.
+    *   - `flexibleHeapEffects(Read[r] + Write[Global] + IO)` returns nothing, because no region
+    *     is a flexible variable.
+    */
+  def flexibleHeapEffects(tpe: Type)(implicit scope: RegionScope, renv: RigidityEnv): List[(Symbol.KindedTypeVarSym, Type)] = tpe match {
+    case Type.Var(_, _) => Nil
+    case Type.Cst(_, _) => Nil
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), r, _) if Symbol.isHeapEff(sym) =>
+      Type.eraseTopAliases(r) match {
+        case Type.Var(x, _) if renv.isFlexible(x) => List((x, tpe))
+        case _ => Nil
+      }
+    case Type.Apply(tpe1, tpe2, _) => flexibleHeapEffects(tpe1) ::: flexibleHeapEffects(tpe2)
+    case Type.Alias(_, _, t, _) => flexibleHeapEffects(t)
+    case Type.AssocType(_, _, _, _) => Nil
+    case Type.JvmToType(_, _) => Nil
+    case Type.JvmToEff(_, _) => Nil
+    case Type.UnresolvedJvmType(_, _) => Nil
+  }
+
+  /**
     * Replaces every heap effect in `t`, i.e. `Read[r]` and `Write[r]` for any region `r`, with `IO`.
     *
     * The distinction between reading, writing, and other side effects only exists in the type checker.
