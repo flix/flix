@@ -3966,6 +3966,16 @@ class TestTyper extends AnyFunSuite with TestUtils {
     expectError[TypeError.MismatchedEffects](result)
   }
 
+  test("TypeError.HeapEffect.DistinctRegions.02") {
+    // The dual: `a` is read, but the signature names the region of `b`.
+    val input =
+      """
+        |def f(a: Ref[Int32, r1], _b: Ref[Int32, r2]): Int32 \ Read[r2] = Ref.get(a)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.MismatchedEffects](result)
+  }
+
   test("TypeError.HeapEffect.GlobalIsNotIO.01") {
     // Access to the global region is not `IO`.
     val input =
