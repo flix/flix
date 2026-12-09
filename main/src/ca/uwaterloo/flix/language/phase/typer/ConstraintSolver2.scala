@@ -135,8 +135,7 @@ object ConstraintSolver2 {
     */
   def solveAll(constrs0: List[TypeConstraint], initialSubst: SubstitutionTree, maxEffVars: Int = CompilerConstants.MaxEffUnificationVars)(implicit scope: RegionScope, renv: RigidityEnv, trenv: TraitEnv, eqenv: EqualityEnv, flix: Flix): (List[TypeConstraint], SubstitutionTree) = {
     val (leftovers, tree) = solveToFixpoint(constrs0, initialSubst, maxEffVars)
-    // Performance: Nothing is undetermined if everything is solved.
-    if (leftovers.isEmpty) (leftovers, tree) else (reportUndeterminedRegions(leftovers), tree)
+    (reportUndeterminedRegions(leftovers), tree)
   }
 
   /**
@@ -299,8 +298,7 @@ object ConstraintSolver2 {
     @tailrec
     def loop(constrs: List[TypeConstraint], tree0: SubstitutionTree, renv0: RigidityEnv): (List[TypeConstraint], Substitution) = {
       val (leftovers, tree) = solveToFixpoint(constrs, tree0, CompilerConstants.MaxEffUnificationVars)(scope, renv0, trenv, eqenv, flix)
-      // Performance: Nothing is undetermined if everything is solved.
-      val undetermined = if (leftovers.isEmpty) Nil else undeterminedRegionVars(leftovers)(scope, renv0)
+      val undetermined = undeterminedRegionVars(leftovers)(scope, renv0)
       if (undetermined.isEmpty)
         (leftovers, tree.root)
       else
