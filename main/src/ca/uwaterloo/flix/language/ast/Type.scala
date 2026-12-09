@@ -1442,9 +1442,16 @@ object Type {
   }
 
   /**
-    * Replaces the heap effects of the given region in the type with the Pure effect.
+    * Returns `tpe0` with the heap effects of the region `sym` replaced by `Pure`.
     *
-    * That is, `Read[sym]` and `Write[sym]` become `Pure`. Other occurrences of the region are left as they are.
+    * The region `sym` is the constant of a `region` scope, not a region variable.
+    *
+    * For example, where `rc` is the region `sym` and `r` is a region variable:
+    *   - `purifyRegion(Read[rc] + Write[rc] + IO, rc)` returns `Pure + Pure + IO`.
+    *   - `purifyRegion(Read[r] + Write[Global], rc)` returns `Read[r] + Write[Global]`,
+    *     because neither `r` nor `Global` is the region `rc`.
+    *   - `purifyRegion(Array[Int32, rc], rc)` returns `Array[Int32, rc]`, because the region
+    *     is not the argument of a heap effect.
     */
   def purifyRegion(tpe0: Type, sym: Symbol.RegionSym): Type = tpe0 match {
     case t: Cst => t
