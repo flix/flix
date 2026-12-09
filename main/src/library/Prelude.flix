@@ -10,15 +10,11 @@ pub type alias Static = Global
 ///
 /// The effect of reading from the region `r`.
 ///
-/// The `Read` effect is unhandleable: it cannot be handled with `run-with`.
-///
 @Unhandleable
 pub eff Read[r: Region]
 
 ///
 /// The effect of writing to the region `r`. Allocating in `r` is a write.
-///
-/// The `Write` effect is unhandleable: it cannot be handled with `run-with`.
 ///
 @Unhandleable
 pub eff Write[r: Region]
@@ -47,23 +43,17 @@ pub enum ProxyBool[_: Bool] {
 ///
 /// Effect for operations on channels in the global region.
 ///
-/// The `Chan` effect is unhandleable: it cannot be handled with `run-with`.
-///
 @Unhandleable
 pub eff Chan
 
 ///
 /// Effect for actions not described by any other effect.
 ///
-/// The `IO` effect is unhandleable: it cannot be handled with `run-with`.
-///
 @Unhandleable
 pub eff IO
 
 ///
 /// Effect for non-deterministic actions.
-///
-/// The `NonDet` effect is unhandleable: it cannot be handled with `run-with`.
 ///
 @Unhandleable
 pub eff NonDet
