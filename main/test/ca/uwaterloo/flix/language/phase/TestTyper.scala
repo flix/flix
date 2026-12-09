@@ -3980,7 +3980,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
     // Access to the global region is not `IO`.
     val input =
       """
-        |def f(): Int32 \ IO = Ref.get(Ref.fresh(Static, 1))
+        |def f(r: Ref[Int32, Global]): Int32 \ IO = Ref.get(r)
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
