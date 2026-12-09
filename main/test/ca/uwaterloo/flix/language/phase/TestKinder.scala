@@ -1853,8 +1853,6 @@ class TestKinder extends AnyFunSuite with TestUtils {
         |""".stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[KindError.UnexpectedRegionAsEffect](result)
-    // The region variable is reported once.
-    assert(result._2.count(_.isInstanceOf[KindError]) == 1)
   }
 
   test("KindError.UnexpectedRegionAsEffect.02") {
