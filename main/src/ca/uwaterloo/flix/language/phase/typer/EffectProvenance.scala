@@ -6,8 +6,8 @@
  */
 package ca.uwaterloo.flix.language.phase.typer
 
-import ca.uwaterloo.flix.language.ast.shared.EffSymOrRigidVar.{Eff, HeapEff, RigidVar}
-import ca.uwaterloo.flix.language.ast.shared.{EffSymOrRigidVar, RegionScope}
+import ca.uwaterloo.flix.language.ast.shared.AtomicEff.{Eff, HeapEff, RigidVar}
+import ca.uwaterloo.flix.language.ast.shared.{AtomicEff, RegionScope}
 import ca.uwaterloo.flix.language.errors.TypeError
 import ca.uwaterloo.flix.language.ast.{Rigidity, RigidityEnv, SourceLocation, Symbol, Type, TypeConstructor}
 import ca.uwaterloo.flix.language.phase.typer.EffectProvenance.Vertex.{ArgVertex, CstVertex, HeapVertex, IOVertex, PureExplicitVertex, PureImplicitVertex, RigidVarVertex, SignatureVertex, VarVertex, sameType, symbol}
@@ -179,7 +179,7 @@ object EffectProvenance {
       * Represents the effects in the signature of a function
       */
     case class SignatureVertex(effs: List[Vertex], loc: SourceLocation) extends Vertex {
-      def symbols: List[EffSymOrRigidVar] = {
+      def symbols: List[AtomicEff] = {
         effs.flatMap(symbol)
       }
     }
@@ -191,7 +191,7 @@ object EffectProvenance {
       */
     case class VarVertex(sym: Symbol.KindedTypeVarSym) extends Vertex
 
-    def symbol(v: Vertex): Option[EffSymOrRigidVar] = v match {
+    def symbol(v: Vertex): Option[AtomicEff] = v match {
       case CstVertex(sym, _) => Some(Eff(sym))
       case HeapVertex(sym, region, _) => Some(HeapEff(sym, regionName(region)))
       case IOVertex(_) => Some(Eff(Symbol.IO))
@@ -529,7 +529,7 @@ object EffectProvenance {
     * @param provLoc  the source location of the provenance (where the conflict originates)
     * @return `Some(error)` if the sink is a recognized concrete effect, `None` otherwise
     */
-  private def mkEffectfulErrorBySource(source: Vertex, symList: List[EffSymOrRigidVar], lhsLoc: SourceLocation, provLoc: SourceLocation): Option[EffConflicted] = source match {
+  private def mkEffectfulErrorBySource(source: Vertex, symList: List[AtomicEff], lhsLoc: SourceLocation, provLoc: SourceLocation): Option[EffConflicted] = source match {
     case IOVertex(_) => Some(TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(symList, Eff(Symbol.IO), lhsLoc, provLoc)))
     case CstVertex(sym, _) => Some(TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(symList, Eff(sym), lhsLoc, provLoc)))
     case v@HeapVertex(_, _, _) => symbol(v).map(eff => TypeConstraint.EffConflicted(TypeError.EffectfulFunctionUsesOtherEffect(symList, eff, lhsLoc, provLoc)))
@@ -627,7 +627,7 @@ object EffectProvenance {
     * @param lhsLoc  the source location of the signature declaration
     * @return a list of `EffConflicted` errors (may be empty)
     */
-  private def mkSignatureErrors(lhs: List[Vertex], rhs: List[(Vertex, SourceLocation)], symList: List[EffSymOrRigidVar], lhsLoc: SourceLocation) = {
+  private def mkSignatureErrors(lhs: List[Vertex], rhs: List[(Vertex, SourceLocation)], symList: List[AtomicEff], lhsLoc: SourceLocation) = {
     val unused = findUnused(lhs, rhs)
     val e1: List[EffConflicted] = if (unused.nonEmpty) unused.flatMap(mkUnusedError) else Nil
 
