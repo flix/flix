@@ -402,11 +402,6 @@ object Type {
   val Global: Type = Type.Cst(TypeConstructor.Global, SourceLocation.Unknown)
 
   /**
-    * The kind of a heap effect constructor, i.e. of `Read` and `Write`.
-    */
-  val HeapEffKind: Kind = Kind.Region ->: Kind.Eff
-
-  /**
     * Represents the Complement type constructor.
     *
     * NB: This type has kind: Eff -> Eff.
@@ -1286,13 +1281,13 @@ object Type {
     * Returns the effect `Read[r]` of reading from the region `r`.
     */
   def mkRead(r: Type, loc: SourceLocation): Type =
-    Type.Apply(Type.Cst(TypeConstructor.Effect(Symbol.Read, HeapEffKind), loc), r, loc)
+    Type.Apply(Type.Cst(TypeConstructor.Effect(Symbol.Read, Kind.RegionToEff), loc), r, loc)
 
   /**
     * Returns the effect `Write[r]` of writing to the region `r`. Allocating in `r` is a write.
     */
   def mkWrite(r: Type, loc: SourceLocation): Type =
-    Type.Apply(Type.Cst(TypeConstructor.Effect(Symbol.Write, HeapEffKind), loc), r, loc)
+    Type.Apply(Type.Cst(TypeConstructor.Effect(Symbol.Write, Kind.RegionToEff), loc), r, loc)
 
   /**
     * Returns the heap effects in `tpe` whose region is a flexible variable, each with that variable.

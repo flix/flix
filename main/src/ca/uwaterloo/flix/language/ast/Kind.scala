@@ -131,6 +131,11 @@ object Kind {
   case object Error extends Kind
 
   /**
+    * Represents the kind `Region -> Eff` of the heap effect constructors `Read` and `Write`.
+    */
+  val RegionToEff: Kind = Region ->: Eff
+
+  /**
     * A smart constructor for the [[Arrow]] kind.
     */
   def mkArrow(k1: Kind, k2: Kind): Kind = Cache.getCanonicalValue(Arrow(k1, k2))

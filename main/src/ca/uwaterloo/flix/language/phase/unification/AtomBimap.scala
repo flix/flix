@@ -92,7 +92,7 @@ private final class AtomBimap(forward: Map[EffAtom, Int], backward: Array[EffAto
           Type.mkApply(Type.Cst(TypeConstructor.Effect(sym, kind), loc), ts, loc)
       }
     case EffAtom.Heap(sym, region) =>
-      Type.Apply(Type.Cst(TypeConstructor.Effect(sym, Type.HeapEffKind), loc), RegionAtom.toType(region, loc), loc)
+      Type.Apply(Type.Cst(TypeConstructor.Effect(sym, Kind.RegionToEff), loc), RegionAtom.toType(region, loc), loc)
     case EffAtom.VarRigid(sym) => Type.Var(sym, loc)
     case EffAtom.VarFlex(sym) => Type.Var(sym, loc)
     case EffAtom.Assoc(sym, arg0) =>
