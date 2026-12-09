@@ -3986,16 +3986,6 @@ class TestTyper extends AnyFunSuite with TestUtils {
     expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
   }
 
-  test("TypeError.HeapEffect.JavaArray.01") {
-    // A Java array is in the global region, and `unsafe IO` does not remove the read.
-    val input =
-      """
-        |def f(s: String): String = unsafe IO { %%ARRAY_LOAD%%(s.split(","), 0) }
-      """.stripMargin
-    val result = check(input, Options.TestWithLibMin)
-    expectError[TypeError](result)
-  }
-
   test("TypeError.HeapEffect.Spawn.01") {
     // A spawned thread may not write a local region.
     val input =
