@@ -784,16 +784,20 @@ object ConstraintSolver2 {
   }
 
   /**
-    * Returns the heap effects in `constr` whose region is a flexible variable, each with that variable
-    * and the location of the constraint.
+    * A heap effect `eff` whose region is the flexible variable `sym`, in a constraint at `loc`.
+    */
+  private case class UndeterminedEffect(sym: Symbol.KindedTypeVarSym, eff: Type, loc: SourceLocation)
+
+  /**
+    * Returns the heap effects in `constr` whose region is a flexible variable.
     *
     * Returns the empty list if `constr` is not an effect constraint.
     */
-  private def undeterminedHeapEffects(constr: TypeConstraint)(implicit scope: RegionScope, renv: RigidityEnv): List[(Symbol.KindedTypeVarSym, Type, SourceLocation)] = constr match {
+  private def undeterminedHeapEffects(constr: TypeConstraint)(implicit scope: RegionScope, renv: RigidityEnv): List[UndeterminedEffect] = constr match {
     case TypeConstraint.Equality(tpe1, tpe2, prov) if tpe1.kind == Kind.Eff =>
-      (Type.flexibleHeapEffects(tpe1) ::: Type.flexibleHeapEffects(tpe2)).map { case (sym, eff) => (sym, eff, prov.loc) }
+      (Type.flexibleHeapEffects(tpe1) ::: Type.flexibleHeapEffects(tpe2)).map { case (sym, eff) => UndeterminedEffect(sym, eff, prov.loc) }
     case TypeConstraint.SubEff(eff1, eff2, prov) =>
-      (Type.flexibleHeapEffects(eff1) ::: Type.flexibleHeapEffects(eff2)).map { case (sym, eff) => (sym, eff, prov.loc) }
+      (Type.flexibleHeapEffects(eff1) ::: Type.flexibleHeapEffects(eff2)).map { case (sym, eff) => UndeterminedEffect(sym, eff, prov.loc) }
     case _ => Nil
   }
 
@@ -801,7 +805,23 @@ object ConstraintSolver2 {
     * Returns the region variables of the heap effects in `constrs` whose region is a flexible variable.
     */
   private def undeterminedRegionVars(constrs: List[TypeConstraint])(implicit scope: RegionScope, renv: RigidityEnv): List[Symbol.KindedTypeVarSym] =
-    constrs.flatMap(undeterminedHeapEffects(_)).map(_._1)
+    constrs.flatMap(undeterminedHeapEffects(_)).map(_.sym)
+
+  /**
+    * Returns one error per region variable in `undetermined`, in source order.
+    *
+    * A region variable that occurs in several constraints is reported at the smallest of them.
+    */
+  private def unpinnedRegionErrors(undetermined: List[UndeterminedEffect]): List[TypeConstraint] = {
+    /** Returns the number of lines and the number of columns that `loc` spans. */
+    def size(loc: SourceLocation): (Int, Int) = (loc.endLine - loc.startLine, loc.endCol - loc.startCol)
+
+    undetermined
+      .sortBy(u => size(u.loc)) // The smallest constraint first.
+      .distinctBy(_.sym) // Keeps the first, i.e. the smallest, for each region variable.
+      .sortBy(_.loc)
+      .map(u => TypeConstraint.EffConflicted(TypeError.UnpinnedRegion(u.eff, u.loc)))
+  }
 
   /**
     * Reports the regions that nothing determines.
@@ -829,17 +849,13 @@ object ConstraintSolver2 {
       case c => c
     }
 
-    val undetermined = constrs.flatMap(undeterminedHeapEffects(_))
+    val (effConstrs, otherConstrs) = constrs.partition(isEffConstr)
+    val undetermined = effConstrs.flatMap(undeterminedHeapEffects(_))
     if (undetermined.isEmpty) {
       constrs
     } else {
-      // One error per region variable, at the smallest constraint that mentions it.
-      val errors = undetermined.groupBy(_._1).values.toList.map {
-        occurrences =>
-          val (_, eff, loc) = occurrences.minBy { case (_, _, l) => (l.end.lineOneIndexed - l.start.lineOneIndexed, l.end.colOneIndexed - l.start.colOneIndexed) }
-          TypeConstraint.EffConflicted(TypeError.UnpinnedRegion(eff, loc))
-      }.sortBy(c => (c.error.loc.start.lineOneIndexed, c.error.loc.start.colOneIndexed))
-      errors ::: constrs.filterNot(isEffConstr)
+      // The effect constraints were never solved: the errors take their place.
+      unpinnedRegionErrors(undetermined) ::: otherConstrs
     }
   }
 
