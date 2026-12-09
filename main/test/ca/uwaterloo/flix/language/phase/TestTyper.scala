@@ -3900,15 +3900,15 @@ class TestTyper extends AnyFunSuite with TestUtils {
   }
 
   test("TypeError.UnpinnedRegion.01") {
-    // A lambda over an array that is never applied.
+    // A lambda over a reference that is never applied.
     val input =
       """
         |def f(): Unit = {
-        |    let _g = a -> Array.get(0, a);
+        |    let _g = a -> Ref.get(a);
         |    ()
         |}
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.UnpinnedRegion](result)
   }
 
@@ -3927,30 +3927,30 @@ class TestTyper extends AnyFunSuite with TestUtils {
     val input =
       """
         |def f(): Int32 = region rc {
-        |    let a = Array#{1, 2, 3} @ rc;
-        |    let _g = b -> Array.put(1, 0, b);
-        |    Array.get(0, a)
+        |    let a = Ref.fresh(rc, 1);
+        |    let _g = b -> Ref.put(2, b);
+        |    Ref.get(a)
         |}
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.UnpinnedRegion](result)
   }
 
   test("TypeError.HeapEffect.ReadIsNotWrite.01") {
     val input =
       """
-        |def f(a: Array[Int32, r]): Unit \ Read[r] = Array.put(1, 0, a)
+        |def f(a: Ref[Int32, r]): Unit \ Read[r] = Ref.put(1, a)
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
   }
 
   test("TypeError.HeapEffect.WriteIsNotRead.01") {
     val input =
       """
-        |def f(a: Array[Int32, r]): Int32 \ Write[r] = Array.get(0, a)
+        |def f(a: Ref[Int32, r]): Int32 \ Write[r] = Ref.get(a)
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError](result)
   }
 
@@ -3958,9 +3958,9 @@ class TestTyper extends AnyFunSuite with TestUtils {
     // `Read[r1]` and `Read[r2]` are different effects.
     val input =
       """
-        |def f(_a: Array[Int32, r1], b: Array[Int32, r2]): Int32 \ Read[r1] = Array.get(0, b)
+        |def f(_a: Ref[Int32, r1], b: Ref[Int32, r2]): Int32 \ Read[r1] = Ref.get(b)
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.MismatchedEffects](result)
   }
 
@@ -3970,7 +3970,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
       """
         |def f(): Int32 \ IO = Ref.get(Ref.fresh(Static, 1))
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
   }
 
@@ -3978,9 +3978,9 @@ class TestTyper extends AnyFunSuite with TestUtils {
     // A Java array is in the global region, and `unsafe IO` does not remove the read.
     val input =
       """
-        |def f(s: String): List[String] = unsafe IO { Array.toList(s.split(",")) }
+        |def f(s: String): String = unsafe IO { %%ARRAY_LOAD%%(s.split(","), 0) }
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError](result)
   }
 
@@ -3993,20 +3993,20 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |    spawn { Ref.put(2, r) } @ rc
         |}
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError](result)
   }
 
   test("TypeError.HeapEffect.EscapedRegion.01") {
-    // The region of the purified effects is `rc`, not the region of the outer array.
+    // The region of the purified effects is `rc`, not the region of the outer reference.
     val input =
       """
-        |def f(a: Array[Int32, r]): Int32 = region rc {
-        |    let b = Array#{1} @ rc;
-        |    Array.get(0, a) + Array.get(0, b)
+        |def f(a: Ref[Int32, r]): Int32 = region rc {
+        |    let b = Ref.fresh(rc, 1);
+        |    Ref.get(a) + Ref.get(b)
         |}
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError](result)
   }
 
