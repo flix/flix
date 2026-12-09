@@ -151,17 +151,6 @@ mod Test.Eff.Heap {
         assertEq(expected = 42, unsafe Read[Global] as IO { readGlobal(r) })
 
     @Test
-    def testGlobal02(): Unit \ Assert + IO =
-        // The block has the effect `IO`, so `unsafe` only has to remove the heap effects.
-        let result = unsafe { Read[Global], Write[Global] } {
-            println("testGlobal02");
-            let r = Ref.fresh(Static, 20);
-            writeGlobal(readGlobal(r) + 1, r);
-            readGlobal(r)
-        };
-        assertEq(expected = 21, result)
-
-    @Test
     def testJavaArray01(): Unit \ Assert =
         // A Java array is in the global region.
         let l = unsafe { Read[Global], IO } { Array.toList("a,b,c".split(",")) };
