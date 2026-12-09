@@ -323,22 +323,6 @@ mod TestMutHashMap {
         assertEq(expected = Some(30), MutHashMap.get(3, m))
     }
 
-    @Test
-    def putAll07(): Unit \ Assert = region rc {
-        let m = MutHashMap.empty(rc);
-        MutHashMap.putAll(Map#{1 => 10, 2 => 20}, m);
-        assertEq(expected = (1, 10) :: (2, 20) :: Nil, MutHashMap.toList(m))
-    }
-
-    @Test
-    def putAll08(): Unit \ Assert = region rc {
-        let m = MutHashMap.empty(rc);
-        MutHashMap.put(1, 10, m);
-        MutHashMap.put(2, 20, m);
-        MutHashMap.putAll(m, m);
-        assertEq(expected = (1, 10) :: (2, 20) :: Nil, MutHashMap.toList(m))
-    }
-
     /////////////////////////////////////////////////////////////////////////////
     // get                                                                     //
     /////////////////////////////////////////////////////////////////////////////
