@@ -3913,12 +3913,14 @@ class TestTyper extends AnyFunSuite with TestUtils {
   }
 
   test("TypeError.UnpinnedRegion.02") {
-    // A fold over the empty list whose function reads an array.
+    // A lambda passed to a function that never gives it an argument.
     val input =
       """
-        |def f(): Int32 = List.foldLeft((acc, a) -> acc + Array.get(0, a), 0, Nil)
+        |def f(): Int32 = g(a -> Ref.get(a))
+        |
+        |def g(_f: a -> Int32 \ ef): Int32 \ ef = ???
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.UnpinnedRegion](result)
   }
 
