@@ -20,23 +20,44 @@ object ZhegalkinExpr {
     *
     * A Zhegalkin expression is of the form: c ⊕ t1 ⊕ t2 ⊕ ... ⊕ tn
     *
-    * The terms may come in any order and may repeat variables. They are sorted, the terms with
-    * the same variables are combined, and the terms with an empty coefficient are dropped.
+    * The terms may come in any order and may repeat variables. They are sorted, which puts the
+    * terms with the same variables next to each other, and every such run is combined with
+    *
+    * {{{
+    *   (c1 ∩ A) ⊕ (c2 ∩ A) = (c1 ⊕ c2) ∩ A
+    * }}}
+    *
+    * A term whose coefficient is empty is dropped. The terms of the result are therefore in the
+    * order of [[compareVars]], with distinct variables and non-empty coefficients.
+    *
+    * This is also xor: the xor of any number of expressions is the xor of their constants and all
+    * of their terms (see [[computeXor]] and [[mkXorAll]]).
     */
   def mkZhegalkinExpr[T](cst: T, terms: List[ZhegalkinTerm[T]])(implicit alg: ZhegalkinAlgebra[T], lat: BoolLattice[T]): ZhegalkinExpr[T] = {
-    if (terms.isEmpty) {
-      return mkOrdered(cst, Nil)
-    }
-    mkXorOfTerms(cst, mutable.ArrayBuffer.from(terms))
-  }
+    // Sort the terms by their variables.
+    val sorted = mutable.ArrayBuffer.from(terms)
+    sorted.sortInPlaceWith((t1, t2) => compareVars(t1.vars, t2.vars) < 0)
 
-  /**
-    * Returns the Zhegalkin expression `cst ⊕ t1 ⊕ t2 ⊕ ... ⊕ tn` where `terms` is in the order
-    * of [[compareVars]], without repeated variables and without empty coefficients.
-    */
-  private def mkOrdered[T](cst: T, terms: List[ZhegalkinTerm[T]])(implicit alg: ZhegalkinAlgebra[T], lat: BoolLattice[T]): ZhegalkinExpr[T] = {
-    if (terms.isEmpty) {
-      // The zero and the one are unique.
+    // Combine every run of terms with the same variables.
+    val ts = mutable.ListBuffer.empty[ZhegalkinTerm[T]]
+    val n = sorted.length
+    var i = 0
+    while (i < n) {
+      val t = sorted(i)
+      var c = t.cst
+      var j = i + 1
+      while (j < n && compareVars(sorted(j).vars, t.vars) == 0) {
+        c = mkXor(c, sorted(j).cst)
+        j += 1
+      }
+      if (!lat.isBot(c)) {
+        ts += (if (j == i + 1) t else ZhegalkinTerm(c, t.vars))
+      }
+      i = j
+    }
+
+    // The zero and the one are unique.
+    if (ts.isEmpty) {
       if (lat.isBot(cst)) {
         return alg.zero
       }
@@ -44,48 +65,16 @@ object ZhegalkinExpr {
         return alg.one
       }
     }
-    ZhegalkinExpr(cst, terms)
-  }
 
-  /**
-    * Returns the Zhegalkin expression `cst ⊕ t1 ⊕ t2 ⊕ ... ⊕ tn` for `terms` in any order.
-    *
-    * This is xor in a single pass over any number of operands: the terms are sorted, which puts
-    * the terms with the same variables next to each other, and every such run is combined with
-    *
-    * {{{
-    *   (c1 ∩ A) ⊕ (c2 ∩ A) = (c1 ⊕ c2) ∩ A
-    * }}}
-    *
-    * The buffer `terms` is sorted in place.
-    */
-  private def mkXorOfTerms[T](cst: T, terms: mutable.ArrayBuffer[ZhegalkinTerm[T]])(implicit alg: ZhegalkinAlgebra[T], lat: BoolLattice[T]): ZhegalkinExpr[T] = {
-    terms.sortInPlaceWith((t1, t2) => compareVars(t1.vars, t2.vars) < 0)
-    val result = mutable.ListBuffer.empty[ZhegalkinTerm[T]]
-    val n = terms.length
-    var i = 0
-    while (i < n) {
-      val t = terms(i)
-      var c = t.cst
-      var j = i + 1
-      while (j < n && compareVars(terms(j).vars, t.vars) == 0) {
-        c = mkXor(c, terms(j).cst)
-        j += 1
-      }
-      if (!lat.isBot(c)) {
-        result += (if (j == i + 1) t else ZhegalkinTerm(c, t.vars))
-      }
-      i = j
-    }
-    mkOrdered(cst, result.toList)
+    ZhegalkinExpr(cst, ts.toList)
   }
 
   /**
     * Compares two sets of variables: the smaller set is less, and sets of the same size are
     * compared lexicographically.
     *
-    * The terms of a Zhegalkin expression are kept in this order, with distinct variables. This
-    * makes xor a merge (see [[computeXor]]) and the representation of a polynomial unique.
+    * The terms of a Zhegalkin expression are kept in this order, with distinct variables (see
+    * [[mkZhegalkinExpr]]). This makes the representation of a polynomial unique.
     */
   private def compareVars(vars1: SortedSet[ZhegalkinVar], vars2: SortedSet[ZhegalkinVar]): Int = {
     if (vars1 eq vars2) {
@@ -169,39 +158,13 @@ object ZhegalkinExpr {
   /**
     * Computes and returns the xor of the given two Zhegalkin expressions `e1` and `e2`.
     *
-    * Does not use any cache.
+    * Does not use any simplification rules nor any cache.
     *
-    * The terms of both expressions are in the order of [[compareVars]], so the xor is a merge:
-    * a term whose variables occur in one expression is kept, and two terms with the same
-    * variables are combined with `(c1 ∩ A) ⊕ (c2 ∩ A) = (c1 ⊕ c2) ∩ A`, and dropped if their
-    * coefficients cancel.
+    * The terms of both expressions are handed to [[mkZhegalkinExpr]], which combines the terms
+    * with the same variables and drops those whose coefficients cancel.
     */
-  private def computeXor[T](e1: ZhegalkinExpr[T], e2: ZhegalkinExpr[T])(implicit alg: ZhegalkinAlgebra[T], lat: BoolLattice[T]): ZhegalkinExpr[T] = {
-    var ts1 = e1.terms
-    var ts2 = e2.terms
-    val merged = mutable.ListBuffer.empty[ZhegalkinTerm[T]]
-    while (ts1.nonEmpty && ts2.nonEmpty) {
-      val t1 = ts1.head
-      val t2 = ts2.head
-      val cmp = compareVars(t1.vars, t2.vars)
-      if (cmp < 0) {
-        merged += t1
-        ts1 = ts1.tail
-      } else if (cmp > 0) {
-        merged += t2
-        ts2 = ts2.tail
-      } else {
-        val c = mkXor(t1.cst, t2.cst)
-        if (!lat.isBot(c)) {
-          merged += ZhegalkinTerm(c, t1.vars)
-        }
-        ts1 = ts1.tail
-        ts2 = ts2.tail
-      }
-    }
-    // The rest of the longer list is shared with the operand.
-    mkOrdered(mkXor(e1.cst, e2.cst), merged.prependToList(if (ts1.nonEmpty) ts1 else ts2))
-  }
+  private def computeXor[T](e1: ZhegalkinExpr[T], e2: ZhegalkinExpr[T])(implicit alg: ZhegalkinAlgebra[T], lat: BoolLattice[T]): ZhegalkinExpr[T] =
+    mkZhegalkinExpr(mkXor(e1.cst, e2.cst), e1.terms ::: e2.terms)
 
   /**
     * Returns the xor of `cst` and the given Zhegalkin expressions `es`.
@@ -210,13 +173,10 @@ object ZhegalkinExpr {
     * [[mkXor]] would rebuild the accumulated expression once per operand.
     */
   def mkXorAll[T](cst: T, es: List[ZhegalkinExpr[T]])(implicit alg: ZhegalkinAlgebra[T], lat: BoolLattice[T]): ZhegalkinExpr[T] = {
-    var c = cst
-    val terms = mutable.ArrayBuffer.empty[ZhegalkinTerm[T]]
-    for (e <- es) {
-      c = mkXor(c, e.cst)
-      terms ++= e.terms
+    val c = es.foldLeft(cst) {
+      case (acc, e) => mkXor(acc, e.cst)
     }
-    mkXorOfTerms(c, terms)
+    mkZhegalkinExpr(c, es.flatMap(_.terms))
   }
 
   /**
@@ -286,13 +246,13 @@ object ZhegalkinExpr {
     *       ⊕ ...
     * }}}
     *
-    * The products are collected and combined in a single pass (see [[mkXorOfTerms]]).
+    * The products are collected and combined in a single pass (see [[mkZhegalkinExpr]]).
     */
   private def computeInter[T](e1: ZhegalkinExpr[T], e2: ZhegalkinExpr[T])(implicit alg: ZhegalkinAlgebra[T], lat: BoolLattice[T]): ZhegalkinExpr[T] = (e1, e2) match {
     case (ZhegalkinExpr(c1, ts1), ZhegalkinExpr(c2, ts2)) =>
       // c1 ∩ (c2 ⊕ t21 ⊕ t22 ⊕ ... ⊕ t2m)
       val zero = mkInterConstantExpr(c1, e2)
-      val terms = mutable.ArrayBuffer.from(zero.terms)
+      val terms = mutable.ListBuffer.from(zero.terms)
       for (t1 <- ts1) {
         // t1 ∩ (c2 ⊕ t21 ⊕ t22 ⊕ ... ⊕ t2m) = (t1 ∩ c2) ⊕ (t1 ∩ t21) ⊕ (t1 ∩ t22) ⊕ ... ⊕ (t1 ∩ t2m)
         terms += mkInterConstantTerm(c2, t1)
@@ -300,7 +260,7 @@ object ZhegalkinExpr {
           terms += mkInterTermTerm(t1, t2)
         }
       }
-      mkXorOfTerms(zero.cst, terms)
+      mkZhegalkinExpr(zero.cst, terms.toList)
   }
 
   /**
