@@ -70,6 +70,11 @@ object EffUnification3 {
     * solve these arguments, and apply the resulting substitution to the constraints. For example,
     * `F[a]` and `F[b]` may reach this function only after `a` and `b` have become equal;
     * `F[Int32]` and `F[String]` must be rejected by ordinary type unification beforehand.
+    *
+    * The invariant does not apply to the heap effects `Read` and `Write`, which are identified by
+    * their region argument too. Instead the region argument of every heap effect must be a rigid
+    * variable, a region constant, or the global region. The caller must defer a system in which a
+    * heap effect has a flexible region variable; see [[Type.flexibleHeapEffects]].
     */
   def unifyAll(eqs0: List[TypeConstraint.Equality], subs0: List[TypeConstraint.SubEff], scope: RegionScope, renv: RigidityEnv, maxVars: Int)(implicit flix: Flix): Result[Substitution, List[TypeConstraint]] = {
     // Performance: Nothing to do if there are no constraints.
