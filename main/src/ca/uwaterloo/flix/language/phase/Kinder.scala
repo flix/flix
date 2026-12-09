@@ -125,7 +125,7 @@ object Kinder {
         kenv0
       } else {
         // The last add is simply to verify that the last tparam was marked as Region
-        kenv0.+(tparams1.last.sym, Kind.Region)
+        kenv0 + (tparams1.last.sym, Kind.Region)
       }
       val tparams = tparams1.map(visitTypeParam(_, kenv))
       val fields = fields0.map(visitStructField(_, kenv, root))
@@ -1840,7 +1840,7 @@ object Kinder {
         // Performance: `foreachEntry` avoids a tuple allocation per binding.
         var acc = this
         that.map.foreachEntry {
-          (tvar, kind) => acc = acc.+(tvar, kind)
+          (tvar, kind) => acc = acc + (tvar, kind)
         }
         acc
       }
