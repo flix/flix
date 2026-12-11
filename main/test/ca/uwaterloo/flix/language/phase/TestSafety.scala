@@ -581,6 +581,7 @@ class TestSafety extends AnyFunSuite with TestUtils {
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[SafetyError.UnhandleableEffInRunWith](result)
+    rejectError[TypeError](result)
   }
 
   test("ImpossibleCast.01") {
