@@ -143,8 +143,6 @@
 
 #align(center)[
   #text(size: 15pt, weight: "bold")[Type Inference for the `Read` and `Write` Heap Effects]
-  #v(-0.5em)
-  #text(size: 9pt, fill: ink)[Design note for the branch `feat/read-write-heap-effects` #sym.dot.c 11 December 2026]
 ]
 
 Access to mutable memory is tracked by two effects that are indexed by a region: `Read[r]` is the
@@ -257,7 +255,8 @@ occur together.
   caption: [The phases that know about heap effects.],
 ) <fig-phases>
 
-`Read` and `Write` are declared in the Prelude as effects without operations:
+// Sticky: the sentence stays on the page of the listing it introduces.
+#block(sticky: true)[`Read` and `Write` are declared in the Prelude as effects without operations:]
 
 ```flix
 @Unhandleable
