@@ -13,6 +13,8 @@
 #set heading(numbering: "1.")
 #show heading.where(level: 1): set text(size: 11pt)
 #show heading.where(level: 1): set block(above: 1.15em, below: 0.6em)
+#show heading.where(level: 2): set text(size: 10pt)
+#show heading.where(level: 2): set block(above: 1.1em, below: 0.6em)
 #show raw: set text(size: 1.02em)
 #show raw.where(block: false): it => box(it) // Inline code never breaks across lines.
 #show raw.where(block: true): block.with(inset: (left: 2pt, y: 3pt), width: 100%)
@@ -86,6 +88,7 @@
 #let setbased = rgb("#fde8cf") // Effects: set unification.
 #let neutral = luma(244)
 #let failure = rgb("#f9dddd")
+#let success = rgb("#dcefdc")
 #let ink = luma(70)
 
 #let rule = table.hline(stroke: 0.5pt + ink)
@@ -113,6 +116,21 @@
 
 // A displayed equation: centred, with air above and below.
 #let display(body) = block(width: 100%, above: 1.15em, below: 1.15em, align(center, body))
+
+// A remark on where a constraint or a binding comes from.
+#let note(body) = text(fill: ink, size: 0.93em, body)
+
+// Constraints or bindings set as aligned rows: left side, relation, right side, remark.
+#let aligned(..cells) = grid(
+  columns: 4,
+  column-gutter: (0.55em, 0.55em, 1.8em),
+  row-gutter: 0.62em,
+  align: (right, center, left, left),
+  ..cells,
+)
+
+// A row of `aligned` that is not split into sides.
+#let across(n, body) = grid.cell(colspan: n, align: left, body)
 
 #let diagram-style = (
   node-stroke: 0.5pt + ink,
@@ -291,13 +309,13 @@ instantiated with a fresh `x` for `r`. The region variables of the enclosing def
 `spawn` requires the effect of its body to be within the primitive effects, `Read[Global]` and
 `Write[Global]`, so of all regions a spawned thread can read and write only the global one.
 
-= One round of the solver
+= The solver loop
 
 #figure(
   diagram(
     spacing: (9mm, 5mm),
     ..diagram-style,
-    node((0, 0), text(size: 8pt)[the constraints of a def], stroke: none, inset: 2pt),
+    node((0, 0), text(size: 8pt)[constraints, from `solveAll` or `solveAllTypes`], stroke: none, inset: 2pt),
     edge("-|>"),
     box-node((0, 1), 86mm, 10.5mm, "1. Syntactic rules, to a fixed point", "simplify, makeSubstitution",
       [Decompose `Array[a, x] ~ Array[Int32, rc]` into `x ~ rc`. Bind `x ↦ rc`.
@@ -322,21 +340,24 @@ instantiated with a fresh `x` for `r`. The region variables of the enclosing def
     edge(<defer>, (1, 4), <rest>, "-|>"),
     edge(<rest>, (-0.93, 4), (-0.93, 1), <syn>, "-|>", [a rule made progress: next round],
       label-angle: right, label-side: left, label-pos: 0.5),
-    box-node((0, 5.25), 86mm, 14mm, [`solveAll`: the type checker], "reportUndeterminedRegions",
-      [A block that is still deferred has a region that nothing determines. Its
-        constraints are replaced by `UnpinnedRegion` errors, one for each region variable.],
-      fill: failure, name: <all>),
-    box-node((1, 5.25), 37mm, 14mm, [`solveAllTypes`: do types unify?], none,
-      [Used by `fullyUnify`. Marks the regions rigid and solves again.],
-      fill: neutral, name: <types>),
-    edge(<rest>, <all>, "-|>", [no rule made progress], label-side: right, label-pos: 0.45),
-    edge(<rest>, (0, 4.6), (1, 4.6), <types>, "-|>"),
+    box-node((0, 5), 86mm, 10.5mm, [Fixed point], "solveToFixpoint",
+      [The result is the substitution and the constraints that are left. \ Is every constraint solved?],
+      fill: neutral, name: <fix>),
+    edge(<rest>, <fix>, "-|>", [no rule made progress], label-side: right),
+    box-node((1, 5), 37mm, 10.5mm, [Solved], none, [The result is the substitution.],
+      fill: success, name: <solved>),
+    edge(<fix>, <solved>, "-|>", [yes]),
+    box-node((0, 6), 86mm, 10.5mm, [Unsolved constraints are left], none,
+      [For the type checker, each one is a type error. One kind is specific to heap effects:
+        a block that is still deferred, because nothing determines its region.],
+      fill: failure, name: <left>),
+    edge(<fix>, <left>, "-|>", [no], label-side: left),
   ),
-  caption: [`ConstraintSolver2.solveOne` and the two ways out of its loop. Step 2 is the only step
-    that is specific to heap effects.],
+  caption: [The loop of `ConstraintSolver2`. `solveToFixpoint` runs the round `solveOne`, steps 1
+    to 4, until no rule makes progress. Step 2 is the only step that is specific to heap effects.],
 ) <fig-solver>
 
-@fig-solver shows one round. Step 1 is the first layer of @fig-layers, step 3 is the second, and
+Steps 1 to 4 of @fig-solver are one round. Step 1 is the first layer of @fig-layers, step 3 is the second, and
 step 2 is the check that keeps them in order. `Kind.Region` is a syntactic kind, so step 1 solves regions with the
 same rules that solve types. Step 1 runs to its own fixed point before step 2 looks at the effects,
 so a region that is fixed by the type equations of constraint generation is known before the first
@@ -344,10 +365,33 @@ effect block is formed. A block is deferred only when the equation that fixes it
 there yet, for example because it comes out of context reduction in step 4, or is never there.
 Deferral is all or nothing for a scope, because a block is solved as one system.
 
-The loop has two ways out. For the type checker, a block that is still deferred is an error. For
-`solveAllTypes`, which answers whether two types unify (instance matching, scheme comparison,
-specialization), it is not: the regions are held fixed, and `ef ~ Read[x]` is solved by
-`ef ↦ Read[x]`.
+The rounds stop when a round makes no progress. If no constraint is left, the constraints are solved
+and the result is the substitution. Otherwise the constraints that are left are unsolved. A block
+that is still deferred is one of them, and it is the only one whose meaning depends on who runs the
+loop. The solver has two entry points for that (@tab-entry). The type checker gives `solveAll` all
+the constraints of a def, so a region that they do not determine is never determined, and that is an
+error. `fullyUnify` asks `solveAllTypes` only whether two types can be made equal, and a region that
+stays open does not stand in the way of that.
+
+#figure(
+  table(
+    columns: (auto, auto, 1fr),
+    align: left,
+    rule,
+    table.header[*Entry point*][*Used by*][*A block that is still deferred at the fixed point*],
+    rule,
+    [`solveAll`], [the type checker, for the \ constraints of each def],
+    [An error. Its constraints are replaced by `UnpinnedRegion` errors, one for each region
+      variable (`reportUndeterminedRegions`).],
+    thin,
+    [`solveAllTypes`], [`fullyUnify`: instance matching, \ type reduction, specialization],
+    [Not an error. Its region variables are marked rigid and the loop runs again, so
+      `ef ~ Read[x]` is solved by `ef ↦ Read[x]`.],
+    rule,
+  ),
+  caption: [The two entry points of the solver. They run the same loop and differ only in what a
+    deferred block means.],
+) <tab-entry>
 
 #figure(
   table(
@@ -376,7 +420,9 @@ its own effect block in step 2. When `C` is empty, step 1 turns the constraint i
 `ef ~ eff(e)` with `Read[c]` and `Write[c]` replaced by `Pure` (`Type.purifyRegion`). Only the heap
 effects of `c` are removed. The effect `Read[r]` of an outer region stays in `ef`.
 
-= Example
+= Examples
+
+== A region that the types determine
 
 ```flix
 def f(a: Ref[Int32, r]): Int32 \ Read[r] = region rc {
@@ -385,27 +431,99 @@ def f(a: Ref[Int32, r]): Int32 \ Read[r] = region rc {
 }
 ```
 
+`f` touches two regions: the region `r` of its parameter, and the region of the scope `rc`, whose
+region symbol is `c`. Each of the three calls gets a region variable of its own (`x1`, `x2`, `x3`)
+and an effect variable for its effect (`e1`, `e2`, `e3`).
+
 #table(
   columns: (auto, auto, 1fr),
   align: left,
-  inset: (x: 5pt, y: 3pt),
+  inset: (x: 5pt, y: 4.5pt),
   rule,
-  [], [*Generate*], [In the scope `c`: the type equations `Region[x1] ~ Region[c]`, `Ref[t2, x2] ~ Ref[Int32, r]` and
-    `Ref[t3, x3] ~ Ref[Int32, x1]`, and the effect equations `e1 ~ Write[x1]`, `e2 ~ Read[x2]` and
-    `e3 ~ Read[x3]`. \ Outside it: `Purification(c, ef, e1 + e2 + e3, C)` and, from the signature, `Read[r] ~ ef`.],
+  table.cell(colspan: 2)[*Generate*],
+  aligned(
+    across(4)[In the scope of `c`, as the constraints `C`:],
+    [`Region[x1]`], [`~`], [`Region[c]`], note[`rc` is passed to `Ref.fresh`],
+    [`Ref[t2, x2]`], [`~`], [`Ref[Int32, r]`], note[`a` is passed to `Ref.get`],
+    [`Ref[t3, x3]`], [`~`], [`Ref[Int32, x1]`], note[`b` is passed to `Ref.get`],
+    [`e1`], [`~`], [`Write[x1]`], note[the effect of `Ref.fresh(rc, 1)`],
+    [`e2`], [`~`], [`Read[x2]`], note[the effect of `Ref.get(a)`],
+    [`e3`], [`~`], [`Read[x3]`], note[the effect of `Ref.get(b)`],
+    across(4)[Outside the scope:],
+    [`Read[r]`], [`~`], [`ef`], note[the declared effect of `f`],
+    across(3)[`Purification(c, ef, e1 + e2 + e3, C)`], note[the `region` expression],
+  ),
   thin,
-  [Round 1], table.cell(fill: syntactic)[*Step 1*], table.cell(fill: syntactic)[`x1 ↦ c`, `x2 ↦ r`, `x3 ↦ c`. No heap effect has a flexible region any more.],
-  [], table.cell(fill: setbased)[*Step 3*], table.cell(fill: setbased)[Top level: `ef ↦ Read[r]`. Scope `c`: `e1 ↦ Write[c]`, `e2 ↦ Read[r]`, `e3 ↦ Read[c]`.],
+  [Round 1], table.cell(fill: syntactic)[*Step 1*], table.cell(fill: syntactic, aligned(
+    [`x1`], [`↦`], [`c`], note[from `Region[x1] ~ Region[c]`],
+    [`x2`], [`↦`], [`r`], note[from `Ref[t2, x2] ~ Ref[Int32, r]`, which also gives `t2 ↦ Int32`],
+    [`x3`], [`↦`], [`c`], note[from `Ref[t3, x3] ~ Ref[Int32, x1]`, once `x1 ↦ c`],
+  )),
+  [], [*Step 2*], [Every heap effect now has a known region: `Write[c]`, `Read[r]` and `Read[c]`. No block is deferred.],
+  [], table.cell(fill: setbased)[*Step 3*], table.cell(fill: setbased, aligned(
+    [`ef`], [`↦`], [`Read[r]`], note[the block of the top level],
+    [`e1`], [`↦`], [`Write[c]`], note[the block of the scope of `c`],
+    [`e2`], [`↦`], [`Read[r]`], [],
+    [`e3`], [`↦`], [`Read[c]`], [],
+  )),
   thin,
-  [Round 2], table.cell(fill: syntactic)[*Step 1*], table.cell(fill: syntactic)[The scope has no constraints left, so it is purified: `Read[r] ~ Pure + Read[r] + Pure`.],
+  [Round 2], table.cell(fill: syntactic)[*Step 1*], table.cell(fill: syntactic)[
+    The scope of `c` has no constraints left, so its `Purification` becomes an equation in which
+    `Write[c]` and `Read[c]` are `Pure`:
+    #v(0.2em)
+    #aligned([`Read[r]`], [`~`], [`Pure + Read[r] + Pure`], [])
+  ],
   [], table.cell(fill: setbased)[*Step 3*], table.cell(fill: setbased)[The equation holds.],
+  thin,
+  table.cell(colspan: 2, fill: success)[*Fixed point*],
+  table.cell(fill: success)[Round 3 makes no progress, and no constraint is left: solved.],
   rule,
 )
 
-By contrast, in `let g = a -> Ref.get(a)` where `g` is never applied, the parameter has the type
-`Ref[t, x]` and the body has the effect `Read[x]`. No other equation mentions `x`, so the block is
-deferred in every round, and the type checker reports that it is unable to determine the region of
-the effect at `Ref.get(a)`.
+All three regions come out of type equations in step 1 of the first round, before any effect is
+solved. The effects of the scope's own region, `Write[c]` and `Read[c]`, disappear when the scope is
+purified. `Read[r]` belongs to an outer region, so it stays and matches the signature.
+
+== A region that nothing determines
+
+```flix
+def g(): Unit =
+    let _h = a -> Ref.get(a);
+    ()
+```
+
+The lambda is never applied. Its parameter `a` has the type variable `ta`, and the call
+`Ref.get(a)` has the region variable `x` and the effect variable `e`.
+
+#table(
+  columns: (auto, auto, 1fr),
+  align: left,
+  inset: (x: 5pt, y: 4.5pt),
+  rule,
+  table.cell(colspan: 2)[*Generate*],
+  aligned(
+    [`ta`], [`~`], [`Ref[t, x]`], note[`a` is passed to `Ref.get`],
+    [`e`], [`~`], [`Read[x]`], note[the effect of `Ref.get(a)`],
+  ),
+  thin,
+  [Round 1], table.cell(fill: syntactic)[*Step 1*], table.cell(fill: syntactic, aligned(
+    [`ta`], [`↦`], [`Ref[t, x]`], note[this was the only equation with `x` in a type],
+  )),
+  [], [*Step 2*], [The block has `e ~ Read[x]`, and `x` is flexible: the block is deferred.],
+  thin,
+  [Round 2], [*Steps 1, 2*], [No rule applies, and the block is deferred again.],
+  thin,
+  table.cell(colspan: 2, fill: failure)[*Fixed point*],
+  table.cell(fill: failure)[The deferred block is left. `solveAll` replaces it by an `UnpinnedRegion`
+    error at `Ref.get(a)`: "Unable to determine the region of the effect 'Read[rc0]'", where `rc0` is `x`.],
+  rule,
+)
+
+The only type that mentions `x` is the type of `a` itself, and no equation relates it to another
+type. Step 3 never runs on the block, so `e` is never solved either. A use of the lambda is enough to fix this:
+with `h(b)` for a `b` of type `Ref[Int32, rc]`, the call adds the type equation
+`Ref[t, x] ~ Ref[Int32, c]`, step 1 gives `x ↦ c`, and the block is solved as in the first example.
+A type annotation on `a` that names the region does the same.
 
 = Left to follow-ups
 
