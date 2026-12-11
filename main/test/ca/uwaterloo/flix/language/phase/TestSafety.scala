@@ -9,7 +9,7 @@ package ca.uwaterloo.flix.language.phase
 
 import ca.uwaterloo.flix.TestUtils
 import ca.uwaterloo.flix.language.ast.shared.SecurityContext
-import ca.uwaterloo.flix.language.errors.SafetyError
+import ca.uwaterloo.flix.language.errors.{SafetyError, TypeError}
 import ca.uwaterloo.flix.language.errors.SafetyError.{Forbidden, IllegalCatchType, IllegalMethodEffect, IllegalNegativelyBoundWildCard, IllegalNonPositivelyBoundVar, IllegalPatternInBodyAtom, IllegalRelationalUseOfLatticeVar, IllegalThrowType}
 import ca.uwaterloo.flix.util.Options
 import org.scalatest.funsuite.AnyFunSuite
@@ -554,6 +554,34 @@ class TestSafety extends AnyFunSuite with TestUtils {
       """.stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[SafetyError.UnhandleableEffInRunWith](result)
+  }
+
+  test("UnhandleableEffInRunWith.03") {
+    // A heap effect cannot be handled.
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Int32 =
+        |    run g(a) with handler Read {}
+        |
+        |def g(_a: Array[Int32, r]): Int32 \ Read[r] = ???
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
+    rejectError[TypeError](result)
+  }
+
+  test("UnhandleableEffInRunWith.04") {
+    // A heap effect cannot be handled.
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Unit =
+        |    run g(a) with handler Write {}
+        |
+        |def g(_a: Array[Int32, r]): Unit \ Write[r] = ???
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[SafetyError.UnhandleableEffInRunWith](result)
+    rejectError[TypeError](result)
   }
 
   test("ImpossibleCast.01") {

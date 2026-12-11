@@ -88,9 +88,8 @@ import scala.collection.mutable
   */
 object Specialization {
 
-  /** The effect that all [[TypeConstructor.Region]] are instantiated to. */
-  private val RegionInstantiation: TypeConstructor.Effect =
-    TypeConstructor.Effect(Symbol.IO, Kind.Eff)
+  /** The region that all [[TypeConstructor.Region]] are instantiated to. */
+  private val RegionInstantiation: TypeConstructor = TypeConstructor.Global
 
   /** The effect that all heap effects, i.e. `Read[r]` and `Write[r]`, are instantiated to. */
   private val HeapEffInstantiation: Symbol.EffSym = Symbol.IO
@@ -1498,8 +1497,6 @@ object Specialization {
     case Type.Pure => CofiniteSet.empty
     case Type.Cst(TypeConstructor.Effect(sym, _), _) =>
       if (Symbol.isHeapEff(sym)) CofiniteSet.mkSet(HeapEffInstantiation) else CofiniteSet.mkSet(sym)
-    case Type.Cst(TypeConstructor.Region(_), _) =>
-      CofiniteSet.mkSet(RegionInstantiation.sym)
     case Type.Apply(Type.Cst(TypeConstructor.Complement, _), y, _) =>
       CofiniteSet.complement(eval(y))
     case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.Union, _), x, _), y, _) =>

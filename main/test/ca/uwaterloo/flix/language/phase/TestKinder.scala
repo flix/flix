@@ -1828,6 +1828,44 @@ class TestKinder extends AnyFunSuite with TestUtils {
   }
 
   // ---------------------------------------------------------------------------
+  // --- KindError.UnexpectedEffectAsRegion ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.UnexpectedEffectAsRegion.01") {
+    // An effect is not a region.
+    val input =
+      """
+        |def f(a: Array[Int32, IO]): Int32 = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedEffectAsRegion](result)
+  }
+
+  // ---------------------------------------------------------------------------
+  // --- KindError.UnexpectedRegionAsEffect ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.UnexpectedRegionAsEffect.01") {
+    // A region is not an effect.
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Int32 \ r = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedRegionAsEffect](result)
+  }
+
+  test("KindError.UnexpectedRegionAsEffect.02") {
+    // The global region is not an effect.
+    val input =
+      """
+        |def f(): Int32 \ Global = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedRegionAsEffect](result)
+  }
+
+  // ---------------------------------------------------------------------------
   // --- KindError.UninferrableKind ---
   // ---------------------------------------------------------------------------
 

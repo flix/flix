@@ -131,14 +131,14 @@ private[monomorph2] object Specialize {
     /** Applies this substitution to `tpe0`, defaulting any free type variable to its kind's default type. */
     def apply(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = applySubst(MonomorphHelpers.rewriteRegionToIO(tpe0))
 
-    /** N.B. `tpe0` must already have every `Region` rewritten to `IO`. */
+    /** N.B. `tpe0` must already have every `Region` rewritten to `Global`. */
     private def applySubst(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = tpe0 match {
       case Type.Var(sym, _)                         => s.m.get(sym) match {
         case None    => Canonicalization.default(tpe0)
         case Some(t) => t
       }
 
-      case Type.Cst(TypeConstructor.Region(_), loc) => throw InternalCompilerException("unexpected Region: should have been rewritten to IO already", loc)
+      case Type.Cst(TypeConstructor.Region(_), loc) => throw InternalCompilerException("unexpected Region: should have been rewritten to Global already", loc)
       case Type.Cst(_, _)                           => tpe0
       case app@Type.Apply(_, _, _)                  => Canonicalization.normalizeApply(applySubst, app, isGround = true)
       case Type.Alias(_, _, t, _)                   => applySubst(t)

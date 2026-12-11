@@ -3899,6 +3899,93 @@ class TestTyper extends AnyFunSuite with TestUtils {
     expectError[TypeError.MismatchedTypes](result)
   }
 
+  test("TypeError.UnpinnedRegion.01") {
+    // A lambda over a reference that is never applied.
+    val input =
+      """
+        |def f(): Unit = {
+        |    let _g = a -> Ref.get(a);
+        |    ()
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.UnpinnedRegion](result)
+  }
+
+  test("TypeError.UnpinnedRegion.02") {
+    // A lambda passed to a function that never gives it an argument.
+    val input =
+      """
+        |def f(): Int32 = g(a -> Ref.get(a))
+        |
+        |def g(_f: a -> Int32 \ ef): Int32 \ ef = ???
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.UnpinnedRegion](result)
+  }
+
+  test("TypeError.UnpinnedRegion.03") {
+    // The check runs per scope: the lambda is inside a region.
+    val input =
+      """
+        |def f(): Int32 = region rc {
+        |    let a = Ref.fresh(rc, 1);
+        |    let _g = b -> Ref.put(2, b);
+        |    Ref.get(a)
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.UnpinnedRegion](result)
+  }
+
+  test("TypeError.HeapEffect.ReadIsNotWrite.01") {
+    val input =
+      """
+        |def f(a: Ref[Int32, r]): Unit \ Read[r] = Ref.put(1, a)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
+  }
+
+  test("TypeError.HeapEffect.WriteIsNotRead.01") {
+    val input =
+      """
+        |def f(a: Ref[Int32, r]): Int32 \ Write[r] = Ref.get(a)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError](result)
+  }
+
+  test("TypeError.HeapEffect.DistinctRegions.01") {
+    // `Read[r1]` and `Read[r2]` are different effects.
+    val input =
+      """
+        |def f(_a: Ref[Int32, r1], b: Ref[Int32, r2]): Int32 \ Read[r1] = Ref.get(b)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.MismatchedEffects](result)
+  }
+
+  test("TypeError.HeapEffect.DistinctRegions.02") {
+    // The dual: `a` is read, but the signature names the region of `b`.
+    val input =
+      """
+        |def f(a: Ref[Int32, r1], _b: Ref[Int32, r2]): Int32 \ Read[r2] = Ref.get(a)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.MismatchedEffects](result)
+  }
+
+  test("TypeError.HeapEffect.GlobalIsNotIO.01") {
+    // Access to the global region is not `IO`.
+    val input =
+      """
+        |def f(r: Ref[Int32, Global]): Int32 \ IO = Ref.get(r)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
+  }
+
   test("TypeError.HeapEffect.Spawn.01") {
     // A spawned thread may not write a local region.
     val input =
@@ -3908,20 +3995,20 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |    spawn { Ref.put(2, r) } @ rc
         |}
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError](result)
   }
 
   test("TypeError.HeapEffect.EscapedRegion.01") {
-    // The region of the purified effects is `rc`, not the region of the outer array.
+    // The region of the purified effects is `rc`, not the region of the outer reference.
     val input =
       """
-        |def f(a: Array[Int32, r]): Int32 = region rc {
-        |    let b = Array#{1} @ rc;
-        |    Array.get(0, a) + Array.get(0, b)
+        |def f(a: Ref[Int32, r]): Int32 = region rc {
+        |    let b = Ref.fresh(rc, 1);
+        |    Ref.get(a) + Ref.get(b)
         |}
       """.stripMargin
-    val result = check(input, Options.TestWithLibAll)
+    val result = check(input, Options.TestWithLibMin)
     expectError[TypeError](result)
   }
 
