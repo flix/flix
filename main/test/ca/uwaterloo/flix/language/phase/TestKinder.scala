@@ -7,7 +7,7 @@
 package ca.uwaterloo.flix.language.phase
 
 import ca.uwaterloo.flix.TestUtils
-import ca.uwaterloo.flix.language.errors.KindError
+import ca.uwaterloo.flix.language.errors.{KindError, RedundancyError}
 import ca.uwaterloo.flix.util.Options
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -1911,6 +1911,17 @@ class TestKinder extends AnyFunSuite with TestUtils {
     expectError[KindError.UnexpectedRegionAsEffect](result)
   }
 
+  test("KindError.UnexpectedRegionAsEffect.03") {
+    // The region variable is reported as used as an effect, and not also as occurring only in effects.
+    val input =
+      """
+        |def f[r: Region](g: Unit -> Unit \ r): Unit = g()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedRegionAsEffect](result)
+    rejectError[KindError.UninferrableRegion](result)
+  }
+
   // ---------------------------------------------------------------------------
   // --- KindError.UninferrableKind ---
   // ---------------------------------------------------------------------------
@@ -1971,6 +1982,27 @@ class TestKinder extends AnyFunSuite with TestUtils {
         |    type T: Type
         |}
         |def f(x: C.T[Array[Int32, r]]): Unit \ Read[r] = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UninferrableRegion](result)
+  }
+
+  test("KindError.UninferrableRegion.05") {
+    // A region variable that does not occur at all is unused: it does not "only occur in effects".
+    val input =
+      """
+        |def f[r: Region](): Unit = ()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[RedundancyError.UnusedTypeParamSignature](result)
+    rejectError[KindError.UninferrableRegion](result)
+  }
+
+  test("KindError.UninferrableRegion.06") {
+    // The region variable is used as an effect, which is one error, and it only occurs in effects, which is another.
+    val input =
+      """
+        |def f[r: Region](g: Unit -> Unit \ r): Unit \ Read[r] = g()
         |""".stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[KindError.UninferrableRegion](result)

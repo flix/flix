@@ -434,23 +434,32 @@ object Kinder {
       val allQuantifiers = quantifiers ::: tparams.map(_.sym)
       val base = Type.mkUncurriedArrowWithEffect(fparams.map(_.tpe), eff.getOrElse(Type.Pure), tpe, tpe.loc)
       val sc = Scheme(allQuantifiers, tconstrs, econstrs, base)
-      checkRegionsOccurOutsideEffects(tparams, tpe :: fparams.toList.map(_.tpe))
+      val otherTpes = eff.toList ::: tconstrs.map(_.arg) ::: econstrs.flatMap(econstr => List(econstr.tpe1, econstr.tpe2))
+      checkRegionsOccurOutsideEffects(tparams, tpe :: fparams.toList.map(_.tpe), otherTpes)
       KindedAst.Spec(doc, ann, mod, tparams, fparams, sc, tpe, eff, tconstrs, econstrs)
   }
 
   /**
-    * Reports an error for every region type parameter in `tparams` that does not occur outside effects in `tpes`.
+    * Reports an error for every region type parameter in `tparams` that occurs in the spec, but not outside effects in `tpes`.
     *
     * A region is determined by ordinary unification of types, never by an effect. Hence a region variable
     * that only occurs in effects, as `r` in `def f(g: Unit -> Unit \ Read[r]): Unit \ Read[r]`, can never
     * be determined by a call.
+    *
+    * A region variable that does not occur in the spec at all is not reported here: it is unused, which Redundancy
+    * reports. A region variable that is only used as an effect, as `r` in `def f[r: Region](g: Unit -> Unit \ r)`,
+    * does not occur either: its use is already reported and replaced by an error type.
+    *
+    * @param tpes      the types of the formal parameters and the return type of the spec.
+    * @param otherTpes the other types of the spec: its effect and the types of its constraints.
     */
-  private def checkRegionsOccurOutsideEffects(tparams: List[KindedAst.TypeParam], tpes: List[Type])(implicit sctx: SharedContext): Unit = {
+  private def checkRegionsOccurOutsideEffects(tparams: List[KindedAst.TypeParam], tpes: List[Type], otherTpes: List[Type])(implicit sctx: SharedContext): Unit = {
     val regionParams = tparams.filter(_.sym.kind == Kind.Region)
     if (regionParams.nonEmpty) {
       val determined = collectDeterminedRegions(tpes)
+      val occurring = (tpes ::: otherTpes).flatMap(_.typeVars.map(_.sym)).toSet
       for (tparam <- regionParams) {
-        if (!determined.contains(tparam.sym)) {
+        if (occurring.contains(tparam.sym) && !determined.contains(tparam.sym)) {
           sctx.errors.add(KindError.UninferrableRegion(tparam.name.name, tparam.loc))
         }
       }
