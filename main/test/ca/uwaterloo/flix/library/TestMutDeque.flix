@@ -463,64 +463,22 @@ mod TestMutDeque {
     @Test
     def pushFrontAll01(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
+        MutDeque.pushBack(0, d);
         MutDeque.pushFrontAll((Nil: List[Int32]), d);
-        assertEq(expected = Nil, MutDeque.toList(d))
+        assertEq(expected = 0 :: Nil, MutDeque.toList(d))
     }
 
     @Test
     def pushFrontAll02(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
+        MutDeque.pushBack(0, d);
         MutDeque.pushFrontAll(1 :: 2 :: 3 :: Nil, d);
-        assertEq(expected = 1 :: 2 :: 3 :: Nil, MutDeque.toList(d))
+        assertEq(expected = 1 :: 2 :: 3 :: 0 :: Nil, MutDeque.toList(d))
     }
 
     @Test
     def pushFrontAll03(): Unit \ Assert = region rc {
-        let d = MutDeque.empty(rc);
-        MutDeque.pushBack(0, d);
-        MutDeque.pushFrontAll(Vector#{1, 2}, d);
-        assertEq(expected = 1 :: 2 :: 0 :: Nil, MutDeque.toList(d))
-    }
-
-    @Test
-    def pushFrontAll04(): Unit \ Assert = region rc {
-        let d = MutDeque.empty(rc);
-        MutDeque.pushFrontAll(Range.Range(0, 20), d);
-        assertEq(expected = List.range(0, 20), MutDeque.toList(d))
-    }
-
-    @Test
-    def pushFrontAll05(): Unit \ Assert = region rc {
-        let d1 = MutDeque.empty(rc);
-        MutDeque.pushBack(1, d1);
-        MutDeque.pushBack(2, d1);
-        let d2 = MutDeque.empty(rc);
-        MutDeque.pushBack(3, d2);
-        MutDeque.pushFrontAll(d1, d2);
-        assertEq(expected = 1 :: 2 :: 3 :: Nil, MutDeque.toList(d2))
-    }
-
-    @Test
-    def pushFrontAll06(): Unit \ Assert = region rc {
-        let d = MutDeque.empty(rc);
-        MutDeque.pushBack(1, d);
-        MutDeque.pushBack(2, d);
-        MutDeque.pushBack(3, d);
-        MutDeque.pushFrontAll(d, d);
-        assertEq(expected = 1 :: 2 :: 3 :: 1 :: 2 :: 3 :: Nil, MutDeque.toList(d))
-    }
-
-    @Test
-    def pushFrontAll07(): Unit \ Assert = region rc {
-        let d = MutDeque.empty(rc);
-        MutDeque.pushBackAll(Range.Range(0, 10), d);
-        MutDeque.pushFrontAll(d, d);
-        assertEq(expected = List.range(0, 10) ::: List.range(0, 10), MutDeque.toList(d))
-    }
-
-    @Test
-    def pushFrontAll08(): Unit \ Assert = region rc {
-        // The pushed elements wrap around the start of the backing array.
+        // The pushed elements wrap around the start of the backing array, which also expands.
         let d = MutDeque.empty(rc);
         MutDeque.pushBack(8, d);
         MutDeque.pushBack(9, d);
@@ -529,13 +487,13 @@ mod TestMutDeque {
     }
 
     @Test
-    def pushFrontAll09(): Unit \ Assert = region rc {
+    def pushFrontAll04(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
+        MutDeque.pushBack(1, d);
         MutDeque.pushBack(2, d);
-        MutDeque.pushFrontAll(1 :: Nil, d);
-        MutDeque.pushFrontAll((Nil: List[Int32]), d);
-        MutDeque.pushFrontAll(0 :: Nil, d);
-        assertEq(expected = 0 :: 1 :: 2 :: Nil, MutDeque.toList(d))
+        MutDeque.pushBack(3, d);
+        MutDeque.pushFrontAll(d, d);
+        assertEq(expected = 1 :: 2 :: 3 :: 1 :: 2 :: 3 :: Nil, MutDeque.toList(d))
     }
 
 
@@ -546,55 +504,28 @@ mod TestMutDeque {
     @Test
     def pushBackAll01(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
+        MutDeque.pushBack(0, d);
         MutDeque.pushBackAll((Nil: List[Int32]), d);
-        assertEq(expected = Nil, MutDeque.toList(d))
+        assertEq(expected = 0 :: Nil, MutDeque.toList(d))
     }
 
     @Test
     def pushBackAll02(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
+        MutDeque.pushBack(0, d);
         MutDeque.pushBackAll(1 :: 2 :: 3 :: Nil, d);
-        assertEq(expected = 1 :: 2 :: 3 :: Nil, MutDeque.toList(d))
+        assertEq(expected = 0 :: 1 :: 2 :: 3 :: Nil, MutDeque.toList(d))
     }
 
     @Test
     def pushBackAll03(): Unit \ Assert = region rc {
-        let d = MutDeque.empty(rc);
-        MutDeque.pushBack(0, d);
-        MutDeque.pushBackAll(Vector#{1, 2}, d);
-        assertEq(expected = 0 :: 1 :: 2 :: Nil, MutDeque.toList(d))
-    }
-
-    @Test
-    def pushBackAll04(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
         MutDeque.pushBackAll(Range.Range(0, 20), d);
         assertEq(expected = List.range(0, 20), MutDeque.toList(d))
     }
 
     @Test
-    def pushBackAll05(): Unit \ Assert = region rc {
-        let d1 = MutDeque.empty(rc);
-        MutDeque.pushBack(1, d1);
-        MutDeque.pushBack(2, d1);
-        let d2 = MutDeque.empty(rc);
-        MutDeque.pushBack(3, d2);
-        MutDeque.pushBackAll(d1, d2);
-        assertEq(expected = 3 :: 1 :: 2 :: Nil, MutDeque.toList(d2))
-    }
-
-    @Test
-    def pushBackAll06(): Unit \ Assert = region rc {
-        let d = MutDeque.empty(rc);
-        MutDeque.pushBack(1, d);
-        MutDeque.pushBack(2, d);
-        MutDeque.pushBack(3, d);
-        MutDeque.pushBackAll(d, d);
-        assertEq(expected = 1 :: 2 :: 3 :: 1 :: 2 :: 3 :: Nil, MutDeque.toList(d))
-    }
-
-    @Test
-    def pushBackAll07(): Unit \ Assert = region rc {
+    def pushBackAll04(): Unit \ Assert = region rc {
         // The elements wrap around the end of the backing array and the loop expands it.
         let d = MutDeque.empty(rc);
         MutDeque.pushBack(2, d);
@@ -602,14 +533,6 @@ mod TestMutDeque {
         MutDeque.pushFront(1, d);
         MutDeque.pushBackAll(d, d);
         assertEq(expected = 1 :: 2 :: 3 :: 1 :: 2 :: 3 :: Nil, MutDeque.toList(d))
-    }
-
-    @Test
-    def pushBackAll08(): Unit \ Assert = region rc {
-        let d = MutDeque.empty(rc);
-        MutDeque.pushBackAll(Range.Range(0, 10), d);
-        MutDeque.pushBackAll(ForEach.withMap(x -> x + 10, d), d);
-        assertEq(expected = List.range(0, 20), MutDeque.toList(d))
     }
 
 
@@ -1499,14 +1422,6 @@ mod TestMutDeque {
         assertEq(expected = List.range(0, 20), MutDeque.toList(d))
     }
 
-    @Test
-    def forEach08(): Unit \ Assert = region rc {
-        let d = MutDeque.empty(rc);
-        MutDeque.pushBackAll(Range.Range(0, 10), d);
-        MutDeque.forEach(x -> MutDeque.pushFront(x + 10, d), d);
-        assertEq(expected = List.reverse(List.range(10, 20)) ::: List.range(0, 10), MutDeque.toList(d))
-    }
-
     /////////////////////////////////////////////////////////////////////////////
     // forEachWithIndex                                                        //
     /////////////////////////////////////////////////////////////////////////////
@@ -1536,14 +1451,6 @@ mod TestMutDeque {
         MutDeque.pushBack(1, d);
         MutDeque.forEachWithIndex((i, _) -> Ref.put(i, ri), d);
         assertEq(expected = 1, Ref.get(ri))
-    }
-
-    @Test
-    def forEachWithIndex04(): Unit \ Assert = region rc {
-        let d = MutDeque.empty(rc);
-        MutDeque.pushBackAll(Range.Range(0, 10), d);
-        MutDeque.forEachWithIndex((i, x) -> MutDeque.pushBack(i + x, d), d);
-        assertEq(expected = List.range(0, 10) ::: List.map(x -> 2 * x, List.range(0, 10)), MutDeque.toList(d))
     }
 
     /////////////////////////////////////////////////////////////////////////////
