@@ -1871,20 +1871,17 @@ class TestKinder extends AnyFunSuite with TestUtils {
   }
 
   test("KindError.UnexpectedEffectAsRegion.Struct.02") {
-    // The struct is used: the type checker relies on the kind of its region parameter.
+    // The struct is used: its region parameter has the kind `Region` everywhere else, so nothing else is reported.
     val input =
       """
         |struct S[r: Eff] {
         |    mut x: Int32
         |}
         |
-        |def f(): Unit = region rc {
-        |    let _ = new S @ rc { x = 1 };
-        |    ()
-        |}
+        |pub def f(rc: Region[r]): S[r] \ Write[r] = new S @ rc { x = 1 }
         |""".stripMargin
     val result = check(input, Options.TestWithLibMin)
-    expectError[KindError.UnexpectedEffectAsRegion](result)
+    expectOneError[KindError.UnexpectedEffectAsRegion](result)
   }
 
   // ---------------------------------------------------------------------------

@@ -1747,15 +1747,6 @@ object Kinder {
   }
 
   /**
-    * Gets a kind environment from the type param, defaulting to `Kind.Region` if it is unspecified
-    */
-  private def getKindEnvFromRegion(tparam0: ResolvedAst.TypeParam): KindEnv = tparam0 match {
-    case ResolvedAst.TypeParam.Kinded(_, sym, kind, _) => KindEnv.singleton(sym -> kind)
-    case ResolvedAst.TypeParam.Unkinded(_, sym, _) => KindEnv.singleton(sym -> Kind.Region)
-    case ResolvedAst.TypeParam.Implicit(_, sym, _) => KindEnv.singleton(sym -> Kind.Region)
-  }
-
-  /**
     * Gets a kind environment from the spec.
     */
   private def getKindEnvFromSpec(spec0: ResolvedAst.Spec, kenv0: KindEnv, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext): KindEnv = spec0 match {
@@ -1779,7 +1770,8 @@ object Kinder {
       tparams0 match {
         case tparams@(_ :: _) =>
           val kenv1 = getKindEnvFromTypeParams(tparams.init)
-          val kenv2 = getKindEnvFromRegion(tparams.last)
+          // The region param has the kind `Region`, whatever kind it is declared with.
+          val kenv2 = KindEnv.singleton(tparams.last.sym -> Kind.Region)
           KindEnv.disjointAppend(kenv1, kenv2)
         case Nil => KindEnv.empty
       }
