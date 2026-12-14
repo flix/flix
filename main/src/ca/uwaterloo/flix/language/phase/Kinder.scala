@@ -430,38 +430,46 @@ object Kinder {
   private def checkRegionsOccurOutsideEffects(tparams: List[KindedAst.TypeParam], tpes: List[Type])(implicit sctx: SharedContext): Unit = {
     val regionParams = tparams.filter(_.sym.kind == Kind.Region)
     if (regionParams.nonEmpty) {
-      val determined = mutable.Set.empty[Symbol.KindedTypeVarSym]
-      tpes.foreach(collectDeterminedRegions(_, determined))
-      for (tparam <- regionParams if !determined.contains(tparam.sym)) {
-        sctx.errors.add(KindError.UninferrableRegion(tparam.name.name, tparam.loc))
+      val determined = collectDeterminedRegions(tpes)
+      for (tparam <- regionParams) {
+        if (!determined.contains(tparam.sym)) {
+          sctx.errors.add(KindError.UninferrableRegion(tparam.name.name, tparam.loc))
+        }
       }
     }
   }
 
   /**
-    * Adds to `acc` the region variables in `tpe` that occur outside effects (and other formulas).
+    * Returns the region variables in `tpes` that occur outside effects (and other formulas).
     *
     * These are the positions that ordinary unification reaches: `r` in `Array[a, r]` is determined
     * when the array type is unified, whereas `r` in `Read[r]` is not. Associated types are not
     * injective, so their arguments do not count.
     */
-  private def collectDeterminedRegions(tpe: Type, acc: mutable.Set[Symbol.KindedTypeVarSym]): Unit = tpe match {
-    case Type.Var(sym, _) => if (sym.kind == Kind.Region) acc += sym
-    case Type.Cst(_, _) => ()
-    case Type.Apply(tpe1, tpe2, _) =>
-      Kind.resultKind(tpe.kind) match {
-        case Kind.Eff => ()
-        case Kind.Bool => ()
-        case Kind.CaseSet(_) => ()
-        case _ =>
-          collectDeterminedRegions(tpe1, acc)
-          collectDeterminedRegions(tpe2, acc)
-      }
-    case Type.Alias(_, _, t, _) => collectDeterminedRegions(t, acc)
-    case Type.AssocType(_, _, _, _) => ()
-    case Type.JvmToType(_, _) => ()
-    case Type.JvmToEff(_, _) => ()
-    case Type.UnresolvedJvmType(_, _) => ()
+  private def collectDeterminedRegions(tpes: List[Type]): Set[Symbol.KindedTypeVarSym] = {
+    val regions = mutable.ArrayBuffer.empty[Symbol.KindedTypeVarSym]
+
+    def visit(tpe: Type): Unit = tpe match {
+      case Type.Var(sym, _) => if (sym.kind == Kind.Region) regions += sym
+      case Type.Cst(_, _) => ()
+      case Type.Apply(tpe1, tpe2, _) =>
+        Kind.resultKind(tpe.kind) match {
+          case Kind.Eff => ()
+          case Kind.Bool => ()
+          case Kind.CaseSet(_) => ()
+          case _ =>
+            visit(tpe1)
+            visit(tpe2)
+        }
+      case Type.Alias(_, _, t, _) => visit(t)
+      case Type.AssocType(_, _, _, _) => ()
+      case Type.JvmToType(_, _) => ()
+      case Type.JvmToEff(_, _) => ()
+      case Type.UnresolvedJvmType(_, _) => ()
+    }
+
+    tpes.foreach(visit)
+    regions.toSet
   }
 
   /**
