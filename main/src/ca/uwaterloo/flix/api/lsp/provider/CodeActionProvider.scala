@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.api.lsp.{CodeAction, CodeActionKind, Diagnostic, Positi
 import ca.uwaterloo.flix.language.CompilationMessage
 import ca.uwaterloo.flix.language.ast.TypedAst.Root
 import ca.uwaterloo.flix.language.ast.shared.SourceName
-import ca.uwaterloo.flix.language.ast.shared.{AnchorPosition, EffSymOrRigidVar, PackageId, QualifiedSym}
+import ca.uwaterloo.flix.language.ast.shared.{AnchorPosition, AtomicEff, PackageId, QualifiedSym}
 import ca.uwaterloo.flix.language.ast.{Name, SourceLocation, Symbol}
 import ca.uwaterloo.flix.language.errors.{ParseError, ResolutionError, TypeError}
 
@@ -137,7 +137,7 @@ object CodeActionProvider {
     * Returns the effect set as a string.
     * Same function as in `TypeError` but without the surrounding quotes.
     */
-  private def effectsToString(effs: List[EffSymOrRigidVar]): String = effs match {
+  private def effectsToString(effs: List[AtomicEff]): String = effs match {
     case x :: Nil => s"${x.name}"
     case xs => xs.map(_.name).mkString("{", ", ", "}")
   }

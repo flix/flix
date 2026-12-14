@@ -3963,7 +3963,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |def f(_a: Ref[Int32, r1], b: Ref[Int32, r2]): Int32 \ Read[r1] = Ref.get(b)
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
-    expectError[TypeError.MismatchedEffects](result)
+    expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
   }
 
   test("TypeError.HeapEffect.DistinctRegions.02") {
@@ -3973,7 +3973,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |def f(a: Ref[Int32, r1], _b: Ref[Int32, r2]): Int32 \ Read[r2] = Ref.get(a)
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
-    expectError[TypeError.MismatchedEffects](result)
+    expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
   }
 
   test("TypeError.HeapEffect.GlobalIsNotIO.01") {
