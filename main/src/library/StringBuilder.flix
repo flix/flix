@@ -81,10 +81,12 @@ pub mod StringBuilder {
         appendLineSeparator(sb)
 
     ///
-    /// Appends each string in the array `a` to the string builder `sb`.
+    /// Appends each string in the collection `t` to the string builder `sb`.
     ///
-    pub def appendLines(a: Array[String, r1], sb: StringBuilder[r2]): Unit \ { Read[r1], Write[r2] } =
-        Array.forEach(x -> appendLine(x, sb), a)
+    pub def appendLines(t: t, sb: StringBuilder[r]): Unit \ { ForEach.Aef[t], Write[r] } with ForEach[t] where ForEach.Elm[t] ~ String =
+        foreach (x <- t) {
+            appendLine(x, sb)
+        }
 
     ///
     /// Appends `f(x)` for each x in the collection `t` to the string builder `sb`.
@@ -95,17 +97,19 @@ pub mod StringBuilder {
         }
 
     ///
-    /// Append the array of strings `a` separating each pair of string with `sep` to the StringBuilder `sb`.
+    /// Appends each string in the collection `t` to the string builder `sb`, separating each pair of strings with `sep`.
     ///
-    pub def intercalate(sep: String, a: Array[String, r1], sb: StringBuilder[r2]): Unit \ { Read[r1], Write[r2] } =
-        let append1 = (i, s) ->
-            if (i > 0) {
-                appendString(sep, sb);
-                appendString(s, sb)
+    pub def intercalate(sep: String, t: t, sb: StringBuilder[r]): Unit \ { ForEach.Aef[t], Write[r] } with ForEach[t] where ForEach.Elm[t] ~ String = region rc {
+        let first = Ref.fresh(rc, true);
+        foreach (s <- t) {
+            if (Ref.get(first)) {
+                Ref.put(false, first)
             } else {
-                appendString(s, sb)
+                appendString(sep, sb)
             };
-        Array.forEachWithIndex(append1, a)
+            appendString(s, sb)
+        }
+    }
 
     ///
     /// Returns an iterator over `sb`.
