@@ -71,11 +71,12 @@ pub mod MutDisjointSets {
     }
 
     ///
-    /// Updates `s` with the elements of the iterable `m`.
+    /// Updates `s` with the elements of the collection `m`.
     ///
-    pub def makeSets(m: m, s: MutDisjointSets[elt, r]): Unit \ { Iterable.Aef[m], Read[r], Write[r] } with Iterable[m], Order[elt] where Iterable.Elm[m] ~ elt = region rc {
-        Iterable.iterator(rc, m) |> Iterator.forEach(x -> makeSet(x, s))
-    }
+    pub def makeSets(m: m, s: MutDisjointSets[elt, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m], Order[elt] where ForEach.Elm[m] ~ elt =
+        foreach (x <- m) {
+            makeSet(x, s)
+        }
 
     ///
     /// Returns `true` iff `x` is a member of `s`.
