@@ -753,47 +753,6 @@ pub mod BPlusTree {
         forEach(k -> v -> BPlusTree.putWithKey(f, k, v, dst), src)
 
     ///
-    /// Returns true if `t1` is a submap of `t2`, i.e. for every key in `t1`, `t2`
-    /// contains the same key with the same value.
-    ///
-    /// Not thread-safe: Traverses the live leaf chains of `t1` and `t2`.
-    ///
-    pub def isSubmapOf(t1: BPlusTree[k, v, r1], t2: BPlusTree[k, v, r2]): Bool \ { Read[r1], Read[r2] } with Order[k], Eq[v] = region rc {
-        if (size(t1) > size(t2)) {
-            false
-        } else {
-            // Future optimization: when t1 is much smaller than t2, it might be faster to iterate
-            // over t1 and check membership in t2 instead of iterating over both trees in parallel
-            let i1 = iterator(rc, t1);
-            let i2 = iterator(rc, t2);
-            def checkRemaining(m1, m2) = match (m1, m2) {
-                case (Some((k1, v1)), Some((k2, v2))) => {
-                    if (k1 < k2)
-                        false
-                    else if (k1 > k2)
-                        checkRemaining(m1, Iterator.next(i2))
-                    else if (v1 != v2)
-                        false
-                    else
-                        checkRemaining(Iterator.next(i1), Iterator.next(i2))
-                }
-                case (Some(_), None) => false
-                case (None, _) => true
-            };
-            checkRemaining(Iterator.next(i1), Iterator.next(i2))
-        }
-    }
-
-    ///
-    /// Returns true if `t1` is a proper submap of `t2`, i.e. `t1` is a submap of `t2` and
-    /// there exists a key in `t2` that is not in `t1`.
-    ///
-    /// Not thread-safe: Traverses the live leaf chains of `t1` and `t2`.
-    ///
-    pub def isProperSubmapOf(t1: BPlusTree[k, v, r1], t2: BPlusTree[k, v, r2]): Bool \ { Read[r1], Read[r2] } with Order[k], Eq[v] =
-        size(t1) < size(t2) and isSubmapOf(t1, t2)
-
-    ///
     /// Optionally returns `k => v` where `k` is the smallest key in `t` according to the
     /// `Order` instance on `k`.
     ///
