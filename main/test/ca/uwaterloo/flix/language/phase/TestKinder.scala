@@ -689,6 +689,23 @@ class TestKinder extends AnyFunSuite with TestUtils {
     expectError[KindError.MismatchedKinds](result)
   }
 
+  test("KindError.MismatchedKinds.Struct.02") {
+    // The struct is used: the type checker relies on the kind of its region parameter.
+    val input =
+      """
+        |struct S[r: Type] {
+        |    mut x: Int32
+        |}
+        |
+        |def f(): Unit = region rc {
+        |    let _ = new S @ rc { x = 1 };
+        |    ()
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.MismatchedKinds](result)
+  }
+
   test("KindError.MismatchedKinds.CaseSet.01") {
     val input =
       """
@@ -1836,6 +1853,35 @@ class TestKinder extends AnyFunSuite with TestUtils {
     val input =
       """
         |def f(a: Array[Int32, IO]): Int32 = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedEffectAsRegion](result)
+  }
+
+  test("KindError.UnexpectedEffectAsRegion.Struct.01") {
+    // The region parameter of a struct has the kind `Region`, not `Eff`.
+    val input =
+      """
+        |struct S[r: Eff] {
+        |    mut x: Int32
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedEffectAsRegion](result)
+  }
+
+  test("KindError.UnexpectedEffectAsRegion.Struct.02") {
+    // The struct is used: the type checker relies on the kind of its region parameter.
+    val input =
+      """
+        |struct S[r: Eff] {
+        |    mut x: Int32
+        |}
+        |
+        |def f(): Unit = region rc {
+        |    let _ = new S @ rc { x = 1 };
+        |    ()
+        |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[KindError.UnexpectedEffectAsRegion](result)

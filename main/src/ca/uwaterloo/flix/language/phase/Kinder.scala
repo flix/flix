@@ -125,14 +125,32 @@ object Kinder {
       val kenv = if (!isMutable) {
         kenv0
       } else {
-        // The last add is simply to verify that the last tparam was marked as Region
-        kenv0 + (tparams1.last.sym, Kind.Region)
+        // The last type parameter is the region of the struct.
+        visitStructRegionParam(tparams1.last, kenv0)
       }
       val tparams = tparams1.map(visitTypeParam(_, kenv))
       val fields = fields0.map(visitStructField(_, kenv, root))
       val targs = tparams.map(tparam => Type.Var(tparam.sym, tparam.loc.asSynthetic))
       val sc = Scheme(tparams.map(_.sym), List(), List(), Type.mkStruct(sym, targs, loc))
       KindedAst.Struct(doc, ann, mod, sym, tparams, sc, fields, loc)
+  }
+
+  /**
+    * Returns `kenv0` with the region parameter `tparam0` of a struct at the kind `Region`.
+    *
+    * Reports an error if `tparam0` is declared with another kind, as `r` in `struct S[r: Eff]`.
+    * The parameter gets the kind `Region` even so, because the type checker relies on it.
+    */
+  private def visitStructRegionParam(tparam0: ResolvedAst.TypeParam, kenv0: KindEnv)(implicit sctx: SharedContext): KindEnv = {
+    tparam0 match {
+      case ResolvedAst.TypeParam.Kinded(_, _, Kind.Region, _) => // OK: The declared kind is `Region`.
+      case ResolvedAst.TypeParam.Kinded(_, _, Kind.Eff, loc) =>
+        sctx.errors.add(KindError.UnexpectedEffectAsRegion(loc))
+      case ResolvedAst.TypeParam.Kinded(_, sym, kind, _) =>
+        sctx.errors.add(KindError.MismatchedKinds(kind, Kind.Region, sym.loc))
+      case _ => // OK: The kind defaults to `Region`.
+    }
+    KindEnv(kenv0.map + (tparam0.sym -> Kind.Region))
   }
 
   /**
