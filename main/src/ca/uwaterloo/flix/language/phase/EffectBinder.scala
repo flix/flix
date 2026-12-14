@@ -360,6 +360,10 @@ object EffectBinder {
       case ReducedAst.Expr.Cst(_, _) => e
       case ReducedAst.Expr.Var(_, _, _) => e
       case ReducedAst.Expr.JumpTo(_, _, _, _) => e
+      // An `and` or an `or` evaluates its second operand in place, and that operand may perform an effect
+      // operation, which must be run without an operand stack. Hence it cannot stay in place as an operand.
+      case ReducedAst.Expr.ApplyAtomic(AtomicOp.Binary(SemanticOp.BoolOp.And | SemanticOp.BoolOp.Or), _, _, purity, _) if Purity.isControlImpure(purity) =>
+        letBindExpr(binders)(e)
       case ReducedAst.Expr.ApplyAtomic(_, _, _, _, _) => e
       // non-trivial expressions
       case ReducedAst.Expr.ApplyClo(_, _, _, _, _, _) => letBindExpr(binders)(e)
