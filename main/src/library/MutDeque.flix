@@ -230,17 +230,42 @@ pub mod MutDeque {
         expand(d)
 
     ///
-    /// Pushes each element in `m` to the front of `d`, one at a time.
+    /// Pushes the elements in `m` to the front of `d`.
     ///
-    /// The elements end up in reverse order: the last element of `m` becomes the front of `d`.
+    /// The elements keep their order: the first element of `m` becomes the front of `d`.
     ///
     pub def pushFrontAll(m: m, d: MutDeque[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m] where ForEach.Elm[m] ~ a =
+        let n = size(d);
+        // Push the elements one at a time, which leaves them at the front in reverse order.
         foreach (x <- m) {
             pushFront(x, d)
-        }
+        };
+        // Reverse the elements that were pushed.
+        reverseFront(size(d) - n, d)
 
     ///
-    /// Pushes each element in `m` to the back of `d`, one at a time.
+    /// Reverses the first `n` elements of `d` in place.
+    ///
+    def reverseFront(n: Int32, d: MutDeque[a, r]): Unit \ { Read[r], Write[r] } =
+        let arr = d->values;
+        let c = Array.length(arr);
+        let f = d->front;
+        def loop(i, j) = {
+            if (i < j) {
+                let i1 = (f + i) `Int32.modulo` c;
+                let j1 = (f + j) `Int32.modulo` c;
+                let x = Array.get(i1, arr);
+                Array.put(Array.get(j1, arr), i1, arr);
+                Array.put(x, j1, arr);
+                loop(i + 1, j - 1)
+            } else {
+                ()
+            }
+        };
+        loop(0, n - 1)
+
+    ///
+    /// Pushes the elements in `m` to the back of `d`.
     ///
     /// The elements keep their order: the last element of `m` becomes the back of `d`.
     ///
