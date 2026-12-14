@@ -704,7 +704,7 @@ object ConstraintSolver2 {
     val hasEffConstrs = eqConstrs.nonEmpty || subConstrs.nonEmpty
 
     // Effect unification never binds a region: a block with a flexible region in a heap effect is deferred.
-    val isDeferred = eqConstrs.exists(isUndetermined) || subConstrs.exists(isUndetermined)
+    val isDeferred = eqConstrs.exists(undeterminedHeapEffects(_).nonEmpty) || subConstrs.exists(undeterminedHeapEffects(_).nonEmpty)
 
     // First solve all the top-level constraints together
     val (leftovers1, subst1) = if (isDeferred) {
@@ -770,17 +770,6 @@ object ConstraintSolver2 {
     val constrs = leftovers1 ++ rest
 
     (constrs, tree)
-  }
-
-  /**
-    * Returns `true` if `constr` is an effect constraint with a heap effect whose region is a flexible variable.
-    */
-  private def isUndetermined(constr: TypeConstraint)(implicit scope: RegionScope, renv: RigidityEnv): Boolean = constr match {
-    case TypeConstraint.Equality(tpe1, tpe2, _) =>
-      Type.flexibleHeapEffects(tpe1).nonEmpty || Type.flexibleHeapEffects(tpe2).nonEmpty
-    case TypeConstraint.SubEff(eff1, eff2, _) =>
-      Type.flexibleHeapEffects(eff1).nonEmpty || Type.flexibleHeapEffects(eff2).nonEmpty
-    case _ => false
   }
 
   /**
