@@ -224,16 +224,20 @@ pub mod Adaptor {
     ///
     /// Alias for `toTreeMap`.
     ///
-    pub def toMap(m: Map[k, v]): JMap[k, v] \ IO with Order[k] = checked_cast(toTreeMap(m))
+    pub def toMap(m: m): JMap[k, v] \ (IO + ForEach.Aef[m]) with Order[k], ForEach[m] where ForEach.Elm[m] ~ (k, v) = checked_cast(toTreeMap(m))
 
     ///
-    /// Returns all key-value pairs of the given map `m` as a new `TreeMap`.
+    /// Returns all key-value pairs of the given collection `m` as a new `TreeMap`.
+    ///
+    /// If a key occurs more than once in `m`, its last value is kept.
     ///
     /// The `TreeMap` uses a `Comparator` constructed from the `Order` on `k`.
     ///
-    pub def toTreeMap(m: Map[k, v]): TreeMap[k, v] \ IO with Order[k] =
+    pub def toTreeMap(m: m): TreeMap[k, v] \ (IO + ForEach.Aef[m]) with Order[k], ForEach[m] where ForEach.Elm[m] ~ (k, v) =
         let tmap: TreeMap[k, v] = new TreeMap();
-        Map.forEach((k, v) -> discard tmap.put(k, v), m);
+        foreach ((k, v) <- m) {
+            discard tmap.put(k, v)
+        };
         tmap
 
 }
