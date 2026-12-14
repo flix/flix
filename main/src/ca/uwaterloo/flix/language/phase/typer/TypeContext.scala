@@ -167,6 +167,19 @@ class TypeContext(val subEffecting: Boolean = true) {
   }
 
   /**
+    * Generates a constraint requiring `eff`, the effect of a spawned expression, to equal `bound`,
+    * an effect that is within the effects that a thread may have.
+    *
+    * {{{
+    *   eff ~ bound
+    * }}}
+    */
+  def expectSpawnEffect(eff: Type, bound: Type, loc: SourceLocation): Unit = {
+    val constr = TypeConstraint.Equality(eff, bound, Provenance.SpawnEffect(loc))
+    currentScopeConstraints.add(constr)
+  }
+
+  /**
     * Generates a constraint where an `actual` type is used where the `Unit` type is expected in a statement position.
     */
   def expectStmt(actual: Type, loc: SourceLocation): Unit = {

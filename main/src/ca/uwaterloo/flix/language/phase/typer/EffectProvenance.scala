@@ -10,7 +10,7 @@ import ca.uwaterloo.flix.language.ast.shared.AtomicEff.{Eff, HeapEff, RigidVar}
 import ca.uwaterloo.flix.language.ast.shared.{AtomicEff, RegionScope}
 import ca.uwaterloo.flix.language.errors.TypeError
 import ca.uwaterloo.flix.language.ast.{Rigidity, RigidityEnv, SourceLocation, Symbol, Type, TypeConstructor}
-import ca.uwaterloo.flix.language.phase.typer.EffectProvenance.Vertex.{ArgVertex, CstVertex, HeapVertex, IOVertex, PureExplicitVertex, PureImplicitVertex, RigidVarVertex, SignatureVertex, VarVertex, sameType, symbol}
+import ca.uwaterloo.flix.language.phase.typer.EffectProvenance.Vertex.{ArgVertex, CstVertex, DiffVertex, HeapVertex, IOVertex, PureExplicitVertex, PureImplicitVertex, RigidVarVertex, SignatureVertex, SpawnVertex, VarVertex, sameType, symbol}
 import ca.uwaterloo.flix.language.phase.typer.EffectProvenance.NodeType.{ArgNode, IntermediateNode, SinkNode}
 import ca.uwaterloo.flix.language.phase.typer.TypeConstraint.EffConflicted
 
@@ -152,6 +152,16 @@ object EffectProvenance {
     case class CstVertex(sym: Symbol.EffSym, loc: SourceLocation) extends Vertex
 
     /**
+      * The effect variable `sym` without the effects `removed`, e.g. `ef - IO` in the effect of `unsafe IO { ... }`.
+      *
+      * An effect that flows into the variable flows on into this vertex, unless it is one of `removed`.
+      *
+      * @param sym     the effect variable symbol
+      * @param removed the effect constants that are removed
+      */
+    case class DiffVertex(sym: Symbol.KindedTypeVarSym, removed: List[Vertex]) extends Vertex
+
+    /**
       * A heap effect, i.e. `Read[r]` or `Write[r]`, identified by its symbol and its region.
       *
       * @param sym    the effect symbol, `Read` or `Write`
@@ -183,6 +193,13 @@ object EffectProvenance {
         effs.flatMap(symbol)
       }
     }
+
+    /**
+      * Represents a spawned expression, into which its effect flows.
+      *
+      * @param loc the source location of the spawned expression
+      */
+    case class SpawnVertex(loc: SourceLocation) extends Vertex
 
     /**
       * Effect variable.
@@ -280,7 +297,12 @@ object EffectProvenance {
         case (acc, Edge(from, to, loc)) =>
           val v1 = lookupVertex(from, acc)
           val v2 = lookupVertex(to, acc)
-          val pointsTo = subLattice.lub(subLattice.lub(v1, v2), Set((from, originOf(from, loc))))
+          val incoming = subLattice.lub(subLattice.lub(v1, v2), Set((from, originOf(from, loc))))
+          val pointsTo = to match {
+            // The removed effects do not flow on.
+            case DiffVertex(_, removed) => incoming.filterNot { case (x, _) => removed.exists(sameType(x, _)) }
+            case _ => incoming
+          }
           val e: Map[Vertex, Set[(Vertex, SourceLocation)]] = Map(to -> pointsTo)
           lattice.lub(acc, e)
       }
@@ -295,7 +317,12 @@ object EffectProvenance {
     }
 
     val res = elmCurr.foldLeft(List.empty[EffConflicted]) {
-      case (acc, (v, vs)) =>
+      case (acc, (v, vs0)) =>
+        // A difference vertex is not an effect: it only passes on the effects that flow into it.
+        val vs: Set[(Vertex, SourceLocation)] = vs0.filterNot {
+          case (DiffVertex(_, _), _) => true
+          case _ => false
+        }
         val filtered: Set[(Vertex, SourceLocation)] = vs.filterNot {
           case (VarVertex(_), _) => true
           case _ => false
@@ -317,6 +344,17 @@ object EffectProvenance {
   private def buildGraph(constraints: List[TypeConstraint])(implicit scope: RegionScope, renv: RigidityEnv): Option[Graph] = {
     var flow: List[Edge] = List()
     var v: Set[Vertex] = Set.empty
+
+    /**
+      * Adds, for each difference vertex in `vertices`, the edge from its variable: the effects of
+      * the variable flow on into the difference vertex.
+      */
+    def addDiffEdges(vertices: List[Vertex], loc: SourceLocation): Unit = vertices.foreach {
+      case diff@DiffVertex(sym, _) =>
+        v += VarVertex(sym)
+        flow ::= Edge(VarVertex(sym), diff, loc)
+      case _ => ()
+    }
 
     /**
       * Adds the edges of a constraint under which the effect `tpe2` flows into the effect `tpe1`,
@@ -353,10 +391,23 @@ object EffectProvenance {
           v ++= fromVertices.toSet
           v ++= toVertices.toSet
           flow :::= createEdges(fromVertices, toVertices, prov.loc)
+          addDiffEdges(fromVertices, prov.loc)
+          addDiffEdges(toVertices, prov.loc)
       }
     }
 
     constraints.foreach {
+      case TypeConstraint.Equality(eff, _, TypeConstraint.Provenance.SpawnEffect(loc)) =>
+        // The effect of the spawned expression flows into the spawn.
+        val fromVertices = toVertex(eff, loc, IntermediateNode)
+        if (fromVertices.nonEmpty) {
+          val spawnVertex = SpawnVertex(loc)
+          v ++= fromVertices.toSet
+          v += spawnVertex
+          flow :::= createEdges(fromVertices, List(spawnVertex), loc)
+          addDiffEdges(fromVertices, loc)
+        }
+
       case TypeConstraint.Equality(tpe1, tpe2, prov) =>
         addEdges(tpe1, tpe2, prov)
 
@@ -407,10 +458,12 @@ object EffectProvenance {
     *
     * The rules are:
     *   - Effect variables (`VarVertex`) never conflict, as they can unify with anything.
+    *     Neither do difference vertices (`DiffVertex`), which stand for an effect variable.
     *   - A `SignatureVertex` conflicts if any declared effect is unused, or if any
     *     incoming effect is not declared in the signature.
     *   - A pure vertex (`PureImplicitVertex` or `PureExplicitVertex`) conflicts if any
     *     effect flows into it (i.e., the incoming set is non-empty).
+    *   - A `SpawnVertex` conflicts if any incoming effect is one that a thread may not have.
     *   - Any other concrete vertex conflicts if it does not match all incoming vertices
     *     exactly (by type).
     *
@@ -421,6 +474,7 @@ object EffectProvenance {
   private def isConflicting(v1: Vertex, v2: Set[(Vertex, SourceLocation)]): Boolean = {
     v1 match {
       case VarVertex(_) => false
+      case DiffVertex(_, _) => false
       case SignatureVertex(effs, _) =>
         // All the effects in the signature must be used:
         val used = effs.forall(e => v2.exists { case (i, _) => sameType(e, i) })
@@ -428,10 +482,43 @@ object EffectProvenance {
         val defined = v2.forall { case (e, _) => effs.exists(i => sameType(e, i)) }
         !used || !defined
       case PureImplicitVertex(_) | PureExplicitVertex(_) => v2.nonEmpty
+      case SpawnVertex(_) => v2.exists { case (y, _) => !isSpawnable(y) }
       case x => !v2.exists { case (y, _) => sameType(x, y) } || !v2.forall { case (y, _) => sameType(x, y) }
     }
 
   }
+
+  /**
+    * Returns `true` if a spawned thread may have the effect of the vertex `v`.
+    *
+    * A thread may have a primitive effect and a heap effect of the global region. It may not have any
+    * other effect constant, nor a rigid effect variable, which stands for an unknown effect.
+    */
+  private def isSpawnable(v: Vertex): Boolean = v match {
+    case IOVertex(_) => true
+    case CstVertex(sym, _) => Symbol.isPrimitiveEff(sym)
+    case HeapVertex(_, Type.Cst(TypeConstructor.Global, _), _) => true
+    case HeapVertex(_, _, _) => false
+    case RigidVarVertex(_, _) => false
+    case _ => true
+  }
+
+  /**
+    * Produces an `IllegalSpawnEffect` error for each effect that flows into a spawned expression
+    * and that a thread may not have.
+    *
+    * @param ys       the effects that flow into the spawned expression, with their source locations
+    * @param spawnLoc the source location of the spawned expression
+    * @return a list of `EffConflicted` errors (may be empty)
+    */
+  private def mkSpawnErrors(ys: List[(Vertex, SourceLocation)], spawnLoc: SourceLocation): List[EffConflicted] =
+    ys.flatMap {
+      case (y, provLoc) =>
+        if (isSpawnable(y))
+          None
+        else
+          symbol(y).map(eff => TypeConstraint.EffConflicted(TypeError.IllegalSpawnEffect(eff, spawnLoc, provLoc)))
+    }
 
   /**
     * Produces conflict errors for an argument vertex whose expected effect set does not
@@ -647,6 +734,7 @@ object EffectProvenance {
     *   - `ArgVertex`: delegates to `mkArgErrors`.
     *   - `SignatureVertex` with a single effect: reports unused errors and recurses on the single element.
     *   - `SignatureVertex` with multiple effects: delegates to `mkSignatureErrors`.
+    *   - `SpawnVertex`: delegates to `mkSpawnErrors`.
     *   - Any other concrete vertex: for each incoming vertex that differs in type, attempts
     *     `mkEffectfulError`, `mkExplicitPureError`, and `mkImplicitPureError`.
     *
@@ -665,11 +753,37 @@ object EffectProvenance {
           else mkErrors(x, ys.toSet)
         case _ => mkSignatureErrors(xs, ys, s.symbols, sigLoc)
       }
+      case (SpawnVertex(spawnLoc), ys) => mkSpawnErrors(ys, spawnLoc)
       case (x, ys) => ys.filter(e => !sameType(x, e._1)).flatMap { case (y, provLoc) =>
         val a = mkEffectfulErrorBySink(x, y, provLoc) :: mkExplicitPureError(y, x, provLoc) :: mkImplicitPureError(y, x, provLoc) :: Nil
         a.flatten
       }
     }
+  }
+
+  /**
+    * Returns `true` if `tpe` is an effect constant or a union of effect constants, e.g. `IO` or
+    * `Read[Global] + Write[Global]`.
+    *
+    * These are the effects that [[differenceVertices]] can remove: each has a vertex of its own.
+    */
+  private def isCstUnion(tpe: Type): Boolean = tpe match {
+    case Type.Cst(TypeConstructor.Effect(_, _), _) => true
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), _, _) => Symbol.isHeapEff(sym)
+    case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.Union, _), tpe1, _), tpe2, _) => isCstUnion(tpe1) && isCstUnion(tpe2)
+    case _ => false
+  }
+
+  /**
+    * Returns the vertices of an effect difference: the vertices in `kept` without the effect constants `removed`.
+    *
+    * An effect constant in `kept` is dropped if it is removed. A flexible variable in `kept` becomes a
+    * difference vertex, because the effects that flow into the variable are not known here.
+    */
+  private def differenceVertices(kept: List[Vertex], removed: List[Vertex]): List[Vertex] = kept.flatMap {
+    case VarVertex(sym) => List(DiffVertex(sym, removed))
+    case DiffVertex(sym, removed0) => List(DiffVertex(sym, removed0 ::: removed))
+    case v => if (removed.exists(sameType(v, _))) Nil else List(v)
   }
 
   /**
@@ -682,8 +796,11 @@ object EffectProvenance {
     *   - `Type.Cst` with `Effect(IO)`: `IOVertex`, at the location of the constant.
     *   - `Type.Cst` with a user-defined effect: `CstVertex`, at the location of the constant.
     *   - `Type.Apply` (union types): recursively decomposes both branches and concatenates
-    *     their vertices. Only `TypeConstructor.Union` nodes are expanded; all other
-    *     constructors yield an empty list.
+    *     their vertices.
+    *   - `Type.Apply` (difference types), e.g. the effect of an `unsafe` block: the vertices of
+    *     the left side without the effect constants of the right side. Only expanded where the
+    *     effect flows on (`IntermediateNode`), not in a declared effect.
+    *   - Any other constructor yields an empty list.
     *
     * The outer `vtpe` also governs how the resulting list is wrapped:
     *   - `ArgNode`  → wrapped in a single `ArgVertex`.
@@ -728,6 +845,10 @@ object EffectProvenance {
         */
       // A heap effect, e.g. `Read[r]`, is a vertex of its own: `Read[r1]` and `Read[r2]` are different effects.
       case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), loc), region, _) if Symbol.isHeapEff(sym) => List(HeapVertex(sym, Type.eraseTopAliases(region), loc))
+
+      // An effect difference, e.g. `ef - IO`, the effect of `unsafe IO { ... }`.
+      case Type.Apply(Type.Apply(Type.Cst(TypeConstructor.Difference, _), tpe1, _), tpe2, _) if vtpe == IntermediateNode && isCstUnion(tpe2) =>
+        differenceVertices(toVerticesFromType(tpe1, constLoc), toVerticesFromType(tpe2, constLoc))
 
       case Type.Apply(tpe1, tpe2, _) => (tpe1, tpe2) match {
         /**

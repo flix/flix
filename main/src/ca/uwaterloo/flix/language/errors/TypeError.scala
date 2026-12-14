@@ -294,6 +294,38 @@ object TypeError {
   }
 
   /**
+    * An error raised when a spawned expression has an effect that a thread may not have.
+    *
+    * @param eff  the effect that a thread may not have.
+    * @param loc1 the location of the spawned expression.
+    * @param loc2 the location where the effect is used.
+    */
+  case class IllegalSpawnEffect(eff: AtomicEff, loc1: SourceLocation, loc2: SourceLocation) extends TypeError {
+    def code: ErrorCode = ErrorCode.E6862
+
+    def loc: SourceLocation = loc2
+
+    override def locs: List[SourceLocation] = List(loc1)
+
+    def summary: String = s"Unexpected effect '${eff.name}' in spawned thread"
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Unexpected effect '${magenta(eff.name)}' in spawned thread.
+         |
+         |${highlight(loc1, "thread spawned here", fmt)}
+         |
+         |${highlight(loc2, s"'${magenta(eff.name)}' used here", fmt)}
+         |
+         |${underline("Explanation:")} A spawned thread may have the primitive effects 'Chan', 'IO',
+         |and 'NonDet', and it may read and write the global region. It may not have
+         |any other effect, such as an effect that must be handled or the effect of
+         |reading or writing a region other than 'Global'.
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised when IO is used in a function that is inferred to be Pure.
     *
     * @param effSym   the symbol of the effect causing the error

@@ -2106,7 +2106,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |
       """.stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[TypeError](result)
+    expectError[TypeError.IllegalSpawnEffect](result)
   }
 
   test("Subeffecting.Def.01") {
@@ -3996,7 +3996,27 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |}
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
-    expectError[TypeError](result)
+    expectError[TypeError.IllegalSpawnEffect](result)
+  }
+
+  test("TypeError.HeapEffect.Unsafe.01") {
+    // An `unsafe IO` block does not remove an effect of the global region.
+    val input =
+      """
+        |def f(r: Ref[Int32, Global]): Int32 = unsafe IO { Ref.get(r) }
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.ImplicitlyPureFunctionUsesEffect](result)
+  }
+
+  test("TypeError.HeapEffect.Unsafe.02") {
+    // The effect that an `unsafe` block removes is not reported: only the write is.
+    val input =
+      """
+        |def f(r: Ref[Int32, Global]): Unit = unsafe Read[Global] { Ref.put(Ref.get(r) + 1, r) }
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectOneError[TypeError.ImplicitlyPureFunctionUsesEffect](result)
   }
 
   test("TypeError.HeapEffect.EscapedRegion.01") {

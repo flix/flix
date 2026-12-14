@@ -351,6 +351,7 @@ object ConstraintSolverInterface {
     case Provenance.PolyEffEq(_, _, eff1, eff2, _) => Some((eff1, eff2))
     case Provenance.Label(_, _, _, inner) => enclosingTypes(inner)
     case Provenance.Predicate(_, _, _, inner) => enclosingTypes(inner)
+    case Provenance.SpawnEffect(_) => None
     case Provenance.NonUnitStatement(_, _) => None
     case Provenance.Timeout(_, _) => None
   }

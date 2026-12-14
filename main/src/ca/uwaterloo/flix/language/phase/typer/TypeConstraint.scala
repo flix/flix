@@ -182,6 +182,12 @@ object TypeConstraint {
     }
 
     /**
+      * The constraint indicates that the left effect is the effect of a spawned expression, and that
+      * the right effect bounds it by the effects that a thread may have.
+      */
+    case class SpawnEffect(loc: SourceLocation) extends Provenance
+
+    /**
       * The constraint indicates that the type is used in the first part of a statement (must be unit).
       */
     case class NonUnitStatement(actual: Type, loc: SourceLocation) extends Provenance
