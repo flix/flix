@@ -335,7 +335,7 @@ object Pretty {
     * Returns the given constant `c` as a tree, written as a literal, e.g. `42i32`.
     *
     * A literal has the token type the LSP gives it in source, which for `()`, `null`, the Booleans,
-    * `{}` and `Static` is the type token.
+    * `{}` and `Global` is the type token.
     */
   def constant(c: Constant): RichText = c match {
     case Constant.Unit => ty("()")
@@ -353,7 +353,7 @@ object Pretty {
     case Constant.Str(lit) => Token(SemanticTokenType.String, "\"" + lit + "\"")
     case Constant.Regex(lit) => Token(SemanticTokenType.Regexp, "regex\"" + lit.pattern() + "\"")
     case Constant.RecordEmpty => ty("{}")
-    case Constant.Static => ty("Static")
+    case Constant.Global => ty("Global")
   }
 
   /**

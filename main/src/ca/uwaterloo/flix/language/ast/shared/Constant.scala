@@ -28,7 +28,7 @@ sealed trait Constant {
     case Constant.Str(_) => SimpleType.String
     case Constant.Regex(_) => SimpleType.Regex
     case Constant.RecordEmpty => SimpleType.RecordEmpty
-    case Constant.Static => SimpleType.Region
+    case Constant.Global => SimpleType.Region
   }
 }
 
@@ -63,5 +63,5 @@ object Constant {
 
   case object RecordEmpty extends Constant
 
-  case object Static extends Constant
+  case object Global extends Constant
 }

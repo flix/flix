@@ -1599,7 +1599,7 @@ class TestResolver extends AnyFunSuite with TestUtils {
       """
         |import java.util.Arrays
         |def foo(): String \ IO = {
-        |    Arrays.deepToString(Array#{} @ Static)
+        |    Arrays.deepToString(Array#{} @ Global)
         |}
         |pub eff IO
         |""".stripMargin

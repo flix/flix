@@ -78,14 +78,14 @@ mod Test.Exp.Force {
 
     @Test
     def testArrayOfIntForce01(): Unit \ (Assert + IO) = unsafe { Read[Global], Write[Global] } as IO {
-        let v = Array#{1, 2} @ Static;
+        let v = Array#{1, 2} @ Global;
         let x = lazy v;
         assertEq(expected = %%ARRAY_LOAD%%(v, 0), %%ARRAY_LOAD%%(force x, 0))
     }
 
     @Test
     def testArrayOfStringForce01(): Unit \ (Assert + IO) = unsafe { Read[Global], Write[Global] } as IO {
-        let v = Array#{"str", "str2"} @ Static;
+        let v = Array#{"str", "str2"} @ Global;
         let x = lazy v;
         assertEq(expected = %%ARRAY_LOAD%%(v, 0), %%ARRAY_LOAD%%(force x, 0))
     }

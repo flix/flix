@@ -2124,7 +2124,7 @@ object Parser2 {
         case TokenKind.KeywordThrow => throwExpr()
         case TokenKind.KeywordNew => ambiguousNewExpr()
         case TokenKind.KeywordSuper => invokeSuperExpr()
-        case TokenKind.KeywordStaticUppercase => staticExpr()
+        case TokenKind.KeywordGlobal => globalExpr()
         case TokenKind.KeywordSelect => selectExpr()
         case TokenKind.KeywordSpawn => spawnExpr()
         case TokenKind.KeywordPar => parYieldExpr()
@@ -3121,12 +3121,12 @@ object Parser2 {
       close(mark, TreeKind.Expr.JvmConstructor)
     }
 
-    private def staticExpr()(implicit s: State): Mark.Closed = {
+    private def globalExpr()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
-      assert(at(TokenKind.KeywordStaticUppercase))
+      assert(at(TokenKind.KeywordGlobal))
       val mark = open()
-      expect(TokenKind.KeywordStaticUppercase)
-      close(mark, TreeKind.Expr.Static)
+      expect(TokenKind.KeywordGlobal)
+      close(mark, TreeKind.Expr.Global)
     }
 
     private def selectExpr()(implicit s: State): Mark.Closed = {
@@ -3798,6 +3798,8 @@ object Parser2 {
         case TokenKind.KeywordNot
              | TokenKind.Tilde
              | TokenKind.KeywordRvnot => unaryType()
+        // `Global` is a keyword: it is the global region as an expression, and the type of that region here.
+        case TokenKind.KeywordGlobal => nameUnqualified(Set(TokenKind.KeywordGlobal))
         case t =>
           val mark = open()
           val error = UnexpectedToken(expected = NamedTokenSet.Type, actual = Some(t), loc = currentSourceLocation())

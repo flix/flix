@@ -63,47 +63,47 @@ mod TestDebug {
     )
 
     @Test
-    def testArrayOfBoolStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[true, false]", stringify(Array#{true, false} @ Static)) }
+    def testArrayOfBoolStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[true, false]", stringify(Array#{true, false} @ Global)) }
 
 
     @Test
-    def testArrayOfCharStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[a, b, c]", stringify(Array#{'a', 'b', 'c'} @ Static)) }
+    def testArrayOfCharStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[a, b, c]", stringify(Array#{'a', 'b', 'c'} @ Global)) }
 
 
     @Test
-    def testArrayOfFloat32Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[21.42, 98.6]", stringify(Array#{21.42f32, 98.6f32} @ Static)) }
+    def testArrayOfFloat32Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[21.42, 98.6]", stringify(Array#{21.42f32, 98.6f32} @ Global)) }
 
 
     @Test
-    def testArrayOfInt8Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42i8, 43i8} @ Static)) }
+    def testArrayOfInt8Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42i8, 43i8} @ Global)) }
 
 
     @Test
-    def testArrayOfInt16Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42i16, 43i16} @ Static)) }
+    def testArrayOfInt16Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42i16, 43i16} @ Global)) }
 
 
     @Test
-    def testArrayOfInt32Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42i32, 43i32} @ Static)) }
+    def testArrayOfInt32Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42i32, 43i32} @ Global)) }
 
 
     @Test
-    def testArrayOfInt64Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42i64, 43i64} @ Static)) }
+    def testArrayOfInt64Stringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42i64, 43i64} @ Global)) }
 
 
     @Test
-    def testArrayOfBigIntStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42ii, 43ii} @ Static)) }
+    def testArrayOfBigIntStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[42, 43]", stringify(Array#{42ii, 43ii} @ Global)) }
 
 
     @Test
-    def testArrayOfStringStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[Hello, World!]", stringify(Array#{"Hello", "World!"} @ Static)) }
+    def testArrayOfStringStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[Hello, World!]", stringify(Array#{"Hello", "World!"} @ Global)) }
 
 
     @Test
-    def testArrayOfArrayOfIntStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[[1, 2], [3, 4]]", stringify(Array#{Array#{1, 2} @ Static, Array#{3, 4} @ Static} @ Static)) }
+    def testArrayOfArrayOfIntStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[[1, 2], [3, 4]]", stringify(Array#{Array#{1, 2} @ Global, Array#{3, 4} @ Global} @ Global)) }
 
 
     @Test
-    def testArrayOfArrayOfArrayOfIntStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[[[1, 2], [3, 4]], [[5, 6], [7, 8]]]", stringify(Array#{Array#{Array#{1, 2} @ Static, Array#{3, 4} @ Static} @ Static, Array#{Array#{5, 6} @ Static, Array#{7, 8} @ Static} @ Static} @ Static)) }
+    def testArrayOfArrayOfArrayOfIntStringify01(): Unit \ {Assert, IO} = unsafe Write[Global] as IO { assertEq(expected = "[[[1, 2], [3, 4]], [[5, 6], [7, 8]]]", stringify(Array#{Array#{Array#{1, 2} @ Global, Array#{3, 4} @ Global} @ Global, Array#{Array#{5, 6} @ Global, Array#{7, 8} @ Global} @ Global} @ Global)) }
 
 
 

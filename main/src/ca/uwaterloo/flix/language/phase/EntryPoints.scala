@@ -122,7 +122,7 @@ object EntryPoints {
     * matches how the Monomorpher defaults the effect variables left in the body.
     *
     * The effect of the body of _f may also contain heap effects of the global region, e.g.
-    * `Read[Global]` if exp reads a reference in `Static`. An entry point cannot have a heap effect,
+    * `Read[Global]` if exp reads a reference in `Global`. An entry point cannot have a heap effect,
     * but the shell must be able to evaluate such an expression, so every heap effect is replaced by
     * `IO`. This matches how the Monomorpher erases the heap effects.
     */

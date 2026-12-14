@@ -505,7 +505,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
     // Regression test. See https://github.com/flix/flix/issues/4062
     val input =
       """
-        |def mkArray(): Array[Int32, Global] \ IO = Array#{} @ Static
+        |def mkArray(): Array[Int32, Global] \ IO = Array#{} @ Global
         |
         |def zero(): Int32 \ {} = %%ARRAY_LENGTH%%(mkArray())
         |pub eff IO
@@ -693,7 +693,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |}
         |
         |pub def f(): Unit \ IO =
-        |    let m = Ref.fresh(Static, None);
+        |    let m = Ref.fresh(Global, None);
         |    region rc {
         |        let x = Ref.fresh(rc, 123);
         |        Ref.put(Some(x), m);
@@ -713,7 +713,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |}
         |
         |pub def f(): Unit \ IO =
-        |    let m = Ref.fresh(Static, None);
+        |    let m = Ref.fresh(Global, None);
         |    region rc {
         |        let x = Ref.fresh(rc, 123);
         |        Ref.put(Some(_ -> x), m);

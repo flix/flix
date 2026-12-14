@@ -32,7 +32,7 @@
   alias and as case catch checked_cast checked_ecast choose def discard eff else ematch enum false
   fix forA forall force foreach forM from handler if import inject instance instanceof into lazy let
   match mod mut new not null open_variant open_variant_as or par pquery project psolve pub query
-  redef region restrictable run rvadd rvand rvnot rvsub sealed select solve spawn static Static
+  redef region restrictable run rvadd rvand rvnot rvsub sealed select solve spawn static Global
   struct super throw trait true try type unchecked_cast Univ unsafe use where with xor xvar yield
 ".split()
 
