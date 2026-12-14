@@ -13,16 +13,6 @@ pub mod ForEach {
     ///
     /// Trait for types that support iterating over their elements with `forEach`.
     ///
-    /// A `foreach` loop calls `forEach`, and so does every function that takes a `ForEach` argument.
-    ///
-    /// The elements are visited in the order of the collection's `toList`.
-    ///
-    /// A map is visited as `(key, value)` pairs, whereas its `Foldable` instance folds over the values only.
-    /// A `MultiMap` is visited as one pair for each value of a key.
-    ///
-    /// What is visited when the collection is changed during the loop is unspecified, unless the `forEach`
-    /// function of the collection says otherwise.
-    ///
     pub trait ForEach[t] {
 
         ///
