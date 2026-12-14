@@ -430,7 +430,6 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.KeywordFalse => true
     case TokenKind.KeywordNot => true
     case TokenKind.KeywordRvnot => true
-    case TokenKind.KeywordStaticUppercase => true
     case TokenKind.KeywordTrue => true
     case TokenKind.KeywordUniv => true
     case TokenKind.NameLowercase => true

@@ -855,4 +855,14 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.TrailingSeparator](result)
   }
+
+  test("ParseError.StaticAsType.01") {
+    // `Static` is a value: the type of the global region is `Global`.
+    val input =
+      """
+        |def f(_r: Ref[Int32, Static]): Unit = ()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError](result)
+  }
 }
