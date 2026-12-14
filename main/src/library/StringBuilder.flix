@@ -87,10 +87,12 @@ pub mod StringBuilder {
         Array.forEach(x -> appendLine(x, sb), a)
 
     ///
-    /// Appends `f(x)` for each x in the foldable collection `t` to the string builder `sb`.
+    /// Appends `f(x)` for each x in the collection `t` to the string builder `sb`.
     ///
-    pub def appendLinesWith(f: a -> String \ ef, t: t[a], sb: StringBuilder[r]): Unit \ { ef, Foldable.Aef[t], Write[r] } with Foldable[t] =
-        Foldable.forEach(x -> appendLineWith(f, x, sb), t)
+    pub def appendLinesWith(f: a -> String \ ef, t: t, sb: StringBuilder[r]): Unit \ { ef, ForEach.Aef[t], Write[r] } with ForEach[t] where ForEach.Elm[t] ~ a =
+        foreach (x <- t) {
+            appendLineWith(f, x, sb)
+        }
 
     ///
     /// Append the array of strings `a` separating each pair of string with `sep` to the StringBuilder `sb`.

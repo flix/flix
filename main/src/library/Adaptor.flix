@@ -179,40 +179,46 @@ pub mod Adaptor {
     ///
     /// Alias for `toArrayList`.
     ///
-    pub def toList(ma: m[a]): JList[a] \ (IO + Foldable.Aef[m]) with Foldable[m] =
+    pub def toList(ma: m): JList[a] \ (IO + ForEach.Aef[m]) with ForEach[m] where ForEach.Elm[m] ~ a =
         checked_cast(toArrayList(ma))
 
     ///
-    /// Returns the elements of the given foldable `ma` as a new Java `ArrayList`.
+    /// Returns the elements of the given collection `ma` as a new Java `ArrayList`.
     ///
     /// Creates a fresh `ArrayList` and copies all elements in `ma` into it.
     ///
-    pub def toArrayList(ma: m[a]): ArrayList[a] \ (IO + Foldable.Aef[m]) with Foldable[m] =
+    pub def toArrayList(ma: m): ArrayList[a] \ (IO + ForEach.Aef[m]) with ForEach[m] where ForEach.Elm[m] ~ a =
         let alist: ArrayList[a] = new ArrayList();
-        Foldable.forEach(x -> discard alist.add(x), ma);
+        foreach (x <- ma) {
+            discard alist.add(x)
+        };
         alist
 
     ///
-    /// Returns the elements of the given foldable `ma` as a new Java `LinkedList`.
+    /// Returns the elements of the given collection `ma` as a new Java `LinkedList`.
     ///
     /// Creates a fresh `LinkedList` and copies all elements in `ma` into it.
     ///
-    pub def toLinkedList(ma: m[a]): LinkedList[a] \ (IO + Foldable.Aef[m]) with Foldable[m] =
+    pub def toLinkedList(ma: m): LinkedList[a] \ (IO + ForEach.Aef[m]) with ForEach[m] where ForEach.Elm[m] ~ a =
         let llist: LinkedList[a] = new LinkedList();
-        Foldable.forEach(x -> discard llist.add(x), ma);
+        foreach (x <- ma) {
+            discard llist.add(x)
+        };
         llist
 
     ///
     /// Alias for `toTreeSet`.
     ///
-    pub def toSet(ma: m[a]): JSet[a] \ (IO + Foldable.Aef[m]) with Order[a], Foldable[m] = checked_cast(toTreeSet(ma))
+    pub def toSet(ma: m): JSet[a] \ (IO + ForEach.Aef[m]) with Order[a], ForEach[m] where ForEach.Elm[m] ~ a = checked_cast(toTreeSet(ma))
 
     ///
-    /// Returns the elements of the given foldable `ma` as a new `TreeSet`.
+    /// Returns the elements of the given collection `ma` as a new `TreeSet`.
     ///
-    pub def toTreeSet(ma: m[a]): TreeSet[a] \ (IO + Foldable.Aef[m]) with Order[a], Foldable[m] =
+    pub def toTreeSet(ma: m): TreeSet[a] \ (IO + ForEach.Aef[m]) with Order[a], ForEach[m] where ForEach.Elm[m] ~ a =
         let tset: TreeSet[a] = new TreeSet();
-        Foldable.forEach(x -> discard tset.add(x), ma);
+        foreach (x <- ma) {
+            discard tset.add(x)
+        };
         tset
 
     ///
