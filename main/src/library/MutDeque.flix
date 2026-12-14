@@ -230,14 +230,14 @@ pub mod MutDeque {
         expand(d)
 
     ///
-    /// Pushes the elements in `m` to the front of `d`.
+    /// Pushes the elements in `xs` to the front of `d`.
     ///
-    /// The elements keep their order: the first element of `m` becomes the front of `d`.
+    /// The elements keep their order: the first element of `xs` becomes the front of `d`.
     ///
-    pub def pushFrontAll(m: m, d: MutDeque[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m] where ForEach.Elm[m] ~ a =
+    pub def pushFrontAll(xs: c, d: MutDeque[a, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with ForEach[c] where ForEach.Elm[c] ~ a =
         let n = size(d);
         // Push the elements one at a time, which leaves them at the front in reverse order.
-        foreach (x <- m) {
+        foreach (x <- xs) {
             pushFront(x, d)
         };
         // Reverse the elements that were pushed.
@@ -265,12 +265,12 @@ pub mod MutDeque {
         loop(0, n - 1)
 
     ///
-    /// Pushes the elements in `m` to the back of `d`.
+    /// Pushes the elements in `xs` to the back of `d`.
     ///
-    /// The elements keep their order: the last element of `m` becomes the back of `d`.
+    /// The elements keep their order: the last element of `xs` becomes the back of `d`.
     ///
-    pub def pushBackAll(m: m, d: MutDeque[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m] where ForEach.Elm[m] ~ a =
-        foreach (x <- m) {
+    pub def pushBackAll(xs: c, d: MutDeque[a, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with ForEach[c] where ForEach.Elm[c] ~ a =
+        foreach (x <- xs) {
             pushBack(x, d)
         }
 

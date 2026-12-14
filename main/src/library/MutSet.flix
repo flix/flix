@@ -63,10 +63,10 @@ pub mod MutSet {
         s->inner = Set.insert(x, s->inner)
 
     ///
-    /// Adds all elements in the collection `m` to the mutable set `s`.
+    /// Adds all elements in the collection `xs` to the mutable set `s`.
     ///
-    pub def addAll(m: m, s: MutSet[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Order[a], ForEach[m] where ForEach.Elm[m] ~ a =
-        foreach (x <- m) {
+    pub def addAll(xs: c, s: MutSet[a, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Order[a], ForEach[c] where ForEach.Elm[c] ~ a =
+        foreach (x <- xs) {
             add(x, s)
         }
 
@@ -83,19 +83,19 @@ pub mod MutSet {
         s->inner = Set.remove(x, s->inner)
 
     ///
-    /// Removes all elements in the collection `m` from the mutable set `s`.
+    /// Removes all elements in the collection `xs` from the mutable set `s`.
     ///
-    pub def removeAll(m: m, s: MutSet[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Order[a], ForEach[m] where ForEach.Elm[m] ~ a =
-        foreach (x <- m) {
+    pub def removeAll(xs: c, s: MutSet[a, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Order[a], ForEach[c] where ForEach.Elm[c] ~ a =
+        foreach (x <- xs) {
             remove(x, s)
         }
 
     ///
-    /// Removes all elements from the mutable set `s` that are not in collection `m`.
+    /// Removes all elements from the mutable set `s` that are not in the collection `xs`.
     ///
-    pub def retainAll(m: m, s: MutSet[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Order[a], ForEach[m] where ForEach.Elm[m] ~ a = region rc {
+    pub def retainAll(xs: c, s: MutSet[a, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Order[a], ForEach[c] where ForEach.Elm[c] ~ a = region rc {
         let s2 = empty(rc);
-        addAll(m, s2);
+        addAll(xs, s2);
         s->inner = Set.intersection(s2->inner, s->inner)
     }
 

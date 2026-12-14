@@ -90,7 +90,7 @@ pub mod MutHashSet {
         MutHashMap.iteratorKeys(rc, s->inner)
 
     ///
-    /// Applies `f` to every element of the mutable hash set `s`.
+    /// Applies `f` to every element of the mutable hash set `s` in insertion order.
     ///
     pub def forEach(f: t -> Unit \ ef, s: MutHashSet[t, r]): Unit \ { ef, Read[r] } =
         MutHashMap.forEach((k, _) -> f(k), s->inner)
@@ -108,10 +108,10 @@ pub mod MutHashSet {
         MutHashMap.put(x, (), s->inner)
 
     ///
-    /// Adds all elements in the collection `m` to the mutable set `s`.
+    /// Adds all elements in the collection `xs` to the mutable set `s`.
     ///
-    pub def addAll(m: m, s: MutHashSet[t, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Eq[t], Hash[t], ForEach[m] where ForEach.Elm[m] ~ t =
-        foreach (x <- m) {
+    pub def addAll(xs: c, s: MutHashSet[t, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Eq[t], Hash[t], ForEach[c] where ForEach.Elm[c] ~ t =
+        foreach (x <- xs) {
             add(x, s)
         }
 
@@ -122,19 +122,19 @@ pub mod MutHashSet {
         MutHashMap.remove(x, s->inner)
 
     ///
-    /// Removes all elements in the collection `m` from the mutable set `s`.
+    /// Removes all elements in the collection `xs` from the mutable set `s`.
     ///
-    pub def removeAll(m: m, s: MutHashSet[t, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Eq[t], Hash[t], ForEach[m] where ForEach.Elm[m] ~ t =
-        foreach (x <- m) {
+    pub def removeAll(xs: c, s: MutHashSet[t, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Eq[t], Hash[t], ForEach[c] where ForEach.Elm[c] ~ t =
+        foreach (x <- xs) {
             remove(x, s)
         }
 
     ///
-    /// Removes all elements from the mutable set `s` that are not in collection `m`.
+    /// Removes all elements from the mutable set `s` that are not in the collection `xs`.
     ///
-    pub def retainAll(m: m, s: MutHashSet[t, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Eq[t], Hash[t], ForEach[m] where ForEach.Elm[m] ~ t = region rc {
+    pub def retainAll(xs: c, s: MutHashSet[t, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Eq[t], Hash[t], ForEach[c] where ForEach.Elm[c] ~ t = region rc {
         let s2 = empty(rc);
-        addAll(m, s2);
+        addAll(xs, s2);
         MutHashMap.refineWithKey((k, _) -> memberOf(k, s2), s->inner)
     }
 

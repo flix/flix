@@ -81,27 +81,27 @@ pub mod StringBuilder {
         appendLineSeparator(sb)
 
     ///
-    /// Appends each string in the collection `t` to the string builder `sb`.
+    /// Appends each string in the collection `xs` to the string builder `sb`.
     ///
-    pub def appendLines(t: t, sb: StringBuilder[r]): Unit \ { ForEach.Aef[t], Write[r] } with ForEach[t] where ForEach.Elm[t] ~ String =
-        foreach (x <- t) {
+    pub def appendLines(xs: c, sb: StringBuilder[r]): Unit \ { ForEach.Aef[c], Write[r] } with ForEach[c] where ForEach.Elm[c] ~ String =
+        foreach (x <- xs) {
             appendLine(x, sb)
         }
 
     ///
-    /// Appends `f(x)` for each x in the collection `t` to the string builder `sb`.
+    /// Appends `f(x)` for each x in the collection `xs` to the string builder `sb`.
     ///
-    pub def appendLinesWith(f: a -> String \ ef, t: t, sb: StringBuilder[r]): Unit \ { ef, ForEach.Aef[t], Write[r] } with ForEach[t] where ForEach.Elm[t] ~ a =
-        foreach (x <- t) {
+    pub def appendLinesWith(f: a -> String \ ef, xs: c, sb: StringBuilder[r]): Unit \ { ef, ForEach.Aef[c], Write[r] } with ForEach[c] where ForEach.Elm[c] ~ a =
+        foreach (x <- xs) {
             appendLineWith(f, x, sb)
         }
 
     ///
-    /// Appends each string in the collection `t` to the string builder `sb`, separating each pair of strings with `sep`.
+    /// Appends each string in the collection `xs` to the string builder `sb`, separating each pair of strings with `sep`.
     ///
-    pub def intercalate(sep: String, t: t, sb: StringBuilder[r]): Unit \ { ForEach.Aef[t], Write[r] } with ForEach[t] where ForEach.Elm[t] ~ String = region rc {
+    pub def intercalate(sep: String, xs: c, sb: StringBuilder[r]): Unit \ { ForEach.Aef[c], Write[r] } with ForEach[c] where ForEach.Elm[c] ~ String = region rc {
         let first = Ref.fresh(rc, true);
-        foreach (s <- t) {
+        foreach (s <- xs) {
             if (Ref.get(first)) {
                 Ref.put(false, first)
             } else {

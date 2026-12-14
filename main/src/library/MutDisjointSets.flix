@@ -71,10 +71,10 @@ pub mod MutDisjointSets {
     }
 
     ///
-    /// Updates `s` with the elements of the collection `m`.
+    /// Updates `s` with the elements of the collection `xs`.
     ///
-    pub def makeSets(m: m, s: MutDisjointSets[elt, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m], Order[elt] where ForEach.Elm[m] ~ elt =
-        foreach (x <- m) {
+    pub def makeSets(xs: c, s: MutDisjointSets[t, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Order[t], ForEach[c] where ForEach.Elm[c] ~ t =
+        foreach (x <- xs) {
             makeSet(x, s)
         }
 
