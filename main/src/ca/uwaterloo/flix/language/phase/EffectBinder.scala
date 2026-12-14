@@ -10,7 +10,7 @@ package ca.uwaterloo.flix.language.phase
 import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.Symbol.VarSym
 import ca.uwaterloo.flix.language.ast.shared.{BoundBy, ExpPosition, RegionScope}
-import ca.uwaterloo.flix.language.ast.{AtomicOp, LiftedAst, ReducedAst, SemanticOp, SourceLocation, Symbol}
+import ca.uwaterloo.flix.language.ast.{AtomicOp, LiftedAst, Purity, ReducedAst, SemanticOp, SourceLocation, Symbol}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugReducedAst
 import ca.uwaterloo.flix.language.phase.jvm.GenExpression
 import ca.uwaterloo.flix.util.ParOps
@@ -258,20 +258,19 @@ object EffectBinder {
       ReducedAst.Expr.ApplyAtomic(op, List(e1, e2), tpe, purity, loc)
 
     case LiftedAst.Expr.ApplyAtomic(op, exps, tpe, purity, loc) =>
-      val es = exps.map(visitExprWithBinders(binders))
+      val es = visitOperandsWithBinders(binders)(exps)
       ReducedAst.Expr.ApplyAtomic(op, es, tpe, purity, loc)
 
     case LiftedAst.Expr.ApplyClo(exp1, exp2, tpe, purity, loc) =>
-      val e1 = visitExprWithBinders(binders)(exp1)
-      val e2 = visitExprWithBinders(binders)(exp2)
+      val List(e1, e2) = visitOperandsWithBinders(binders)(List(exp1, exp2))
       ReducedAst.Expr.ApplyClo(e1, e2, ExpPosition.NonTail, tpe, purity, loc)
 
     case LiftedAst.Expr.ApplyDef(sym, exps, tpe, purity, loc) =>
-      val es = exps.map(visitExprWithBinders(binders))
+      val es = visitOperandsWithBinders(binders)(exps)
       ReducedAst.Expr.ApplyDef(sym, es, ExpPosition.NonTail, tpe, purity, loc)
 
     case LiftedAst.Expr.ApplyOp(sym, exps, tpe, purity, loc) =>
-      val es = exps.map(visitExprWithBinders(binders))
+      val es = visitOperandsWithBinders(binders)(exps)
       ReducedAst.Expr.ApplyOp(sym, es, tpe, purity, loc)
 
     case LiftedAst.Expr.IfThenElse(exp1, exp2, exp3, tpe, purity, loc) =>
@@ -341,7 +340,11 @@ object EffectBinder {
   /**
     * Transforms the [[LiftedAst.Expr]] such that effect operations will be run without an
     * operand stack. The outer-most expression IS let-bound along with all
-    * sub-expressions. A variable or a constant is always returned.
+    * sub-expressions, except if it is an atomic operation. A variable, a constant, a jump, or
+    * an atomic operation is always returned.
+    *
+    * An atomic operation that is returned is evaluated after all the binders. Use
+    * [[visitOperandsWithBinders]] for the operands of an expression.
     *
     * Necessary bindings are added to binders, where the first binder is the
     * outermost one.
@@ -379,6 +382,57 @@ object EffectBinder {
     }
 
     bind(visitExprInnerWithBinders(binders)(exp))
+  }
+
+  /**
+    * Transforms `exps`, the operands of an expression, which are evaluated from left to right.
+    *
+    * Each operand is transformed by [[visitExprWithBinders]], which leaves an atomic operation in
+    * place. Such an operand is evaluated when the expression itself is evaluated, i.e. after the
+    * binders of the operands that follow it. This changes the order of evaluation if the
+    * operation is impure. For example, in `(s->x, f(s))` the read of `s->x` would happen after
+    * the call to `f`, which may write to `s->x`.
+    *
+    * Hence an operand that is an impure atomic operation is let-bound if an operand that follows
+    * it has a binder. A pure atomic operation can stay in place: its value does not depend on
+    * when it is evaluated.
+    *
+    * Necessary bindings are added to binders, where the first binder is the
+    * outermost one.
+    */
+  private def visitOperandsWithBinders(binders: mutable.ArrayBuffer[Binder])(exps: List[LiftedAst.Expr])(implicit flix: Flix): List[ReducedAst.Expr] = exps match {
+    case Nil => Nil
+
+    case exp :: Nil =>
+      // A single operand is not followed by any binders.
+      visitExprWithBinders(binders)(exp) :: Nil
+
+    case _ =>
+      // Transform each operand with its own binders.
+      val operands = exps.map {
+        exp =>
+          val bs = mutable.ArrayBuffer.empty[Binder]
+          val e = visitExprWithBinders(bs)(exp)
+          (e, bs)
+      }
+
+      // Traverse the operands from right to left to know if an operand is followed by a binder.
+      val (es, _) = operands.foldRight((List.empty[ReducedAst.Expr], false)) {
+        case ((e, bs), (acc, isFollowedByBinder)) =>
+          val e1 = e match {
+            case ReducedAst.Expr.ApplyAtomic(_, _, _, purity, _) if isFollowedByBinder && !Purity.isPure(purity) =>
+              // The binder of `e` is evaluated after the binders of the operand itself.
+              letBindExpr(bs)(e)
+            case _ => e
+          }
+          (e1 :: acc, isFollowedByBinder || bs.nonEmpty)
+      }
+
+      // The binders of the operands are evaluated from left to right.
+      operands.foreach {
+        case (_, bs) => binders.addAll(bs)
+      }
+      es
   }
 
   /**
