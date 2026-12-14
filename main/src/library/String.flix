@@ -236,8 +236,7 @@ pub mod String {
     ///
     pub def intercalate(sep: String, xs: List[String]): String = region rc {
         let sb = StringBuilder.empty(rc);
-        let arr = List.toArray(rc, xs);
-        StringBuilder.intercalate(sep, arr, sb);
+        StringBuilder.intercalate(sep, xs, sb);
         StringBuilder.toString(sb)
     }
 
