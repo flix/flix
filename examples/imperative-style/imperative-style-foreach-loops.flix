@@ -21,33 +21,28 @@ def main(): Unit \ IO = region rc {
     // A loop starts with the `foreach` keyword
     // and has a pattern on the left side of
     // the arrow.
-    // On the right side of the arrow we get
-    // an iterator over `l`.
+    // On the right side of the arrow is the
+    // collection to loop over, here `l`.
     //
     foreach (x <- l)
         println(x);
 
     //
-    // Enumerator loops are not currently supported
-    // in Flix. Supported for them will be revived
-    // when `foreach` loops desugar to Streams
-    // rather than Iterators.
+    // Note that we can match the pattern of the
+    // elements on the right.
     //
-    // ~~~ Note that we can match the pattern that
-    // the iterator on the right returns.
-    //
-    // In this case, the enumerator is an iterator
-    // which also contains the index of the element.
+    // In this case, `ForEach.withIndex` pairs each
+    // element with its index.
     //
     // This may be familiar to you if you have
-    // some experience with Rust. ~~~
+    // some experience with Rust.
     //
-    // foreach ((x, i) <- List.enumerator(rc, l))
-    //     println("${(x, i)}");
+    foreach ((i, x) <- ForEach.withIndex(l))
+        println("${(i, x)}");
 
     //
     // foreach-loops are in fact just syntactic
-    // sugar for `forEach` functions.
+    // sugar for calls to `ForEach.forEach`.
     //
     // Thus, by the type of `forEach` the last
     // expression in the foreach loop must be
@@ -62,11 +57,10 @@ def main(): Unit \ IO = region rc {
     // the function call below.
     //
     // However, foreach-loops can be much easier
-    // to read than `foreach` function calls.
+    // to read than `forEach` function calls.
     //
     let q = Ref.fresh(rc, Nil);
-    List.iterator(rc, l)
-        |> Iterator.forEach(match x -> Ref.put(x :: Ref.get(q), q));
+    l |> ForEach.forEach(match x -> Ref.put(x :: Ref.get(q), q));
 
     //
     // This is true in particular for nested
@@ -86,14 +80,12 @@ def main(): Unit \ IO = region rc {
     // below.
     //
     let v = Ref.fresh(rc, Nil);
-    List.iterator(rc, l)
-        |> Iterator.forEach(
-            match a -> {
-                Ref.put(a :: Ref.get(v), v);
-                List.iterator(rc, k)
-                    |> Iterator.forEach(match b -> Ref.put(b :: Ref.get(v), v))
-            }
-        );
+    l |> ForEach.forEach(
+        match a -> {
+            Ref.put(a :: Ref.get(v), v);
+            k |> ForEach.forEach(match b -> Ref.put(b :: Ref.get(v), v))
+        }
+    );
 
     //
     // We can even simplify nested loops
@@ -114,13 +106,11 @@ def main(): Unit \ IO = region rc {
     // has a bit more visual noise.
     //
     let e1 = Ref.fresh(rc, Nil);
-    List.iterator(rc, l)
-        |> Iterator.forEach(
-            match a -> {
-                List.iterator(rc, k)
-                    |> Iterator.forEach(match b -> Ref.put((a, b) :: Ref.get(e1), e1))
-            }
-        );
+    l |> ForEach.forEach(
+        match a -> {
+            k |> ForEach.forEach(match b -> Ref.put((a, b) :: Ref.get(e1), e1))
+        }
+    );
 
     //
     // Finally, we can also include guards
@@ -174,17 +164,15 @@ def main(): Unit \ IO = region rc {
     // and include guards.
     //
     let cf = Ref.fresh(rc, Nil);
-    List.iterator(rc, l)
-        |> Iterator.forEach(
-            match a -> {
-                List.iterator(rc, k)
-                    |> Iterator.forEach(
-                        match b -> {
-                            if (a > 1 and b < 6) Ref.put((a, b) :: Ref.get(cf), cf) else ()
-                        }
-                    )
-            }
-        );
+    l |> ForEach.forEach(
+        match a -> {
+            k |> ForEach.forEach(
+                match b -> {
+                    if (a > 1 and b < 6) Ref.put((a, b) :: Ref.get(cf), cf) else ()
+                }
+            )
+        }
+    );
 
     println("z == q? ${Ref.get(z) == Ref.get(q)}");
     println("w == l with k prepended to every element of l");
