@@ -320,7 +320,7 @@ pub mod MutHashMap {
     ///
     /// Adds all key-value pairs in the collection `kvs` to the mutable map `m`.
     ///
-    pub def putAll(kvs: t, m: MutHashMap[k, v, r]): Unit \ { ForEach.Aef[t], Read[r], Write[r] } with Eq[k], Hash[k], ForEach[t] where ForEach.Elm[t] ~ (k, v) =
+    pub def putAll(kvs: c, m: MutHashMap[k, v, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Eq[k], Hash[k], ForEach[c] where ForEach.Elm[c] ~ (k, v) =
         foreach ((k, v) <- kvs) {
             put(k, v, m)
         }

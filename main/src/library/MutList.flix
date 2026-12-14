@@ -645,18 +645,18 @@ pub mod MutList {
         }
 
     ///
-    /// Appends `m` to `v` i.e. inserts all elements from `m` into the end of `v`.
+    /// Appends `xs` to `v` i.e. inserts all elements from `xs` into the end of `v`.
     ///
-    pub def pushAll(m: m, v: MutList[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m] where ForEach.Elm[m] ~ a =
-        foreach (x <- m) {
+    pub def pushAll(xs: c, v: MutList[a, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with ForEach[c] where ForEach.Elm[c] ~ a =
+        foreach (x <- xs) {
             push(x, v)
         }
 
     ///
-    /// Appends `m` to `v` i.e. inserts all elements from `m` into the end of `v`.
+    /// Appends `xs` to `v` i.e. inserts all elements from `xs` into the end of `v`.
     ///
-    pub def append(m: m, v: MutList[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m] where ForEach.Elm[m] ~ a =
-        pushAll(m, v)
+    pub def append(xs: c, v: MutList[a, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with ForEach[c] where ForEach.Elm[c] ~ a =
+        pushAll(xs, v)
 
     ///
     /// Removes all elements from the given mutable list `v` that do not satisfy the given predicate `f`.

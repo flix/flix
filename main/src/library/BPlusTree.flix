@@ -666,7 +666,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe if `kvs` is not modified concurrently.
     ///
-    pub def putAll(kvs: m, t: BPlusTree[k, v, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Order[k], ForEach[m] where ForEach.Elm[m] ~ (k, v) =
+    pub def putAll(kvs: c, t: BPlusTree[k, v, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Order[k], ForEach[c] where ForEach.Elm[c] ~ (k, v) =
         foreach ((k, v) <- kvs) {
             put(k, v, t)
         }

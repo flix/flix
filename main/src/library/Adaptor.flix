@@ -179,29 +179,29 @@ pub mod Adaptor {
     ///
     /// Alias for `toArrayList`.
     ///
-    pub def toList(ma: m): JList[a] \ (IO + ForEach.Aef[m]) with ForEach[m] where ForEach.Elm[m] ~ a =
-        checked_cast(toArrayList(ma))
+    pub def toList(xs: c): JList[a] \ (IO + ForEach.Aef[c]) with ForEach[c] where ForEach.Elm[c] ~ a =
+        checked_cast(toArrayList(xs))
 
     ///
-    /// Returns the elements of the given collection `ma` as a new Java `ArrayList`.
+    /// Returns the elements of the given collection `xs` as a new Java `ArrayList`.
     ///
-    /// Creates a fresh `ArrayList` and copies all elements in `ma` into it.
+    /// Creates a fresh `ArrayList` and copies all elements in `xs` into it.
     ///
-    pub def toArrayList(ma: m): ArrayList[a] \ (IO + ForEach.Aef[m]) with ForEach[m] where ForEach.Elm[m] ~ a =
+    pub def toArrayList(xs: c): ArrayList[a] \ (IO + ForEach.Aef[c]) with ForEach[c] where ForEach.Elm[c] ~ a =
         let alist: ArrayList[a] = new ArrayList();
-        foreach (x <- ma) {
+        foreach (x <- xs) {
             discard alist.add(x)
         };
         alist
 
     ///
-    /// Returns the elements of the given collection `ma` as a new Java `LinkedList`.
+    /// Returns the elements of the given collection `xs` as a new Java `LinkedList`.
     ///
-    /// Creates a fresh `LinkedList` and copies all elements in `ma` into it.
+    /// Creates a fresh `LinkedList` and copies all elements in `xs` into it.
     ///
-    pub def toLinkedList(ma: m): LinkedList[a] \ (IO + ForEach.Aef[m]) with ForEach[m] where ForEach.Elm[m] ~ a =
+    pub def toLinkedList(xs: c): LinkedList[a] \ (IO + ForEach.Aef[c]) with ForEach[c] where ForEach.Elm[c] ~ a =
         let llist: LinkedList[a] = new LinkedList();
-        foreach (x <- ma) {
+        foreach (x <- xs) {
             discard llist.add(x)
         };
         llist
@@ -209,14 +209,14 @@ pub mod Adaptor {
     ///
     /// Alias for `toTreeSet`.
     ///
-    pub def toSet(ma: m): JSet[a] \ (IO + ForEach.Aef[m]) with Order[a], ForEach[m] where ForEach.Elm[m] ~ a = checked_cast(toTreeSet(ma))
+    pub def toSet(xs: c): JSet[a] \ (IO + ForEach.Aef[c]) with Order[a], ForEach[c] where ForEach.Elm[c] ~ a = checked_cast(toTreeSet(xs))
 
     ///
-    /// Returns the elements of the given collection `ma` as a new `TreeSet`.
+    /// Returns the elements of the given collection `xs` as a new `TreeSet`.
     ///
-    pub def toTreeSet(ma: m): TreeSet[a] \ (IO + ForEach.Aef[m]) with Order[a], ForEach[m] where ForEach.Elm[m] ~ a =
+    pub def toTreeSet(xs: c): TreeSet[a] \ (IO + ForEach.Aef[c]) with Order[a], ForEach[c] where ForEach.Elm[c] ~ a =
         let tset: TreeSet[a] = new TreeSet();
-        foreach (x <- ma) {
+        foreach (x <- xs) {
             discard tset.add(x)
         };
         tset

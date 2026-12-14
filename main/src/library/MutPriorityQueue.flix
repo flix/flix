@@ -123,15 +123,17 @@ pub mod MutPriorityQueue {
             None
 
     ///
-    /// Enqueues each element in `m` into `mq`.
+    /// Enqueues each element in `xs` into `mq`.
     ///
-    pub def enqueueAll(m: m, mq: MutPriorityQueue[elt, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m], Order[elt] where ForEach.Elm[m] ~ elt =
-        foreach (x <- m) {
+    pub def enqueueAll(xs: c, mq: MutPriorityQueue[a, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Order[a], ForEach[c] where ForEach.Elm[c] ~ a =
+        foreach (x <- xs) {
             enqueue(x, mq)
         }
 
     ///
     /// Applies `f` to every element of `q`.
+    ///
+    /// The elements are visited in the order of `toList`, which is not the order in which they are dequeued.
     ///
     pub def forEach(f: a -> Unit \ ef, q: MutPriorityQueue[a, r]): Unit \ { ef, Read[r] } = {
         let arr = q->values;
