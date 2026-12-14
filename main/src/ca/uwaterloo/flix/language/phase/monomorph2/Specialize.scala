@@ -129,7 +129,7 @@ private[monomorph2] object Specialize {
 
   private[monomorph2] case class StrictSubstitution(s: Substitution) {
     /** Applies this substitution to `tpe0`, defaulting any free type variable to its kind's default type. */
-    def apply(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = applySubst(MonomorphHelpers.rewriteRegionToIO(tpe0))
+    def apply(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = applySubst(MonomorphHelpers.eraseRegionsAndHeapEffects(tpe0))
 
     /** N.B. `tpe0` must already have every `Region` rewritten to `Global`. */
     private def applySubst(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = tpe0 match {
