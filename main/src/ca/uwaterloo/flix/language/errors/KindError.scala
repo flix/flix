@@ -23,6 +23,40 @@ sealed trait KindError extends CompilationMessage {
 object KindError {
 
   /**
+    * An error raised when an associated type has the kind `Region`.
+    *
+    * @param sym the associated type symbol.
+    * @param loc the location of the associated type.
+    */
+  case class IllegalAssocTypeKind(sym: Symbol.AssocTypeSym, loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3456
+
+    def summary: String = s"Illegal kind 'Region' of associated type '${sym.name}'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Illegal kind '${cyan("Region")}' of associated type '${red(sym.name)}'.
+         |
+         |${highlight(loc, "associated type cannot have kind 'Region'", fmt)}
+         |
+         |${underline("Explanation:")} An associated type cannot be a region. The effect of reading
+         |from or writing to such a region cannot be checked when the trait is used
+         |at a type variable. Use an associated effect instead. For example:
+         |
+         |  trait Peek[t] {
+         |      type Aef: Eff
+         |      pub def peek(x: t): Int32 \\ Peek.Aef[t]
+         |  }
+         |
+         |  instance Peek[Box[r]] {
+         |      type Aef = Read[r]
+         |      pub def peek(x: Box[r]): Int32 \\ Read[r] = ...
+         |  }
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised when a type parameter of an effect has a kind other than `Type`.
     *
     * @param sym        the effect symbol.
