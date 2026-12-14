@@ -65,8 +65,10 @@ pub mod MutSet {
     ///
     /// Adds all elements in the collection `m` to the mutable set `s`.
     ///
-    pub def addAll(m: m[a], s: MutSet[a, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Order[a], Foldable[m] =
-        Foldable.forEach(x -> add(x, s), m)
+    pub def addAll(m: m, s: MutSet[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Order[a], ForEach[m] where ForEach.Elm[m] ~ a =
+        foreach (x <- m) {
+            add(x, s)
+        }
 
     ///
     /// Removes all elements from the mutable set `s`.
@@ -83,16 +85,19 @@ pub mod MutSet {
     ///
     /// Removes all elements in the collection `m` from the mutable set `s`.
     ///
-    pub def removeAll(m: m[a], s: MutSet[a, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Order[a], Foldable[m] =
-        let s2 = Foldable.toSet(m);
-        s->inner = Set.difference(s->inner, s2)
+    pub def removeAll(m: m, s: MutSet[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Order[a], ForEach[m] where ForEach.Elm[m] ~ a =
+        foreach (x <- m) {
+            remove(x, s)
+        }
 
     ///
     /// Removes all elements from the mutable set `s` that are not in collection `m`.
     ///
-    pub def retainAll(m: m[a], s: MutSet[a, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Order[a], Foldable[m] =
-        let s2 = Foldable.toSet(m);
-        s->inner = Set.intersection(s2, s->inner)
+    pub def retainAll(m: m, s: MutSet[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Order[a], ForEach[m] where ForEach.Elm[m] ~ a = region rc {
+        let s2 = empty(rc);
+        addAll(m, s2);
+        s->inner = Set.intersection(s2->inner, s->inner)
+    }
 
     ///
     /// Removes all elements from the mutable set `s` that do not satisfy the predicate function `f`.
