@@ -28,8 +28,8 @@ import scala.collection.mutable
   * except tail recursive self-calls, and try-with expressions.
   *
   * An effect operation is either a Do or an application with a control effect,
-  * i.e. an effect that's not just a region or IO. For now all calls are
-  * considered to have an effect.
+  * i.e. an effect that is not only primitive effects such as IO. For now all
+  * calls are considered to have an effect.
   *
   * Currently, this phase let-binds everything maximally, simplifying the
   * algorithm.
