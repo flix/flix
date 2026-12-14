@@ -110,8 +110,10 @@ pub mod MutHashSet {
     ///
     /// Adds all elements in the collection `m` to the mutable set `s`.
     ///
-    pub def addAll(m: m[t], s: MutHashSet[t, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Eq[t], Hash[t], Foldable[m] =
-        Foldable.forEach(x -> add(x, s), m)
+    pub def addAll(m: m, s: MutHashSet[t, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Eq[t], Hash[t], ForEach[m] where ForEach.Elm[m] ~ t =
+        foreach (x <- m) {
+            add(x, s)
+        }
 
     ///
     /// Removes the element `x` from the mutable set `s`.
@@ -122,14 +124,19 @@ pub mod MutHashSet {
     ///
     /// Removes all elements in the collection `m` from the mutable set `s`.
     ///
-    pub def removeAll(m: m[t], s: MutHashSet[t, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Eq[t], Hash[t], Foldable[m] =
-        Foldable.forEach(x -> remove(x, s), m)
+    pub def removeAll(m: m, s: MutHashSet[t, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Eq[t], Hash[t], ForEach[m] where ForEach.Elm[m] ~ t =
+        foreach (x <- m) {
+            remove(x, s)
+        }
 
     ///
     /// Removes all elements from the mutable set `s` that are not in collection `m`.
     ///
-    pub def retainAll(m: m[t], s: MutHashSet[t, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Eq[t], Hash[t], Foldable[m] =
-        MutHashMap.refineWithKey((k, _) -> Foldable.memberOf(k, m), s->inner)
+    pub def retainAll(m: m, s: MutHashSet[t, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Eq[t], Hash[t], ForEach[m] where ForEach.Elm[m] ~ t = region rc {
+        let s2 = empty(rc);
+        addAll(m, s2);
+        MutHashMap.refineWithKey((k, _) -> memberOf(k, s2), s->inner)
+    }
 
     ///
     /// Removes all elements from the mutable set `s`.
