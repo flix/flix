@@ -566,7 +566,7 @@ mod TestMutList {
     def indexOfRight04(): Unit \ Assert = region rc {
         let v1 = MutList.range(rc, 0, 4);
         let v2 = MutList.range(rc, 0, 4);
-        MutList.append(MutList.toList(v2), v1);
+        MutList.append(v2, v1);
         assertEq(expected = Some(6), MutList.indexOfRight(2, v1))
     }
 
@@ -1621,7 +1621,7 @@ mod TestMutList {
     def shrink04(): Unit \ Assert = region rc {
         let v = MutList.empty(rc);
         MutList.push(4, v);
-        MutList.append(MutList.toList(MutList.range(rc, 0, 4)), v);
+        MutList.append(MutList.range(rc, 0, 4), v);
         MutList.push(5, v);
         MutList.shrink(v);
         assertEq(expected = 6, MutList.length(v))
@@ -1761,6 +1761,13 @@ mod TestMutList {
         assertEq(expected = "FF", StringBuilder.toString(sb))
     }
 
+    @Test
+    def forEach05(): Unit \ Assert = region rc {
+        let v = MutList.range(rc, 0, 3);
+        MutList.forEach(x -> MutList.push(x + 10, v), v);
+        assertEq(expected = 0 :: 1 :: 2 :: 10 :: 11 :: 12 :: Nil, MutList.toList(v))
+    }
+
 
     /////////////////////////////////////////////////////////////////////////////
     // forEachWithIndex                                                        //
@@ -1793,6 +1800,13 @@ mod TestMutList {
         let f = (_, x) -> if (x `Int32.remainder` 2 == 0) StringBuilder.append('T', sb) else StringBuilder.append('F', sb);
         MutList.forEachWithIndex(f, v);
         assertEq(expected = "TFTFT", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def forEachWithIndex04(): Unit \ Assert = region rc {
+        let v = MutList.range(rc, 0, 3);
+        MutList.forEachWithIndex((i, x) -> MutList.push(i + x, v), v);
+        assertEq(expected = 0 :: 1 :: 2 :: 0 :: 2 :: 4 :: Nil, MutList.toList(v))
     }
 
 
