@@ -109,6 +109,19 @@ mod TestIdentity {
         assertEq(expected = Identity(1) :: Identity(2) :: Nil, Traversable.sequence(Identity(1 :: 2 :: Nil)))
 
     /////////////////////////////////////////////////////////////////////////////
+    // ForEach                                                                 //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def forEach01(): Unit \ Assert = region rc {
+        let r = Ref.fresh(rc, 0);
+        foreach (x <- Identity(1)) {
+            Ref.put(x, r)
+        };
+        assertEq(expected = 1, Ref.get(r))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
     // Add                                                                     //
     /////////////////////////////////////////////////////////////////////////////
 

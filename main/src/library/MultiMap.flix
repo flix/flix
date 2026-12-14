@@ -61,6 +61,11 @@ pub mod MultiMap {
                 vs
     }
 
+    instance ForEach[MultiMap[k, v]] {
+        type Elm = (k, v)
+        pub def forEach(f: ((k, v)) -> Unit \ ef, m: MultiMap[k, v]): Unit \ ef = MultiMap.forEach(k -> v -> f((k, v)), m)
+    }
+
     instance Foldable[MultiMap[k]] {
         pub def foldLeft(f: (b, v) -> b \ ef, s: b, m: MultiMap[k, v]): b \ ef = MultiMap.foldLeft((acc, v) -> f(acc, v), s, m)
         pub def foldRight(f: (v, b) -> b \ ef, s: b, m: MultiMap[k, v]): b \ ef = MultiMap.foldRight(f, s, m)
