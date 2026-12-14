@@ -896,7 +896,7 @@ object Weeder2 {
         case TreeKind.Expr.AmbiguousNew => visitAmbiguousNewExpr(tree)
         case TreeKind.Expr.StructGet => visitStructGetExpr(tree)
         case TreeKind.Expr.StructPut => visitStructPutExpr(tree)
-        case TreeKind.Expr.Static => visitStaticExpr(tree)
+        case TreeKind.Expr.Global => visitGlobalExpr(tree)
         case TreeKind.Expr.Select => visitSelectExpr(tree)
         case TreeKind.Expr.Spawn => visitSpawnExpr(tree)
         case TreeKind.Expr.ParYield => visitParYieldExpr(tree)
@@ -2058,9 +2058,9 @@ object Weeder2 {
       (Name.mkLabel(ident), pickExpr(tree))
     }
 
-    private def visitStaticExpr(tree: Tree): Expr = {
-      expect(tree, TreeKind.Expr.Static)
-      Expr.Static(tree.loc)
+    private def visitGlobalExpr(tree: Tree): Expr = {
+      expect(tree, TreeKind.Expr.Global)
+      Expr.Global(tree.loc)
     }
 
     private def visitSelectExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {

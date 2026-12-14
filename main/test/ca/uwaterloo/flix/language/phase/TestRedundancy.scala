@@ -1553,7 +1553,7 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
     val input =
       raw"""
            |pub def f(): Array[Int32, Global] \ IO =
-           |  let x = Array#{1, 2, 3} @ Static;
+           |  let x = Array#{1, 2, 3} @ Global;
            |  unchecked_cast(x as _ \ {})
            |
            |pub eff IO
@@ -1807,7 +1807,7 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
     val input =
       """
         |def fakePrint(_msg: a): Unit \ IO =
-        |    discard Array#{2} @ Static;
+        |    discard Array#{2} @ Global;
         |    ()
         |
         |def f(g: a -> b \ ef, x: a): b \ ef = g(x)
@@ -1824,7 +1824,7 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
     val input =
       """
         |def fakePrint(_msg: a): Unit \ IO =
-        |    discard Array#{2} @ Static;
+        |    discard Array#{2} @ Global;
         |    ()
         |
         |def f(): Unit \ IO =
@@ -1843,7 +1843,7 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
         |def f(g: a -> b \ ef, x: a): b \ ef = g(x)
         |
         |def h(): Unit \ IO =
-        |    let arr = Array#{()} @ Static;
+        |    let arr = Array#{()} @ Global;
         |    discard f((i: Int32) -> %%ARRAY_LOAD%%(arr, i), 0)
         |
         |pub eff IO

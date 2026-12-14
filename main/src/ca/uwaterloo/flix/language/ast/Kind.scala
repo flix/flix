@@ -166,6 +166,11 @@ object Kind {
   }
 
   /**
+    * Represents the kind `Region -> Eff` of the heap effect constructors `Read` and `Write`.
+    */
+  val RegionToEff: Kind = Region ->: Eff
+
+  /**
     * Returns the base of an arrow kind.
     */
   @tailrec

@@ -1,5 +1,7 @@
 mod Test.Eff.Heap {
 
+    import java.lang.Runnable
+
     use Assert.{assertEq, assertTrue};
 
     /////////////////////////////////////////////////////////////////////////////
@@ -138,13 +140,12 @@ mod Test.Eff.Heap {
     def readGlobal(r: Ref[Int32, Global]): Int32 \ Read[Global] =
         Ref.get(r)
 
-    /// `Static` is another name for `Global`.
-    def writeGlobal(x: Int32, r: Ref[Int32, Static]): Unit \ Write[Global] =
+    def writeGlobal(x: Int32, r: Ref[Int32, Global]): Unit \ Write[Global] =
         Ref.put(x, r)
 
     @Test
     def testGlobal01(): Unit \ Assert + IO =
-        let r = unsafe Write[Global] as IO { Ref.fresh(Static, 1) };
+        let r = unsafe Write[Global] as IO { Ref.fresh(Global, 1) };
         unsafe Write[Global] as IO { writeGlobal(42, r) };
         assertEq(expected = 42, unsafe Read[Global] as IO { readGlobal(r) })
 
@@ -157,7 +158,7 @@ mod Test.Eff.Heap {
     @Test
     def testSpawn01(): Unit \ Assert + IO + Chan + NonDet =
         // A spawned thread may write the global region.
-        let r = unsafe Write[Global] as IO { Ref.fresh(Static, 1) };
+        let r = unsafe Write[Global] as IO { Ref.fresh(Global, 1) };
         let (tx, rx) = Channel.buffered(1);
         region rc {
             unsafe Write[Global] as IO {
@@ -196,5 +197,22 @@ mod Test.Eff.Heap {
             (Counter.name(c), before, Counter.count(c))
         };
         assertEq(expected = ("c", 5, 0), result)
+
+    /////////////////////////////////////////////////////////////////////////////
+    // Methods                                                                 //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def testMethod01(): Unit \ Assert + IO =
+        // A heap effect is not a control effect: a method of an anonymous class may have it.
+        let result = region rc {
+            let a = mk(rc, 41);
+            let r = new Runnable {
+                def $run(_this: Runnable): Unit \ Read[rc] + Write[rc] = bump(a)
+            };
+            r.$run();
+            Array.get(0, a)
+        };
+        assertEq(expected = 42, result)
 
 }

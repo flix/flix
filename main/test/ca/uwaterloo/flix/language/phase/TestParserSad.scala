@@ -855,4 +855,16 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.TrailingSeparator](result)
   }
+
+  test("ParseError.GlobalAsDeclarationName.01") {
+    // `Global` is a keyword: it is the global region and the type of that region, so it cannot name a declaration.
+    val input =
+      """
+        |enum Global {
+        |    case A
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError](result)
+  }
 }

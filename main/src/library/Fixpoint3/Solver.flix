@@ -108,7 +108,7 @@ pub mod Fixpoint3.Solver {
             Datalog(edb1 ++ edb2, idb1 ++ idb2)
         case (Model(db1), Model(db2)) => unsafe { Read[Global], Write[Global], IO } {
             let union = ramSym -> v1 -> v2 -> {
-                let newTree = BPlusTree.empty(Static);
+                let newTree = BPlusTree.empty(Global);
 
                 match toDenotation(ramSym) {
                     case Relational =>
@@ -182,7 +182,7 @@ pub mod Fixpoint3.Solver {
         model
             |> Map.map(
                 old -> {
-                    let newTree = BPlusTree.empty(Static);
+                    let newTree = BPlusTree.empty(Global);
                     BPlusTree.forEach(k -> _ -> BPlusTree.put(k, Boxed.NoValue, newTree), old);
                     newTree
                 }
@@ -470,14 +470,14 @@ pub mod Fixpoint3.Solver {
                         let vs = f(t);
                         let arity = Vector.length(vs);
                         let ramSym = RelSym.Symbol(p, arity, Relational);
-                        let rel = MutMap.getOrElsePut(ramSym, BPlusTree.empty(Static), db);
+                        let rel = MutMap.getOrElsePut(ramSym, BPlusTree.empty(Global), db);
                         BPlusTree.put(vs, Boxed.NoValue, rel)
                     },
                     (),
                     ts
                 );
                 toModel(db)
-        // Remove the heap effects from dealing with `Static`.
+        // Remove the heap effects from dealing with `Global`.
             }
         }: _ \ { ef, Foldable.Aef[f], Read[Global], Write[Global] }) as _ \ ef + Foldable.Aef[f])
 
@@ -846,7 +846,7 @@ pub mod Fixpoint3.Solver {
             ||> Map.foldLeftWithKey(
                 acc -> relSym -> facts -> {
                     let len = Vector.length(fst(getOrCrash(BPlusTree.minimumKey(facts))));
-                    let newTree = BPlusTree.empty(Static);
+                    let newTree = BPlusTree.empty(Global);
                     foreach ((fact, _) <- facts) {
                         let (rawFact, annotation) = Vector.splitAt(len - 2, fact);
                         newTree |> BPlusTree.put(rawFact, (unbox(Vector.get(0, annotation)), getOrCrash(Int64.tryToInt32(unbox(Vector.get(1, annotation))))))

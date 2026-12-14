@@ -91,7 +91,8 @@ private final class AtomBimap(forward: Map[EffAtom, Int], backward: Array[EffAto
           val kind = Kind.mkArrowTo(ts.map(_.kind), Kind.Eff)
           Type.mkApply(Type.Cst(TypeConstructor.Effect(sym, kind), loc), ts, loc)
       }
-    case EffAtom.Region(sym) => Type.Cst(TypeConstructor.Region(sym), loc)
+    case EffAtom.Heap(sym, region) =>
+      Type.Apply(Type.Cst(TypeConstructor.Effect(sym, Kind.RegionToEff), loc), RegionAtom.toType(region, loc), loc)
     case EffAtom.VarRigid(sym) => Type.Var(sym, loc)
     case EffAtom.VarFlex(sym) => Type.Var(sym, loc)
     case EffAtom.Assoc(sym, arg0) =>

@@ -161,7 +161,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
     ///
     /// Crashes if `d` is not a provenance model.
     ///
-    /// The `IO` effect is from reading from `Static` data structures.
+    /// The `IO` effect is from reading from `Global` data structures.
     ///
     def provQueryInternal(predSym: PredSym, fact: Vector[Boxed], withh: Vector[PredSym], d: Datalog): Option[Vector[(PredSym, Vector[Boxed])]] \ IO = match d {
         case Provenance(rules, provIdb) => region rc {

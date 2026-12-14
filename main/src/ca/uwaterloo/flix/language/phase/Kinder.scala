@@ -20,6 +20,7 @@ import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.collection.immutable.SortedSet
+import scala.collection.mutable
 import scala.jdk.CollectionConverters.CollectionHasAsScala
 
 /**
@@ -110,28 +111,40 @@ object Kinder {
     */
   private def visitStruct(struct0: ResolvedAst.Declaration.Struct, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): KindedAst.Struct = struct0 match {
     case ResolvedAst.Declaration.Struct(doc, ann, mod, sym, tparams0, fields0, loc) =>
-      val isMutable = struct0.mod.isMutable
       // In the case in which the user doesn't supply any type params,
       // the parser will have already notified the user of this error
       // The recovery step here is to simply add a single type param that is never used
-      val tparams1 = if (tparams0.isEmpty && isMutable) {
+      val tparams1 = if (tparams0.isEmpty) {
         val regionTparam = ResolvedAst.TypeParam.Unkinded(Name.Ident("$rc", loc), Symbol.freshUnkindedTypeVarSym(VarText.Absent, loc)(RegionScope.Top, flix), loc)
         List(regionTparam)
       } else {
         tparams0
       }
-      val kenv0 = getStructParamKenv(struct0)
-      val kenv = if (!isMutable) {
-        kenv0
-      } else {
-        // The last add is simply to verify that the last tparam was marked as Eff
-        kenv0.+(tparams1.last.sym, Kind.Eff)
-      }
+      // The last type parameter is the region of the struct.
+      val kenv = visitStructRegionParam(tparams1.last, getStructParamKenv(struct0))
       val tparams = tparams1.map(visitTypeParam(_, kenv))
       val fields = fields0.map(visitStructField(_, kenv, root))
       val targs = tparams.map(tparam => Type.Var(tparam.sym, tparam.loc.asSynthetic))
       val sc = Scheme(tparams.map(_.sym), List(), List(), Type.mkStruct(sym, targs, loc))
       KindedAst.Struct(doc, ann, mod, sym, tparams, sc, fields, loc)
+  }
+
+  /**
+    * Returns `kenv0` with the region parameter `tparam0` of a struct at the kind `Region`.
+    *
+    * Reports an error if `tparam0` is declared with another kind, as `r` in `struct S[r: Eff]`.
+    * The parameter gets the kind `Region` even so, because the type checker relies on it.
+    */
+  private def visitStructRegionParam(tparam0: ResolvedAst.TypeParam, kenv0: KindEnv)(implicit sctx: SharedContext): KindEnv = {
+    tparam0 match {
+      case ResolvedAst.TypeParam.Kinded(_, _, Kind.Region, _) => // OK: The declared kind is `Region`.
+      case ResolvedAst.TypeParam.Kinded(_, _, Kind.Eff, loc) =>
+        sctx.errors.add(KindError.UnexpectedEffectAsRegion(loc))
+      case ResolvedAst.TypeParam.Kinded(_, sym, kind, _) =>
+        sctx.errors.add(KindError.MismatchedKinds(kind, Kind.Region, sym.loc))
+      case _ => // OK: The kind defaults to `Region`.
+    }
+    KindEnv(kenv0.map + (tparam0.sym -> Kind.Region))
   }
 
   /**
@@ -415,7 +428,60 @@ object Kinder {
       val allQuantifiers = quantifiers ::: tparams.map(_.sym)
       val base = Type.mkUncurriedArrowWithEffect(fparams.map(_.tpe), eff.getOrElse(Type.Pure), tpe, tpe.loc)
       val sc = Scheme(allQuantifiers, tconstrs, econstrs, base)
+      checkRegionsOccurOutsideEffects(tparams, tpe :: fparams.toList.map(_.tpe))
       KindedAst.Spec(doc, ann, mod, tparams, fparams, sc, tpe, eff, tconstrs, econstrs)
+  }
+
+  /**
+    * Reports an error for every region type parameter in `tparams` that does not occur outside effects in `tpes`.
+    *
+    * A region is determined by ordinary unification of types, never by an effect. Hence a region variable
+    * that only occurs in effects, as `r` in `def f(g: Unit -> Unit \ Read[r]): Unit \ Read[r]`, can never
+    * be determined by a call.
+    */
+  private def checkRegionsOccurOutsideEffects(tparams: List[KindedAst.TypeParam], tpes: List[Type])(implicit sctx: SharedContext): Unit = {
+    val regionParams = tparams.filter(_.sym.kind == Kind.Region)
+    if (regionParams.nonEmpty) {
+      val determined = collectDeterminedRegions(tpes)
+      for (tparam <- regionParams) {
+        if (!determined.contains(tparam.sym)) {
+          sctx.errors.add(KindError.UninferrableRegion(tparam.name.name, tparam.loc))
+        }
+      }
+    }
+  }
+
+  /**
+    * Returns the region variables in `tpes` that occur outside effects (and other formulas).
+    *
+    * These are the positions that ordinary unification reaches: `r` in `Array[a, r]` is determined
+    * when the array type is unified, whereas `r` in `Read[r]` is not. Associated types are not
+    * injective, so their arguments do not count.
+    */
+  private def collectDeterminedRegions(tpes: List[Type]): Set[Symbol.KindedTypeVarSym] = {
+    val regions = mutable.ArrayBuffer.empty[Symbol.KindedTypeVarSym]
+
+    def visit(tpe: Type): Unit = tpe match {
+      case Type.Var(sym, _) => if (sym.kind == Kind.Region) regions += sym
+      case Type.Cst(_, _) => ()
+      case Type.Apply(tpe1, tpe2, _) =>
+        Kind.resultKind(tpe.kind) match {
+          case Kind.Eff => ()
+          case Kind.Bool => ()
+          case Kind.CaseSet(_) => ()
+          case _ =>
+            visit(tpe1)
+            visit(tpe2)
+        }
+      case Type.Alias(_, _, t, _) => visit(t)
+      case Type.AssocType(_, _, _, _) => ()
+      case Type.JvmToType(_, _) => ()
+      case Type.JvmToEff(_, _) => ()
+      case Type.UnresolvedJvmType(_, _) => ()
+    }
+
+    tpes.foreach(visit)
+    regions.toSet
   }
 
   /**
@@ -423,6 +489,12 @@ object Kinder {
     */
   private def visitAssocTypeSig(s0: ResolvedAst.Declaration.AssocTypeSig, kenv: KindEnv, root: ResolvedAst.Root)(implicit renv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): KindedAst.AssocTypeSig = s0 match {
     case ResolvedAst.Declaration.AssocTypeSig(doc, mod, sym, tparam0, kind, tpe0, loc) =>
+      // An associated type cannot be a region: a heap effect of it, e.g. `Read[C.R[t]]`, is not an atom
+      // of effect unification when `t` is a type variable. The declared kind is kept, so that the rest
+      // of the program is kinded as written.
+      if (kind == Kind.Region) {
+        sctx.errors.add(KindError.IllegalAssocTypeKind(sym, sym.loc))
+      }
       val tparam = visitTypeParam(tparam0, kenv)
       val tpe = tpe0.map(visitType(_, kind, kenv, root))
       KindedAst.AssocTypeSig(doc, mod, sym, tparam, kind, tpe, loc)
@@ -1081,7 +1153,14 @@ object Kinder {
     *   - Kind errors may be discovered here as they may not have been found during inference (or inference may not have happened at all).
     */
   private def visitType(tpe0: UnkindedType, expectedKind: Kind, kenv: KindEnv, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): Type = tpe0 match {
-    case tvar: UnkindedType.Var => visitTypeVar(tvar, expectedKind, kenv)
+    case tvar: UnkindedType.Var =>
+      kenv.map.get(tvar.sym) match {
+        case Some(Kind.Region) if expectedKind == Kind.Eff =>
+          // A region variable used as an effect. Recover with an error type, which the type checker ignores.
+          sctx.errors.add(KindError.UnexpectedRegionAsEffect(tvar.loc))
+          Type.freshError(Kind.Eff, tvar.loc)
+        case _ => visitTypeVar(tvar, expectedKind, kenv)
+      }
 
     case UnkindedType.Cst(cst, loc) =>
       val kind = cst.kind
@@ -1353,6 +1432,8 @@ object Kinder {
     (expectedKind, actualKind) match {
       case (Kind.Star, Kind.Eff) => KindError.UnexpectedEffect(loc)
       case (Kind.Eff, Kind.Star) => KindError.UnexpectedType(loc)
+      case (Kind.Eff, Kind.Region) => KindError.UnexpectedRegionAsEffect(loc)
+      case (Kind.Region, Kind.Eff) => KindError.UnexpectedEffectAsRegion(loc)
       case _ => KindError.UnexpectedKind(expectedKind, actualKind, loc)
     }
   }
@@ -1672,15 +1753,6 @@ object Kinder {
   }
 
   /**
-    * Gets a kind environment from the type param, defaulting to `Kind.Eff` if it is unspecified
-    */
-  private def getKindEnvFromRegion(tparam0: ResolvedAst.TypeParam): KindEnv = tparam0 match {
-    case ResolvedAst.TypeParam.Kinded(_, sym, kind, _) => KindEnv.singleton(sym -> kind)
-    case ResolvedAst.TypeParam.Unkinded(_, sym, _) => KindEnv.singleton(sym -> Kind.Eff)
-    case ResolvedAst.TypeParam.Implicit(_, sym, _) => KindEnv.singleton(sym -> Kind.Eff)
-  }
-
-  /**
     * Gets a kind environment from the spec.
     */
   private def getKindEnvFromSpec(spec0: ResolvedAst.Spec, kenv0: KindEnv, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext): KindEnv = spec0 match {
@@ -1700,25 +1772,15 @@ object Kinder {
     */
   private def getStructParamKenv(struct0: ResolvedAst.Declaration.Struct): KindEnv = struct0 match {
     case ResolvedAst.Declaration.Struct(_, _, _, _, tparams0, _, _) =>
-      if (!struct0.mod.isMutable) {
-        getKindEnvFromTypeParams(tparams0)
-      } else {
-        // tparams default to zero except for the region param
-        tparams0 match {
-          case tparams@(_ :: _) =>
-            val kenv1 = getKindEnvFromTypeParams(tparams.init)
-            val kenv2 = getKindEnvFromRegion(tparams.last)
-            KindEnv.disjointAppend(kenv1, kenv2)
-          case Nil => KindEnv.empty
-        }
+      // tparams default to zero except for the region param
+      tparams0 match {
+        case tparams@(_ :: _) =>
+          val kenv1 = getKindEnvFromTypeParams(tparams.init)
+          // The region param has the kind `Region`, whatever kind it is declared with.
+          val kenv2 = KindEnv.singleton(tparams.last.sym -> Kind.Region)
+          KindEnv.disjointAppend(kenv1, kenv2)
+        case Nil => KindEnv.empty
       }
-  }
-
-  /**
-    * Return true if the struct has no modifiable fields.
-    */
-  private def isStructMutable(struct0: ResolvedAst.Declaration.Struct): Boolean = struct0 match {
-    case ResolvedAst.Declaration.Struct(_, _, _, _, _, fields0, _) => fields0.exists(_.mod.isMutable)
   }
 
   /**
@@ -1798,8 +1860,11 @@ object Kinder {
           case Some(minKind) if minKind == kind0 => this
           case Some(minKind) => KindEnv(map + (tvar -> minKind))
           case None =>
-            val e = KindError.MismatchedKinds(kind0, kind, tvar.loc)
-            sctx.errors.add(e)
+            // A variable used as both a region and an effect is reported where it is used at the other kind.
+            if (!isRegionAndEff(kind0, kind)) {
+              val e = KindError.MismatchedKinds(kind0, kind, tvar.loc)
+              sctx.errors.add(e)
+            }
             // We keep the existing kind0 mapping, so the environment is unchanged.
             this
         }
@@ -1819,10 +1884,19 @@ object Kinder {
         // Performance: `foreachEntry` avoids a tuple allocation per binding.
         var acc = this
         that.map.foreachEntry {
-          (tvar, kind) => acc = acc.+(tvar, kind)
+          (tvar, kind) => acc = acc + (tvar, kind)
         }
         acc
       }
+    }
+
+    /**
+      * Returns `true` if one of the two kinds is `Region` and the other is `Eff`.
+      */
+    private def isRegionAndEff(k1: Kind, k2: Kind): Boolean = (k1, k2) match {
+      case (Kind.Region, Kind.Eff) => true
+      case (Kind.Eff, Kind.Region) => true
+      case _ => false
     }
   }
 

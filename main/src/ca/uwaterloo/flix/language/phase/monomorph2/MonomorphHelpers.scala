@@ -55,21 +55,21 @@ private[monomorph2] object MonomorphHelpers {
     case other => other
   }
 
-  /** Rewrites every `Region` constant and every heap effect, i.e. `Read[r]` and `Write[r]`, in `t` to `IO`. */
-  private[monomorph2] def rewriteRegionToIO(t: Type): Type = t match {
-    case Type.Cst(TypeConstructor.Region(_), loc) => Type.Cst(TypeConstructor.Effect(Symbol.IO, Kind.Eff), loc)
+  /** Rewrites every `Region` constant in `t` to `Global` and every heap effect, i.e. `Read[r]` and `Write[r]`, to `IO`. */
+  private[monomorph2] def eraseRegionsAndHeapEffects(t: Type): Type = t match {
+    case Type.Cst(TypeConstructor.Region(_), loc) => Type.Cst(TypeConstructor.Global, loc)
     case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), loc), _, _) if Symbol.isHeapEff(sym) => Type.Cst(TypeConstructor.Effect(Symbol.IO, Kind.Eff), loc)
     case Type.Cst(_, _)                           => t
     case Type.Var(_, _)                           => t
-    case Type.Apply(t1, t2, loc)                  => Type.Apply(rewriteRegionToIO(t1), rewriteRegionToIO(t2), loc)
-    case Type.Alias(sym, args, inner, loc)        => Type.Alias(sym, args.map(rewriteRegionToIO), rewriteRegionToIO(inner), loc)
-    case Type.AssocType(sym, arg, kind, loc)      => Type.AssocType(sym, rewriteRegionToIO(arg), kind, loc)
-    case Type.JvmToType(tpe, loc)                 => Type.JvmToType(rewriteRegionToIO(tpe), loc)
-    case Type.JvmToEff(tpe, loc)                  => Type.JvmToEff(rewriteRegionToIO(tpe), loc)
+    case Type.Apply(t1, t2, loc)                  => Type.Apply(eraseRegionsAndHeapEffects(t1), eraseRegionsAndHeapEffects(t2), loc)
+    case Type.Alias(sym, args, inner, loc)        => Type.Alias(sym, args.map(eraseRegionsAndHeapEffects), eraseRegionsAndHeapEffects(inner), loc)
+    case Type.AssocType(sym, arg, kind, loc)      => Type.AssocType(sym, eraseRegionsAndHeapEffects(arg), kind, loc)
+    case Type.JvmToType(tpe, loc)                 => Type.JvmToType(eraseRegionsAndHeapEffects(tpe), loc)
+    case Type.JvmToEff(tpe, loc)                  => Type.JvmToEff(eraseRegionsAndHeapEffects(tpe), loc)
     case Type.UnresolvedJvmType(_, _)             => t
   }
 
-  /** Rewrites `tpe`'s regions to `IO`, defaults its free vars, and reduces/normalizes the result. */
+  /** Rewrites `tpe`'s regions to `Global` and its heap effects to `IO`, defaults its free vars, and reduces/normalizes the result. */
   private[monomorph2] def groundType(tpe: Type)(implicit root: TypedAst.Root, flix: Flix): Type =
-    Canonicalization.simplify(rewriteRegionToIO(tpe).map(Canonicalization.default), isGround = true)
+    Canonicalization.simplify(eraseRegionsAndHeapEffects(tpe).map(Canonicalization.default), isGround = true)
 }

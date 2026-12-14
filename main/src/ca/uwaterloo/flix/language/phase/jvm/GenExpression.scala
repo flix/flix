@@ -503,7 +503,7 @@ object GenExpression {
     case Constant.RecordEmpty =>
       GETSTATIC(GenRecordEmpty.SingletonField)
 
-    case Constant.Static =>
+    case Constant.Global =>
       //!TODO: For now, just emit null
       ACONST_NULL()
       CHECKCAST(GenRegion.Desc)
@@ -711,8 +711,8 @@ object GenExpression {
     case AtomicOp.Spawn =>
       val List(exp1, exp2) = exps
       exp2 match {
-        // The expression represents the `Static` region, just start a thread directly
-        case Expr.Cst(Constant.Static, _) =>
+        // The expression represents the `Global` region, just start a thread directly
+        case Expr.Cst(Constant.Global, _) =>
           addLoc(loc)
           compileExpr(exp1)
           CHECKCAST(JavaClasses.Runnable)

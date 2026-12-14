@@ -882,10 +882,7 @@ object Parser2 {
   private val NAME_PACKAGE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_FIELD: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
-  // TODO: Static is used as a type in Prelude.flix. Static is also an expression.
-  //       refactor When Static is used as a region "@ Static" to "@ static" since lowercase is
-  //       a keyword.
-  private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase, TokenKind.KeywordStaticUppercase)
+  private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_KIND: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_EFFECT: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_MODULE: Set[TokenKind] = Set(TokenKind.NameUppercase)
@@ -2127,7 +2124,7 @@ object Parser2 {
         case TokenKind.KeywordThrow => throwExpr()
         case TokenKind.KeywordNew => ambiguousNewExpr()
         case TokenKind.KeywordSuper => invokeSuperExpr()
-        case TokenKind.KeywordStaticUppercase => staticExpr()
+        case TokenKind.KeywordGlobal => globalExpr()
         case TokenKind.KeywordSelect => selectExpr()
         case TokenKind.KeywordSpawn => spawnExpr()
         case TokenKind.KeywordPar => parYieldExpr()
@@ -3124,12 +3121,12 @@ object Parser2 {
       close(mark, TreeKind.Expr.JvmConstructor)
     }
 
-    private def staticExpr()(implicit s: State): Mark.Closed = {
+    private def globalExpr()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
-      assert(at(TokenKind.KeywordStaticUppercase))
+      assert(at(TokenKind.KeywordGlobal))
       val mark = open()
-      expect(TokenKind.KeywordStaticUppercase)
-      close(mark, TreeKind.Expr.Static)
+      expect(TokenKind.KeywordGlobal)
+      close(mark, TreeKind.Expr.Global)
     }
 
     private def selectExpr()(implicit s: State): Mark.Closed = {
@@ -3801,9 +3798,8 @@ object Parser2 {
         case TokenKind.KeywordNot
              | TokenKind.Tilde
              | TokenKind.KeywordRvnot => unaryType()
-        // TODO: Static is used as a type name in Prelude.flix. That requires special handling here.
-        // If this rule is removed, remove KeywordStaticUppercase from FIRST_TYPE too.
-        case TokenKind.KeywordStaticUppercase => nameUnqualified(Set(TokenKind.KeywordStaticUppercase))
+        // `Global` is a keyword: it is the global region as an expression, and the type of that region here.
+        case TokenKind.KeywordGlobal => nameUnqualified(Set(TokenKind.KeywordGlobal))
         case t =>
           val mark = open()
           val error = UnexpectedToken(expected = NamedTokenSet.Type, actual = Some(t), loc = currentSourceLocation())

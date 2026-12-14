@@ -648,8 +648,8 @@ object Desugar {
 
     case e: WeededAst.Expr.JvmExpr => visitJvmExpr(e)
 
-    case WeededAst.Expr.Static(loc) =>
-      DesugaredAst.Expr.Cst(Constant.Static, loc)
+    case WeededAst.Expr.Global(loc) =>
+      DesugaredAst.Expr.Cst(Constant.Global, loc)
 
     case e: WeededAst.Expr.ChannelExpr => visitChannelExpr(e)
 
