@@ -3,30 +3,21 @@ import java.lang.IndexOutOfBoundsException
 import java.lang.RuntimeException
 
 ///
-/// The region of global lifetime.
-///
-/// A type alias for `IO` used while we transition to a proper `Global` region.
-///
-pub type alias Global = IO
-
-///
-/// Static is the former name of the `Global` region.
+/// Static is the former name of the built-in `Global` region, the region of global lifetime.
 ///
 pub type alias Static = Global
 
 ///
 /// The effect of reading from the region `r`.
 ///
-/// A type alias for `r` used while we transition to a proper `Read` effect.
-///
-pub type alias Read[r: Region] = r
+@Unhandleable
+pub eff Read[r: Region]
 
 ///
-/// The effect of writing to the region `r`.
+/// The effect of writing to the region `r`. Allocating in `r` is a write.
 ///
-/// A type alias for `r` used while we transition to a proper `Write` effect.
-///
-pub type alias Write[r: Region] = r
+@Unhandleable
+pub eff Write[r: Region]
 
 ///
 /// Type of proxies that carry type information where a witness is not available.
@@ -52,23 +43,17 @@ pub enum ProxyBool[_: Bool] {
 ///
 /// Effect for operations on channels in the global region.
 ///
-/// The `Chan` effect is unhandleable: it cannot be handled with `run-with`.
-///
 @Unhandleable
 pub eff Chan
 
 ///
 /// Effect for actions not described by any other effect.
 ///
-/// The `IO` effect is unhandleable: it cannot be handled with `run-with`.
-///
 @Unhandleable
 pub eff IO
 
 ///
 /// Effect for non-deterministic actions.
-///
-/// The `NonDet` effect is unhandleable: it cannot be handled with `run-with`.
 ///
 @Unhandleable
 pub eff NonDet

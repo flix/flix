@@ -55,9 +55,9 @@ private[monomorph2] object MonomorphHelpers {
     case other => other
   }
 
-  /** Rewrites every `Region` constant and every heap effect, i.e. `Read[r]` and `Write[r]`, in `t` to `IO`. */
+  /** Rewrites every `Region` constant in `t` to `Global` and every heap effect, i.e. `Read[r]` and `Write[r]`, to `IO`. */
   private[monomorph2] def rewriteRegionToIO(t: Type): Type = t match {
-    case Type.Cst(TypeConstructor.Region(_), loc) => Type.Cst(TypeConstructor.Effect(Symbol.IO, Kind.Eff), loc)
+    case Type.Cst(TypeConstructor.Region(_), loc) => Type.Cst(TypeConstructor.Global, loc)
     case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), loc), _, _) if Symbol.isHeapEff(sym) => Type.Cst(TypeConstructor.Effect(Symbol.IO, Kind.Eff), loc)
     case Type.Cst(_, _)                           => t
     case Type.Var(_, _)                           => t
