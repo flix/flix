@@ -120,14 +120,20 @@ object EntryPoints {
     * An entry point must have a concrete effect, so every remaining effect variable is set to Pure,
     * the smallest solution. This is sound since the variables are only bounded from below, and it
     * matches how the Monomorpher defaults the effect variables left in the body.
+    *
+    * The effect of the body of _f may also contain heap effects of the global region, e.g.
+    * `Read[Global]` if exp reads a reference in `Static`. An entry point cannot have a heap effect,
+    * but the shell must be able to evaluate such an expression, so every heap effect is replaced by
+    * `IO`. This matches how the Monomorpher erases the heap effects.
     */
   private def rewriteShellEntryPoint(oldShell: TypedAst.Def): TypedAst.Def = {
     val exp = oldShell.exp.asInstanceOf[TypedAst.Expr.LocalDef]
-    // The effect of main is the effect of the body of _f, i.e. println(exp), with the slack variables set to Pure.
-    val eff = exp.exp1.eff.map {
+    // The effect of main is the effect of the body of _f, i.e. println(exp), with the slack variables set to Pure
+    // and the heap effects replaced by IO.
+    val eff = Type.eraseHeapEffects(exp.exp1.eff.map {
       case tvar if tvar.kind == Kind.Eff => Type.Pure
       case tvar => tvar
-    }
+    })
     val spec = oldShell.spec.copy(eff = eff)
     // Substitute checked_ecast(()) for the contents of _f
     // Namely, println(exp)
