@@ -80,28 +80,43 @@ object EntryPointError {
   /**
     * Error indicating an unhandled effect in an entry point function.
     *
-    * @param eff the effect.
-    * @param loc the location where the error occurred.
+    * @param eff          the effect.
+    * @param unhandleable `true` if `eff` is marked `@Unhandleable`, as `Read[Global]` is.
+    * @param loc          the location where the error occurred.
     */
-  case class IllegalEntryPointEffect(eff: Type, loc: SourceLocation) extends EntryPointError {
+  case class IllegalEntryPointEffect(eff: Type, unhandleable: Boolean, loc: SourceLocation) extends EntryPointError {
     def code: ErrorCode = ErrorCode.E0958
 
     def summary: String = s"Unhandled effect: '${Pretty.tpe(eff).plain}'."
 
     def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
       import fmt.*
+      // An unhandleable effect cannot be handled, so the advice to handle it would be wrong.
+      val explanation = if (unhandleable) {
+        s"""'${Pretty.tpe(eff).ansi(fmt)}' is marked '@Unhandleable', so it cannot be handled
+           |with 'run-with'.
+           |
+           |To fix this, replace the effect by 'IO' where it arises:
+           |
+           |    unsafe ${Pretty.tpe(eff).plain} as IO { ... }
+           |
+           |Without 'as IO' the block may be pure, and the compiler is free to remove
+           |or duplicate a pure expression.""".stripMargin
+      } else {
+        s"""'${Pretty.tpe(eff).ansi(fmt)}' has no default handler.
+           |
+           |To fix this, either:
+           |
+           |  (a) Handle the effect within the function using 'run-with', or
+           |  (b) Add a default handler for the effect.""".stripMargin
+      }
       s""">> Unhandled effect: '${Pretty.tpe(eff).ansi(fmt)}'.
          |
          |${highlight(loc, "unhandled effect", fmt)}
          |
          |${underline("Explanation:")} Entry point functions (main and tests) can only
          |use primitive effects (like IO) or effects with default handlers. The effect
-         |'${Pretty.tpe(eff).ansi(fmt)}' has no default handler.
-         |
-         |To fix this, either:
-         |
-         |  (a) Handle the effect within the function using 'run-with', or
-         |  (b) Add a default handler for the effect.
+         |$explanation
          |""".stripMargin
     }
   }

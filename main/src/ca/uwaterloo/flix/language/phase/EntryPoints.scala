@@ -200,11 +200,9 @@ object EntryPoints {
     checkNoTypeVariables(defn) match {
       case Some(err) => List(err)
       case None =>
-        List(
-          checkUnitArg(defn),
-          checkUnitReturnType(defn),
+        checkUnitArg(defn).toList :::
+          checkUnitReturnType(defn).toList :::
           checkEffects(defn, Symbol.PrimitiveEffs ++ root.defaultHandlers.map(_.handledSym))
-        ).flatten
     }
 
   /**
@@ -261,24 +259,42 @@ object EntryPoints {
   }
 
   /**
-    * Returns `None` if `defn` has an effect that is a subset of `allowed`.
+    * Returns no errors if `defn` has an effect that is a subset of `allowed`.
     *
-    * Returns `None` if `defn` has a malformed effect.
+    * Returns no errors if `defn` has a malformed effect.
     *
-    * Otherwise returns `Some(err)`. The error names only the effects that are not
+    * Otherwise returns the errors. An error names only the effects that are not
     * in `allowed`, e.g. effect `IO + Ask` against allowed `IO` reports just `Ask`.
+    *
+    * The effects that are marked `@Unhandleable`, e.g. `Read[Global]`, are reported in an error
+    * of their own, because they are fixed in another way: such an effect cannot be handled.
     */
-  private def checkEffects(defn: TypedAst.Def, allowed: SortedSet[Symbol.EffSym]): Option[EntryPointError] = {
+  private def checkEffects(defn: TypedAst.Def, allowed: SortedSet[Symbol.EffSym])(implicit root: TypedAst.Root): List[EntryPointError] = {
     val eff = defn.spec.eff
-    val residual = residualEffects(eff, allowed)
-    if (residual.isEmpty) {
-      // Either `eff` is a subset of `allowed`, or it is malformed - in which case a
-      // previous phase has already reported an error. Either way, report nothing here.
-      None
-    } else {
-      Some(EntryPointError.IllegalEntryPointEffect(toEffType(residual, eff), eff.loc))
+    residualEffects(eff, allowed) match {
+      case CofiniteSet.Set(syms) =>
+        // If `syms` is empty then either `eff` is a subset of `allowed`, or it is malformed - in which
+        // case a previous phase has already reported an error. Either way, nothing is reported here.
+        val (unhandleable, handleable) = syms.partition(isUnhandleable)
+        mkEffectError(handleable, unhandleable = false, eff).toList ::: mkEffectError(unhandleable, unhandleable = true, eff).toList
+      case residual@CofiniteSet.Compl(_) =>
+        List(EntryPointError.IllegalEntryPointEffect(toEffType(residual, eff), unhandleable = false, eff.loc))
     }
   }
+
+  /**
+    * Returns an error for the effects `syms` of the entry point effect `eff`. Returns `None` if `syms` is empty.
+    */
+  private def mkEffectError(syms: SortedSet[Symbol.EffSym], unhandleable: Boolean, eff: Type): Option[EntryPointError] = {
+    if (syms.isEmpty) None
+    else Some(EntryPointError.IllegalEntryPointEffect(toEffType(CofiniteSet.mkSet(syms), eff), unhandleable, eff.loc))
+  }
+
+  /**
+    * Returns `true` if the effect `sym` is marked `@Unhandleable`.
+    */
+  private def isUnhandleable(sym: Symbol.EffSym)(implicit root: TypedAst.Root): Boolean =
+    root.effects.get(sym).exists(_.ann.isUnhandleable)
 
   /**
     * Returns the effects of `tpe` that are not in `allowed` (i.e. `tpe - allowed`).

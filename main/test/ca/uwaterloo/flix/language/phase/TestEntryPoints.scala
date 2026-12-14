@@ -309,6 +309,52 @@ class TestEntryPoints extends AnyFunSuite with TestUtils {
     expectError[EntryPointError.IllegalEntryPointEffect](result)
   }
 
+  test("Test.IllegalEntryPointEffect.Unhandleable.01") {
+    // A heap effect cannot be handled: the error says how to replace it by IO.
+    val input =
+      """
+        |def main(): Unit \ Write[Global] = Ref.put(1, Ref.fresh(Static, 0))
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[EntryPointError.IllegalEntryPointEffect](result)
+    val unhandleable = result._2.collect { case e: EntryPointError.IllegalEntryPointEffect => e.unhandleable }
+    assert(unhandleable == List(true))
+  }
+
+  test("Test.IllegalEntryPointEffect.Unhandleable.02") {
+    val input =
+      """
+        |@Test
+        |def foo(): Unit \ { Read[Global], Write[Global] } = {
+        |    let r = Ref.fresh(Static, 0);
+        |    Ref.put(Ref.get(r) + 1, r)
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[EntryPointError.IllegalEntryPointEffect](result)
+    val unhandleable = result._2.collect { case e: EntryPointError.IllegalEntryPointEffect => e.unhandleable }
+    assert(unhandleable == List(true))
+  }
+
+  test("Test.IllegalEntryPointEffect.Unhandleable.03") {
+    // An effect without a default handler and a heap effect are fixed in different ways: there is an error for each.
+    val input =
+      """
+        |eff Exc {
+        |    pub def raise(): Unit
+        |}
+        |
+        |def main(): Unit \ { Exc, Write[Global] } = {
+        |    Exc.raise();
+        |    Ref.put(1, Ref.fresh(Static, 0))
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[EntryPointError.IllegalEntryPointEffect](result)
+    val unhandleable = result._2.collect { case e: EntryPointError.IllegalEntryPointEffect => e.unhandleable }
+    assert(unhandleable.sorted == List(false, true))
+  }
+
   test("Test.IllegalEntryPointReturnType.Main.01") {
     val input =
       """
