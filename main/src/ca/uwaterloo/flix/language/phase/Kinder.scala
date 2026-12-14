@@ -111,23 +111,17 @@ object Kinder {
     */
   private def visitStruct(struct0: ResolvedAst.Declaration.Struct, root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): KindedAst.Struct = struct0 match {
     case ResolvedAst.Declaration.Struct(doc, ann, mod, sym, tparams0, fields0, loc) =>
-      val isMutable = struct0.mod.isMutable
       // In the case in which the user doesn't supply any type params,
       // the parser will have already notified the user of this error
       // The recovery step here is to simply add a single type param that is never used
-      val tparams1 = if (tparams0.isEmpty && isMutable) {
+      val tparams1 = if (tparams0.isEmpty) {
         val regionTparam = ResolvedAst.TypeParam.Unkinded(Name.Ident("$rc", loc), Symbol.freshUnkindedTypeVarSym(VarText.Absent, loc)(RegionScope.Top, flix), loc)
         List(regionTparam)
       } else {
         tparams0
       }
-      val kenv0 = getStructParamKenv(struct0)
-      val kenv = if (!isMutable) {
-        kenv0
-      } else {
-        // The last type parameter is the region of the struct.
-        visitStructRegionParam(tparams1.last, kenv0)
-      }
+      // The last type parameter is the region of the struct.
+      val kenv = visitStructRegionParam(tparams1.last, getStructParamKenv(struct0))
       val tparams = tparams1.map(visitTypeParam(_, kenv))
       val fields = fields0.map(visitStructField(_, kenv, root))
       val targs = tparams.map(tparam => Type.Var(tparam.sym, tparam.loc.asSynthetic))
@@ -1781,25 +1775,14 @@ object Kinder {
     */
   private def getStructParamKenv(struct0: ResolvedAst.Declaration.Struct): KindEnv = struct0 match {
     case ResolvedAst.Declaration.Struct(_, _, _, _, tparams0, _, _) =>
-      if (!struct0.mod.isMutable) {
-        getKindEnvFromTypeParams(tparams0)
-      } else {
-        // tparams default to zero except for the region param
-        tparams0 match {
-          case tparams@(_ :: _) =>
-            val kenv1 = getKindEnvFromTypeParams(tparams.init)
-            val kenv2 = getKindEnvFromRegion(tparams.last)
-            KindEnv.disjointAppend(kenv1, kenv2)
-          case Nil => KindEnv.empty
-        }
+      // tparams default to zero except for the region param
+      tparams0 match {
+        case tparams@(_ :: _) =>
+          val kenv1 = getKindEnvFromTypeParams(tparams.init)
+          val kenv2 = getKindEnvFromRegion(tparams.last)
+          KindEnv.disjointAppend(kenv1, kenv2)
+        case Nil => KindEnv.empty
       }
-  }
-
-  /**
-    * Return true if the struct has no modifiable fields.
-    */
-  private def isStructMutable(struct0: ResolvedAst.Declaration.Struct): Boolean = struct0 match {
-    case ResolvedAst.Declaration.Struct(_, _, _, _, _, fields0, _) => fields0.exists(_.mod.isMutable)
   }
 
   /**
