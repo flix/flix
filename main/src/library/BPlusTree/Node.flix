@@ -103,6 +103,35 @@ mod BPlusTree.Node {
     }
 
     ///
+    /// Returns `true` if every mapping in the leaf chain that starts at `n1` is also in the
+    /// leaf chain that starts at `n2`. Walks the two leaf chains from left to right in lockstep.
+    ///
+    /// The input nodes must be leaves.
+    ///
+    /// Not thread-safe: Reads the live leaf chains of both inputs.
+    ///
+    pub def isSubmapFromLeaf(
+        i1: Int32,
+        n1: Node[k, v, r1],
+        i2: Int32,
+        n2: Node[k, v, r2]
+    ): Bool \ { Read[r1], Read[r2] } with Order[k], Eq[v] = match (seek(i1, n1), seek(i2, n2)) {
+        case (None, _) => true
+        case (Some(_), None) => false
+        case (Some((j1, m1)), Some((j2, m2))) =>
+            let (k1, v1) = getKeyAndValueAt(j1, m1);
+            let (k2, v2) = getKeyAndValueAt(j2, m2);
+            if (k1 < k2)
+                false
+            else if (k1 > k2)
+                isSubmapFromLeaf(j1, m1, j2 + 1, m2)
+            else if (v1 != v2)
+                false
+            else
+                isSubmapFromLeaf(j1 + 1, m1, j2 + 1, m2)
+    }
+
+    ///
     /// Applies `f` to every mapping in the leaf chain that starts at `n`.
     ///
     /// The input node must be a leaf.
