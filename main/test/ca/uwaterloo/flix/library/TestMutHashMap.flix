@@ -1058,7 +1058,7 @@ mod TestMutHashMap {
         MutHashMap.put(3, "three", m);
         MutHashMap.put(7, "seven", m);
         MutHashMap.put(1, "one", m);
-        let keys = MutHashMap.iteratorKeys(rc, m) |> Iterator.toList;
+        let keys = MutHashMap.toList(m) |> List.map(fst);
         assertEq(expected = 5 :: 3 :: 7 :: 1 :: Nil, keys)
     }
 
@@ -1069,7 +1069,7 @@ mod TestMutHashMap {
         MutHashMap.put(2, "two", m);
         MutHashMap.put(3, "three", m);
         MutHashMap.put(2, "TWO", m);  // Update existing key
-        let result = MutHashMap.iterator(rc, m) |> Iterator.toList;
+        let result = MutHashMap.toList(m);
         // Order should remain 1, 2, 3 even though 2 was updated
         assertEq(expected = (1, "one") :: (2, "TWO") :: (3, "three") :: Nil, result)
     }
@@ -1081,7 +1081,7 @@ mod TestMutHashMap {
         MutHashMap.put(2, "two", m);
         MutHashMap.put(3, "three", m);
         MutHashMap.remove(2, m);  // Remove middle element
-        let keys = MutHashMap.iteratorKeys(rc, m) |> Iterator.toList;
+        let keys = MutHashMap.toList(m) |> List.map(fst);
         assertEq(expected = 1 :: 3 :: Nil, keys)
     }
 
@@ -1117,7 +1117,7 @@ mod TestMutHashMap {
         MutHashMap.put(2, 20, m);
         let result = MutHashMap.map(rc, x -> x / 10, m);
         // Verify insertion order is preserved
-        let keys = MutHashMap.iteratorKeys(rc, result) |> Iterator.toList;
+        let keys = MutHashMap.toList(result) |> List.map(fst);
         assertEq(expected = 3 :: 1 :: 2 :: Nil, keys)
     }
 
@@ -1166,7 +1166,7 @@ mod TestMutHashMap {
         MutHashMap.put(8, 30, m);
         let result = MutHashMap.mapWithKey(rc, (k, v) -> k * v, m);
         // Verify insertion order is preserved
-        let keys = MutHashMap.iteratorKeys(rc, result) |> Iterator.toList;
+        let keys = MutHashMap.toList(result) |> List.map(fst);
         assertEq(expected = 5 :: 2 :: 8 :: Nil, keys);
         assertEq(expected = Some(50), MutHashMap.get(5, result));
         assertEq(expected = Some(40), MutHashMap.get(2, result));
