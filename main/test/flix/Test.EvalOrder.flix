@@ -173,6 +173,21 @@ mod Test.EvalOrder {
         assertEq(expected = -1, next(c) - next(c))
     }
 
+    @Test
+    def testSig05(): Unit \ Assert = region rc {
+        // Each call to the closure writes and then reads.
+        let c = Ref.fresh(rc, 0);
+        let f = () -> { Ref.put(Ref.get(c) + 1, c); Ref.get(c) };
+        assertEq(expected = -1, f() - f())
+    }
+
+    @Test
+    def testSig06(): Unit \ Assert = region rc {
+        // The read is evaluated before the call.
+        let c = Ref.fresh(rc, 0);
+        assertEq(expected = 0, Ref.get(c) - next(c))
+    }
+
     ///
     /// Effect Operations.
     ///
@@ -211,6 +226,18 @@ mod Test.EvalOrder {
             def emit(_, k) = k(next(c))
         };
         assertEq(expected = (0, 1), r)
+    }
+
+    @Test
+    def testOp04(): Unit \ Assert = region rc {
+        // The read is evaluated before the call.
+        let c = Ref.fresh(rc, 0);
+        let r = run {
+            Op.op(Ref.get(c), next(c))
+        } with handler Op {
+            def op(x, y, k) = k((x, y))
+        };
+        assertEq(expected = (0, 0), r)
     }
 
     ///
@@ -256,6 +283,38 @@ mod Test.EvalOrder {
         let c = Ref.fresh(rc, 0);
         let d = new BigDecimal(new BigInteger("${10 + next(c)}"), next(c));
         assertEq(expected = "1.0", d.toString())
+    }
+
+    @Test
+    def testJava05(): Unit \ {Assert, IO} = region rc {
+        // The read is evaluated before the call.
+        let c = Ref.fresh(rc, 0);
+        assertEq(expected = 0, JMath.subtractExact(Ref.get(c), next(c)))
+    }
+
+    ///
+    /// Tuples.
+    ///
+
+    @Test
+    def testTuple01(): Unit \ Assert = region rc {
+        let c = Ref.fresh(rc, 0);
+        assertEq(expected = (0, 1, 2), (next(c), next(c), next(c)))
+    }
+
+    @Test
+    def testTuple02(): Unit \ Assert = region rc {
+        // The first read is evaluated before the call.
+        let c = Ref.fresh(rc, 0);
+        assertEq(expected = (0, 0, 1), (Ref.get(c), next(c), Ref.get(c)))
+    }
+
+    @Test
+    def testTuple03(): Unit \ Assert = region rc {
+        // Each call to the closure writes and then reads.
+        let c = Ref.fresh(rc, 0);
+        let f = () -> { Ref.put(Ref.get(c) + 1, c); Ref.get(c) };
+        assertEq(expected = (1, 2), (f(), f()))
     }
 
     ///
@@ -374,6 +433,34 @@ mod Test.EvalOrder {
 
     }
 
+    ///
+    /// Struct Fields.
+    ///
+
+    mod M {
+
+        use Assert.assertEq
+
+        @Test
+        def testStructGet01(): Unit \ Assert = region rc {
+            // The field is read before the block that writes to it.
+            let m = new M @ rc { v = 0 };
+            assertEq(expected = (0, 1), (m->v, { m->v = 1; m->v }))
+        }
+
+        @Test
+        def testStructGet02(): Unit \ Assert = region rc {
+            // The field is read before the call that writes to it.
+            let m = new M @ rc { v = 0 };
+            assertEq(expected = -1, m->v - inc(m))
+        }
+
+        def inc(m: M[r]): Int32 \ Read[r] + Write[r] =
+            m->v = m->v + 1;
+            m->v
+
+    }
+
     trait Pair[a] {
         pub def pair(x: a, y: a): (a, a)
 
@@ -400,6 +487,10 @@ mod Test.EvalOrder {
         x: Int32,
         y: Int32,
         z: Int32
+    }
+
+    struct M[r] {
+        mut v: Int32
     }
 
     def d2(x: Int32, y: Int32): (Int32, Int32) = (x, y)
