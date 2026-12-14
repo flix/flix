@@ -205,7 +205,7 @@ pub mod Fixpoint3.Interpreter {
     ): Database[r] \ { Read[r], Write[r], IO } =
         let res = MutMap.empty(rc);
         foreach (relSym <- allFullRelSyms(predTrack)) {
-            let innerMap = unsafe Write[Global] as IO { BPlusTree.empty(Static) };
+            let innerMap = unsafe Write[Global] as IO { BPlusTree.empty(Global) };
             let curBoxingInfo = getTypeOf(toId(relSym), typeInfo);
             Array.get(getOrCrash(Map.get((relSym, 0), indexPos)), db)
                 |> BPlusTree.forEach(

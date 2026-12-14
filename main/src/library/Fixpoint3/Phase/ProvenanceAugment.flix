@@ -69,7 +69,7 @@ pub mod Fixpoint3.Phase.ProvenanceAugment {
     /// `[42i64, "someString", Nil, 0, -1]`.
     ///
     def augmentFacts(oldTree: BPlusTree[Vector[Boxed], Boxed, Global]): BPlusTree[Vector[Boxed], Boxed, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
-        let newTree = BPlusTree.emptyWithArity(Static, usedArity());
+        let newTree = BPlusTree.emptyWithArity(Global, usedArity());
         BPlusTree.forEach(
             tuple -> v ->
                 let annotatedVector = tuple ++ Vector#{BoxedInt64(0i64), BoxedInt64(-1i64)};

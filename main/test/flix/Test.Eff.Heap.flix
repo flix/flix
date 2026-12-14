@@ -145,7 +145,7 @@ mod Test.Eff.Heap {
 
     @Test
     def testGlobal01(): Unit \ Assert + IO =
-        let r = unsafe Write[Global] as IO { Ref.fresh(Static, 1) };
+        let r = unsafe Write[Global] as IO { Ref.fresh(Global, 1) };
         unsafe Write[Global] as IO { writeGlobal(42, r) };
         assertEq(expected = 42, unsafe Read[Global] as IO { readGlobal(r) })
 
@@ -158,7 +158,7 @@ mod Test.Eff.Heap {
     @Test
     def testSpawn01(): Unit \ Assert + IO + Chan + NonDet =
         // A spawned thread may write the global region.
-        let r = unsafe Write[Global] as IO { Ref.fresh(Static, 1) };
+        let r = unsafe Write[Global] as IO { Ref.fresh(Global, 1) };
         let (tx, rx) = Channel.buffered(1);
         region rc {
             unsafe Write[Global] as IO {

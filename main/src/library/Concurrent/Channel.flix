@@ -139,7 +139,7 @@ pub mod Concurrent.Channel {
         else {
             let unBuffered = bufferSize == 0;
             let reentrantLock = newLock(fairness());
-            let size = Ref.fresh(Static, 0);
+            let size = Ref.fresh(Global, 0);
             Mpmc.Mpmc(
                 MpmcAdmin.MpmcAdmin(
                     Host.newId(),
@@ -147,11 +147,11 @@ pub mod Concurrent.Channel {
                     unBuffered,
                     if (unBuffered) 1 else bufferSize,
                     size,
-                    MutList.empty(Static),
+                    MutList.empty(Global),
                     newCyclicBarrier(2),
                     newCondition(reentrantLock)
                 ),
-                MutDeque.empty(Static)
+                MutDeque.empty(Global)
             )
         }
     }

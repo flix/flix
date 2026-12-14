@@ -148,7 +148,7 @@ mod Test.Eff.SubEffecting {
     @Test
     def testNonPureBody02(): Unit \ Assert + IO =
         // The body has effect IO; the lambda is widened to IO + Log.
-        let cell = unsafe Write[Global] as IO { Ref.fresh(Static, 0) };
+        let cell = unsafe Write[Global] as IO { Ref.fresh(Global, 0) };
         let r = run {
             requiresIOLog(x -> { unsafe Write[Global] as IO { Ref.put(x, cell) }; x + 1 })
         } with handler Log {
@@ -267,7 +267,7 @@ mod Test.Eff.SubEffecting {
     @Test
     def testMixedEffects01(): Unit \ Assert + IO = unsafe { Read[Global], Write[Global] } as IO {
         // The branches of an if-then-else: a pure lambda and an IO lambda.
-        let cell = Ref.fresh(Static, 0);
+        let cell = Ref.fresh(Global, 0);
         let f = x -> x + 1;
         let g = x -> { Ref.put(x, cell); x };
         let h = if (Ref.get(cell) == 0) f else g;
@@ -277,7 +277,7 @@ mod Test.Eff.SubEffecting {
     @Test
     def testMixedEffects02(): Unit \ Assert + IO = unsafe Write[Global] as IO {
         // The elements of a list.
-        let cell = Ref.fresh(Static, 0);
+        let cell = Ref.fresh(Global, 0);
         let fs = (x -> x + 1) :: (x -> { Ref.put(x, cell); x }) :: Nil;
         assertEq(expected = 3, List.foldLeft((acc, k) -> acc + k(1), 0, fs))
     }
@@ -285,7 +285,7 @@ mod Test.Eff.SubEffecting {
     @Test
     def testMixedEffects03(): Unit \ Assert + IO = unsafe { Read[Global], Write[Global] } as IO {
         // The arms of a match.
-        let cell = Ref.fresh(Static, 0);
+        let cell = Ref.fresh(Global, 0);
         let h = match Ref.get(cell) {
             case 0 => x -> x + 1
             case _ => x -> { Ref.put(x, cell); x }

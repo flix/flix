@@ -402,7 +402,7 @@ object SemanticTokensProvider {
 
       case Constant.RecordEmpty => Iterator(SemanticToken(SemanticTokenType.Type, Nil, loc))
 
-      case Constant.Static => Iterator(SemanticToken(SemanticTokenType.Type, Nil, loc))
+      case Constant.Global => Iterator(SemanticToken(SemanticTokenType.Type, Nil, loc))
     }
 
     case Expr.Lambda(fparam, exp, _, _) =>

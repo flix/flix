@@ -212,7 +212,7 @@ object WeededAst {
 
     case class AmbiguousNew(tpe: Type, region: Option[Expr], fields: List[(Name.Label, Expr)], constructors: List[JvmConstructor], methods: List[JvmMethod], loc: SourceLocation) extends Expr
 
-    case class Static(loc: SourceLocation) extends Expr
+    case class Global(loc: SourceLocation) extends Expr
 
     case class NewChannel(exp: Expr, loc: SourceLocation) extends ChannelExpr
 

@@ -856,11 +856,13 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     expectError[ParseError.TrailingSeparator](result)
   }
 
-  test("ParseError.StaticAsType.01") {
-    // `Static` is a value: the type of the global region is `Global`.
+  test("ParseError.GlobalAsDeclarationName.01") {
+    // `Global` is a keyword: it is the global region and the type of that region, so it cannot name a declaration.
     val input =
       """
-        |def f(_r: Ref[Int32, Static]): Unit = ()
+        |enum Global {
+        |    case A
+        |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError](result)

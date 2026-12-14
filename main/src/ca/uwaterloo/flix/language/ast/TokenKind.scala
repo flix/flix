@@ -91,6 +91,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
       case TokenKind.KeywordForce => "'force'"
       case TokenKind.KeywordForeach => "'foreach'"
       case TokenKind.KeywordFrom => "'from'"
+      case TokenKind.KeywordGlobal => "'Global'"
       case TokenKind.KeywordHandler => "'handler'"
       case TokenKind.KeywordIf => "'if'"
       case TokenKind.KeywordImport => "'import'"
@@ -127,8 +128,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
       case TokenKind.KeywordSelect => "'select'"
       case TokenKind.KeywordSolve => "'solve'"
       case TokenKind.KeywordSpawn => "'spawn'"
-      case TokenKind.KeywordStaticLowercase => "'static'"
-      case TokenKind.KeywordStaticUppercase => "'Static'"
+      case TokenKind.KeywordStatic => "'static'"
       case TokenKind.KeywordStruct => "'struct'"
       case TokenKind.KeywordSuper => "'super'"
       case TokenKind.KeywordThrow => "'throw'"
@@ -311,6 +311,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.KeywordForM => true
     case TokenKind.KeywordForce => true
     case TokenKind.KeywordForeach => true
+    case TokenKind.KeywordGlobal => true
     case TokenKind.KeywordHandler => true
     case TokenKind.KeywordIf => true
     case TokenKind.KeywordImport => true
@@ -332,7 +333,6 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.KeywordSelect => true
     case TokenKind.KeywordSolve => true
     case TokenKind.KeywordSpawn => true
-    case TokenKind.KeywordStaticUppercase => true
     case TokenKind.KeywordSuper => true
     case TokenKind.KeywordTrue => true
     case TokenKind.KeywordTry => true
@@ -428,6 +428,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.HashCurlyL => true
     case TokenKind.HashParenL => true
     case TokenKind.KeywordFalse => true
+    case TokenKind.KeywordGlobal => true
     case TokenKind.KeywordNot => true
     case TokenKind.KeywordRvnot => true
     case TokenKind.KeywordTrue => true
@@ -733,6 +734,8 @@ object TokenKind {
 
   case object KeywordFrom extends TokenKind(Flags.Keyword)
 
+  case object KeywordGlobal extends TokenKind
+
   case object KeywordHandler extends TokenKind(Flags.Keyword)
 
   case object KeywordIf extends TokenKind(Flags.Keyword)
@@ -805,9 +808,7 @@ object TokenKind {
 
   case object KeywordSpawn extends TokenKind(Flags.Keyword)
 
-  case object KeywordStaticLowercase extends TokenKind(Flags.Keyword)
-
-  case object KeywordStaticUppercase extends TokenKind
+  case object KeywordStatic extends TokenKind(Flags.Keyword)
 
   case object KeywordStruct extends TokenKind(Flags.Keyword)
 

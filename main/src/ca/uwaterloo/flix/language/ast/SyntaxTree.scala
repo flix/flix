@@ -276,6 +276,8 @@ object SyntaxTree {
 
       case object GetField extends Expr
 
+      case object Global extends Expr
+
       case object Handler extends Expr
 
       case object Hole extends Expr
@@ -371,8 +373,6 @@ object SyntaxTree {
       case object Spawn extends Expr
 
       case object Statement extends Expr
-
-      case object Static extends Expr
 
       case object StringInterpolation extends Expr
 

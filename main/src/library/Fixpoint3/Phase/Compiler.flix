@@ -107,7 +107,7 @@ pub mod Fixpoint3.Phase.Compiler {
                 match den {
                     case Relational =>
                         let sym = Predicate.headAtomToRelSym(headAtom, Full, predicates);
-                        let newFactsTree = MutMap.getOrElsePut(sym, BPlusTree.emptyWithArity(Static, usedArity()), newFacts);
+                        let newFactsTree = MutMap.getOrElsePut(sym, BPlusTree.emptyWithArity(Global, usedArity()), newFacts);
                         BPlusTree.put(x, Boxed.NoValue, newFactsTree)
                     case Latticenal(bot, leq, lub, _) =>
                         // Remove p(;bot) from the facts
@@ -116,7 +116,7 @@ pub mod Fixpoint3.Phase.Compiler {
                             ()
                         } else {
                             let sym = Predicate.headAtomToRelSym(headAtom, Full, predicates);
-                            let newFactsTree = MutMap.getOrElsePut(sym, BPlusTree.emptyWithArity(Static, usedArity()), newFacts);
+                            let newFactsTree = MutMap.getOrElsePut(sym, BPlusTree.emptyWithArity(Global, usedArity()), newFacts);
                             BPlusTree.putWith(lub, Vector.dropRight(1, x), latVal, newFactsTree)
                         }
                 }
