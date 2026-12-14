@@ -647,13 +647,15 @@ pub mod MutList {
     ///
     /// Appends `m` to `v` i.e. inserts all elements from `m` into the end of `v`.
     ///
-    pub def pushAll(m: m[a], v: MutList[a, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Foldable[m] =
-        Foldable.forEach(x -> MutList.push(x, v), m)
+    pub def pushAll(m: m, v: MutList[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m] where ForEach.Elm[m] ~ a =
+        foreach (x <- m) {
+            push(x, v)
+        }
 
     ///
     /// Appends `m` to `v` i.e. inserts all elements from `m` into the end of `v`.
     ///
-    pub def append(m: m[a], v: MutList[a, r]): Unit \ { Foldable.Aef[m], Read[r], Write[r] } with Foldable[m] =
+    pub def append(m: m, v: MutList[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m] where ForEach.Elm[m] ~ a =
         pushAll(m, v)
 
     ///
@@ -820,9 +822,12 @@ pub mod MutList {
     ///
     /// Applies `f` to all the elements in `v`.
     ///
+    /// Elements that `f` adds to `v` are not visited.
+    ///
     pub def forEach(f: a -> Unit \ ef, v: MutList[a, r]): Unit \ { ef, Read[r] } =
+        let n = v->length;
         def loop(i) = {
-            if (i >= v->length)
+            if (i >= n or i >= v->length)
                 ()
             else {
                 f(Array.get(i, v->values));
@@ -834,9 +839,12 @@ pub mod MutList {
     ///
     /// Applies `f` to all the elements in `v` along with that element's index.
     ///
+    /// Elements that `f` adds to `v` are not visited.
+    ///
     pub def forEachWithIndex(f: (Int32, a) -> Unit \ ef, v: MutList[a, r]): Unit \ { ef, Read[r] } =
+        let n = v->length;
         def loop(i) = {
-            if (i >= v->length)
+            if (i >= n or i >= v->length)
                 ()
             else {
                 f(i, Array.get(i, v->values));
