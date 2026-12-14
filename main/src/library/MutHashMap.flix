@@ -844,23 +844,6 @@ pub mod MutHashMap {
     }
 
     ///
-    /// Returns a new mutable hash map containing all key-value pairs from list `l`.
-    /// If the list contains duplicate keys, the last occurrence wins.
-    ///
-    pub def fromList(rc: Region[r], l: List[(k, v)]): MutHashMap[k, v, r] \ { Read[r], Write[r] } with Eq[k], Hash[k] =
-        let result = empty(rc);
-        List.forEach(match (k, v) -> put(k, v, result), l);
-        result
-
-    ///
-    /// Returns a new mutable hash map containing all key-value pairs from immutable map `m`.
-    ///
-    pub def fromMap(rc: Region[r], m: Map[k, v]): MutHashMap[k, v, r] \ { Read[r], Write[r] } with Order[k], Hash[k] =
-        let result = empty(rc);
-        Map.forEach((k, v) -> put(k, v, result), m);
-        result
-
-    ///
     /// Returns a string formed by joining all keys in `m` with `sep`.
     ///
     pub def joinKeys(sep: String, m: MutHashMap[k, v, r]): String \ Read[r] with ToString[k] =

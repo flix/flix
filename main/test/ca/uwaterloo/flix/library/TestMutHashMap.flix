@@ -323,6 +323,26 @@ mod TestMutHashMap {
         assertEq(expected = Some(30), MutHashMap.get(3, m))
     }
 
+    @Test
+    def putAll07(): Unit \ Assert = region rc {
+        let m = MutHashMap.empty(rc);
+        MutHashMap.putAll(Map#{ 1 => "one", 2 => "two", 3 => "three" }, m);
+        assertEq(expected = 3, MutHashMap.size(m));
+        assertEq(expected = Some("one"), MutHashMap.get(1, m));
+        assertEq(expected = Some("two"), MutHashMap.get(2, m));
+        assertEq(expected = Some("three"), MutHashMap.get(3, m))
+    }
+
+    @Test
+    def putAll08(): Unit \ Assert = region rc {
+        // Duplicate keys - last occurrence wins
+        let m = MutHashMap.empty(rc);
+        MutHashMap.putAll((1, "one") :: (2, "two") :: (1, "ONE") :: Nil, m);
+        assertEq(expected = 2, MutHashMap.size(m));
+        assertEq(expected = Some("ONE"), MutHashMap.get(1, m));
+        assertEq(expected = Some("two"), MutHashMap.get(2, m))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // get                                                                     //
     /////////////////////////////////////////////////////////////////////////////
@@ -1782,66 +1802,6 @@ mod TestMutHashMap {
         MutHashMap.put(1, "one", m);
         let expected = Map#{ 1 => "one" };
         assertEq(expected = expected, MutHashMap.toMap(m))
-    }
-
-    /////////////////////////////////////////////////////////////////////////////
-    // fromMap                                                                 //
-    /////////////////////////////////////////////////////////////////////////////
-
-    @Test
-    def fromMap01(): Unit \ Assert = region rc {
-        let m: Map[Int32, String] = Map.empty();
-        let result = MutHashMap.fromMap(rc, m);
-        assertEq(expected = 0, MutHashMap.size(result))
-    }
-
-    @Test
-    def fromMap02(): Unit \ Assert = region rc {
-        let m = Map#{ 1 => "one", 2 => "two", 3 => "three" };
-        let result = MutHashMap.fromMap(rc, m);
-        assertEq(expected = 3, MutHashMap.size(result));
-        assertEq(expected = Some("one"), MutHashMap.get(1, result));
-        assertEq(expected = Some("two"), MutHashMap.get(2, result));
-        assertEq(expected = Some("three"), MutHashMap.get(3, result))
-    }
-
-    @Test
-    def fromMap03(): Unit \ Assert = region rc {
-        let m = Map#{ 1 => "one" };
-        let result = MutHashMap.fromMap(rc, m);
-        assertEq(expected = 1, MutHashMap.size(result));
-        assertEq(expected = Some("one"), MutHashMap.get(1, result))
-    }
-
-    /////////////////////////////////////////////////////////////////////////////
-    // fromList                                                                //
-    /////////////////////////////////////////////////////////////////////////////
-
-    @Test
-    def fromList01(): Unit \ Assert = region rc {
-        let l: List[(Int32, String)] = Nil;
-        let result = MutHashMap.fromList(rc, l);
-        assertEq(expected = 0, MutHashMap.size(result))
-    }
-
-    @Test
-    def fromList02(): Unit \ Assert = region rc {
-        let l = (1, "one") :: (2, "two") :: (3, "three") :: Nil;
-        let result = MutHashMap.fromList(rc, l);
-        assertEq(expected = 3, MutHashMap.size(result));
-        assertEq(expected = Some("one"), MutHashMap.get(1, result));
-        assertEq(expected = Some("two"), MutHashMap.get(2, result));
-        assertEq(expected = Some("three"), MutHashMap.get(3, result))
-    }
-
-    @Test
-    def fromList03(): Unit \ Assert = region rc {
-        // Duplicate keys - last occurrence wins
-        let l = (1, "one") :: (2, "two") :: (1, "ONE") :: Nil;
-        let result = MutHashMap.fromList(rc, l);
-        assertEq(expected = 2, MutHashMap.size(result));
-        assertEq(expected = Some("ONE"), MutHashMap.get(1, result));
-        assertEq(expected = Some("two"), MutHashMap.get(2, result))
     }
 
     /////////////////////////////////////////////////////////////////////////////
