@@ -230,6 +230,26 @@ pub mod MutDeque {
         expand(d)
 
     ///
+    /// Pushes each element in `m` to the front of `d`, one at a time.
+    ///
+    /// The elements end up in reverse order: the last element of `m` becomes the front of `d`.
+    ///
+    pub def pushFrontAll(m: m, d: MutDeque[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m] where ForEach.Elm[m] ~ a =
+        foreach (x <- m) {
+            pushFront(x, d)
+        }
+
+    ///
+    /// Pushes each element in `m` to the back of `d`, one at a time.
+    ///
+    /// The elements keep their order: the last element of `m` becomes the back of `d`.
+    ///
+    pub def pushBackAll(m: m, d: MutDeque[a, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with ForEach[m] where ForEach.Elm[m] ~ a =
+        foreach (x <- m) {
+            pushBack(x, d)
+        }
+
+    ///
     /// Optionally returns the front element. Does *not* remove it.
     ///
     pub def peekFront(d: MutDeque[a, r]): Option[a] \ Read[r] =
@@ -439,17 +459,19 @@ pub mod MutDeque {
     ///
     /// Apply the effectful function `f` to all the elements in the MutDeque `d`.
     ///
+    /// Elements that `f` pushes to `d` are not visited.
+    ///
     pub def forEach(f: a -> Unit \ ef, d: MutDeque[a, r]): Unit \ { ef, Read[r] } =
-        let c = capacity(d);
+        // Read the array and the indices once: a push by `f` moves the indices and may replace the array.
+        let arr = d->values;
+        let c = Array.length(arr);
+        let b = d->back;
 
         def loop(i) = {
-            if (i == d->back) {
+            if (i == b) {
                 ()
             } else {
-                match Array.nth(i, d->values) {
-                    case Some(x) => f(x)
-                    case None    => bug!("An error occurred in MutDeque.forEach!")
-                };
+                f(Array.get(i, arr));
                 loop((i + 1) `Int32.modulo` c)
             }
         };
@@ -458,6 +480,8 @@ pub mod MutDeque {
     ///
     /// Apply the effectful function `f` to all the elements in the MutDeque `d`
     /// along with that element's index.
+    ///
+    /// Elements that `f` pushes to `d` are not visited.
     ///
     pub def forEachWithIndex(f: (Int32, a) -> Unit \ ef, d: MutDeque[a, r]): Unit \ { ef, Read[r] } = region rc {
         let ix = Ref.fresh(rc, 0);
