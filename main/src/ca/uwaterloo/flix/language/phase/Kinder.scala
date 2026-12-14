@@ -1753,13 +1753,13 @@ object Kinder {
   }
 
   /**
-    * Gets a kind environment from the type param, defaulting to `Kind.Region` if it is unspecified
+    * Gets a kind environment from the region type parameter of a struct, which has the kind `Kind.Region`.
+    *
+    * The kind is `Kind.Region` even if the parameter is declared with another kind: [[visitStructRegionParam]]
+    * reports that, and the struct is then kinded as if the declaration was right.
     */
-  private def getKindEnvFromRegion(tparam0: ResolvedAst.TypeParam): KindEnv = tparam0 match {
-    case ResolvedAst.TypeParam.Kinded(_, sym, kind, _) => KindEnv.singleton(sym -> kind)
-    case ResolvedAst.TypeParam.Unkinded(_, sym, _) => KindEnv.singleton(sym -> Kind.Region)
-    case ResolvedAst.TypeParam.Implicit(_, sym, _) => KindEnv.singleton(sym -> Kind.Region)
-  }
+  private def getKindEnvFromRegion(tparam0: ResolvedAst.TypeParam): KindEnv =
+    KindEnv.singleton(tparam0.sym -> Kind.Region)
 
   /**
     * Gets a kind environment from the spec.
