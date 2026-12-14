@@ -101,6 +101,13 @@ pub mod Identity {
             Functor.map(Identity.Identity, x1)
     }
 
+    instance ForEach[Identity[a]] {
+        type Elm = a
+        pub def forEach(f: a -> Unit \ ef, x: Identity[a]): Unit \ ef =
+            let Identity.Identity(x1) = x;
+            f(x1)
+    }
+
     instance Add[Identity[a]] with Add[a] {
         pub def add(x: Identity[a], y: Identity[a]): Identity[a] =
             let Identity.Identity(x1) = x;
