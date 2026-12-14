@@ -219,8 +219,10 @@ pub mod MutMap {
     ///
     /// Adds all key-value pairs in the collection `kvs` to the mutable map `m`.
     ///
-    pub def putAll(kvs: f[(k, v)], m: MutMap[k, v, r]): Unit \ { Foldable.Aef[f], Read[r], Write[r] } with Order[k], Foldable[f] =
-        Foldable.forEach(match (k, v) -> put(k, v, m), kvs)
+    pub def putAll(kvs: t, m: MutMap[k, v, r]): Unit \ { ForEach.Aef[t], Read[r], Write[r] } with Order[k], ForEach[t] where ForEach.Elm[t] ~ (k, v) =
+        foreach ((k, v) <- kvs) {
+            put(k, v, m)
+        }
 
     ///
     /// Updates the mutable map `m` with the binding `k -> f(v, v1)` if `k -> v1` is in `m`.

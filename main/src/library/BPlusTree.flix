@@ -664,10 +664,12 @@ pub mod BPlusTree {
     ///
     /// Updates the tree `t` with all mappings `k => v` in `kvs`, replacing any existing mappings.
     ///
-    /// Thread-safe.
+    /// Thread-safe if `kvs` is not modified concurrently.
     ///
-    pub def putAll(kvs: f[(k, v)], t: BPlusTree[k, v, r]): Unit \ { Foldable.Aef[f], Read[r], Write[r] } with Order[k], Foldable[f] =
-        Foldable.forEach(match (k, v) -> put(k, v, t), kvs)
+    pub def putAll(kvs: m, t: BPlusTree[k, v, r]): Unit \ { ForEach.Aef[m], Read[r], Write[r] } with Order[k], ForEach[m] where ForEach.Elm[m] ~ (k, v) =
+        foreach ((k, v) <- kvs) {
+            put(k, v, t)
+        }
 
     ///
     /// Applies `f` to all mappings `k => v` in `t`, passing an index as the first argument.

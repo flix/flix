@@ -158,7 +158,7 @@ mod TestMutMap {
     def putAll01(): Unit \ Assert = region rc {
         let m1 = (MutMap.empty(rc): MutMap[Int32, Int32, _]);
         let m2 = (MutMap.empty(rc): MutMap[Int32, Int32, _]);
-        MutMap.putAll(MutMap.toList(m1), m2);
+        MutMap.putAll(m1, m2);
         assertTrue(MutMap.isEmpty(m2))
     }
 
@@ -168,7 +168,7 @@ mod TestMutMap {
         let m2 = MutMap.empty(rc);
         MutMap.put(1, 101, m1);
         MutMap.put(1, 101, m1);
-        MutMap.putAll(MutMap.toList(m1), m2);
+        MutMap.putAll(m1, m2);
         assertTrue(MutMap.sameElements(m1, m2))
     }
 
@@ -178,7 +178,7 @@ mod TestMutMap {
         let m2 = MutMap.empty(rc);
         MutMap.put(1, 10, m1);
         MutMap.put(2, 20, m1);
-        MutMap.putAll(MutMap.toList(m1), m2);
+        MutMap.putAll(m1, m2);
         assertEq(expected = 30, MutMap.foldLeft((acc, v) -> acc + v, 0, m2))
     }
 
@@ -189,7 +189,7 @@ mod TestMutMap {
         MutMap.put(1, 10, m1);
         MutMap.put(2, 20, m1);
         MutMap.put(3, 30, m1);
-        MutMap.putAll(MutMap.toList(m1), m2);
+        MutMap.putAll(m1, m2);
         assertEq(expected = 60, MutMap.foldLeft((acc, v) -> acc + v, 0, m2))
     }
 
@@ -201,7 +201,7 @@ mod TestMutMap {
         MutMap.put("c", 3, m1);
 
         let m2 = MutMap.empty(rc);
-        MutMap.putAll(MutMap.toList(m1), m2);
+        MutMap.putAll(m1, m2);
         assertEq(expected = ("a", 1) :: ("b", 2) :: ("c", 3) :: Nil, MutMap.toList(m2))
     }
 
