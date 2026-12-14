@@ -464,6 +464,63 @@ class TestKinder extends AnyFunSuite with TestUtils {
   }
 
   // ---------------------------------------------------------------------------
+  // --- KindError.IllegalAssocTypeKind ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.IllegalAssocTypeKind.01") {
+    // An associated type cannot be a region.
+    val input =
+      """
+        |trait C[t] {
+        |    type R: Region
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.IllegalAssocTypeKind](result)
+  }
+
+  test("KindError.IllegalAssocTypeKind.02") {
+    // The associated region is used in a heap effect, which is what cannot be checked.
+    val input =
+      """
+        |trait C[t] {
+        |    type R: Region
+        |    pub def get(x: t): Int32 \ Read[C.R[t]]
+        |}
+        |
+        |def f(x: t): Int32 \ Read[C.R[t]] with C[t] = C.get(x)
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.IllegalAssocTypeKind](result)
+  }
+
+  test("KindError.IllegalAssocTypeKind.03") {
+    // The alternative is accepted: an associated effect that the instance defines as a heap effect.
+    val input =
+      """
+        |pub trait C[t] {
+        |    type Aef: Eff
+        |    pub def get(x: t): Int32 \ C.Aef[t]
+        |}
+        |
+        |pub enum Bx[r: Region] {
+        |    case B(Ref[Int32, r])
+        |}
+        |
+        |instance C[Bx[r]] {
+        |    type Aef = Read[r]
+        |    pub def get(x: Bx[r]): Int32 \ Read[r] = match x {
+        |        case Bx.B(y) => Ref.get(y)
+        |    }
+        |}
+        |
+        |pub def f(x: t): Int32 \ C.Aef[t] with C[t] = C.get(x)
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectSuccess(result)
+  }
+
+  // ---------------------------------------------------------------------------
   // --- KindError.IllegalEffectTypeParamKind ---
   // ---------------------------------------------------------------------------
 

@@ -489,6 +489,12 @@ object Kinder {
     */
   private def visitAssocTypeSig(s0: ResolvedAst.Declaration.AssocTypeSig, kenv: KindEnv, root: ResolvedAst.Root)(implicit renv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): KindedAst.AssocTypeSig = s0 match {
     case ResolvedAst.Declaration.AssocTypeSig(doc, mod, sym, tparam0, kind, tpe0, loc) =>
+      // An associated type cannot be a region: a heap effect of it, e.g. `Read[C.R[t]]`, is not an atom
+      // of effect unification when `t` is a type variable. The declared kind is kept, so that the rest
+      // of the program is kinded as written.
+      if (kind == Kind.Region) {
+        sctx.errors.add(KindError.IllegalAssocTypeKind(sym, sym.loc))
+      }
       val tparam = visitTypeParam(tparam0, kenv)
       val tpe = tpe0.map(visitType(_, kind, kenv, root))
       KindedAst.AssocTypeSig(doc, mod, sym, tparam, kind, tpe, loc)
