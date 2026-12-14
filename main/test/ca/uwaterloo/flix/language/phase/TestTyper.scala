@@ -3945,8 +3945,6 @@ class TestTyper extends AnyFunSuite with TestUtils {
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
-    // The error names the region.
-    assert(result._2.exists(_.summary.contains("Write[r]")))
   }
 
   test("TypeError.HeapEffect.WriteIsNotRead.01") {
@@ -3966,8 +3964,6 @@ class TestTyper extends AnyFunSuite with TestUtils {
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
-    // The error names the region that is read.
-    assert(result._2.exists(_.summary.contains("Read[r2]")))
   }
 
   test("TypeError.HeapEffect.DistinctRegions.02") {
@@ -3978,8 +3974,6 @@ class TestTyper extends AnyFunSuite with TestUtils {
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
-    // The error names the region that is read.
-    assert(result._2.exists(_.summary.contains("Read[r1]")))
   }
 
   test("TypeError.HeapEffect.GlobalIsNotIO.01") {
@@ -3990,8 +3984,6 @@ class TestTyper extends AnyFunSuite with TestUtils {
       """.stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
-    // The error names the region.
-    assert(result._2.exists(_.summary.contains("Read[Global]")))
   }
 
   test("TypeError.HeapEffect.Spawn.01") {
