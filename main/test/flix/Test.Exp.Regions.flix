@@ -1450,17 +1450,4 @@ mod Test.Exp.Regions {
         assertEq(expected = 42, Ref.get(r))
     }
 
-    @Test
-    def testStaticRegionType01(): Unit \ Assert + IO = unsafe { Read[Global], Write[Global] } as IO {
-        let r: Ref[Int32, Static] = Ref.fresh(Static, 42);
-        assertEq(expected = 42, Ref.get(r))
-    }
-
-    @Test
-    def testStaticRegionType02(): Unit \ Assert + IO = unsafe Write[Global] as IO {
-        let a: Array[Int32, Static] = Array#{1, 2, 3} @ Static;
-        let b: Array[Int32, Global] = a;
-        assertEq(expected = 3, Array.length(b))
-    }
-
 }

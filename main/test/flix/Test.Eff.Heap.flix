@@ -140,8 +140,7 @@ mod Test.Eff.Heap {
     def readGlobal(r: Ref[Int32, Global]): Int32 \ Read[Global] =
         Ref.get(r)
 
-    /// `Static` is another name for `Global`.
-    def writeGlobal(x: Int32, r: Ref[Int32, Static]): Unit \ Write[Global] =
+    def writeGlobal(x: Int32, r: Ref[Int32, Global]): Unit \ Write[Global] =
         Ref.put(x, r)
 
     @Test

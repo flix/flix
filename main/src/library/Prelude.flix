@@ -3,11 +3,6 @@ import java.lang.IndexOutOfBoundsException
 import java.lang.RuntimeException
 
 ///
-/// Static is the former name of the built-in `Global` region, the region of global lifetime.
-///
-pub type alias Static = Global
-
-///
 /// The effect of reading from the region `r`.
 ///
 @Unhandleable
