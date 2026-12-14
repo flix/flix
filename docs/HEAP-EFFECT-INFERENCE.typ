@@ -524,10 +524,30 @@ with `h(b)` for a `b` of type `Ref[Int32, rc]`, the call adds the type equation
 `Ref[t, x] ~ Ref[Int32, c]`, step 1 gives `x ↦ c`, and the block is solved as in the first example.
 A type annotation on `a` that names the region does the same.
 
-= Left to follow-ups
+= Errors
 
-- A signature whose region variable occurs only in effects, such as `def f(): Unit \ Read[r]`, is
-  accepted. Every call of it is rejected, because nothing determines `r` at the call. The check
-  that rejects the signature itself, `KindError.UninferrableRegion`, is not raised yet.
-- Effect provenance treats a heap effect as a constant without its region, so an effect error
-  names `Write`, not `Write[r]`.
+#figure(
+  table(
+    columns: (auto, auto, 1fr),
+    align: left,
+    rule,
+    table.header[*Error*][*Raised by*][*When*],
+    rule,
+    [`UnexpectedRegionAsEffect`], [`Kinder`], [A region is used as an effect, as in `\ r`.],
+    [`UnexpectedEffectAsRegion`], [`Kinder`], [An effect is used as a region.],
+    [`UninferrableRegion`], [`Kinder`], [A region variable of a signature occurs only in effects.],
+    thin,
+    [`UnpinnedRegion`], [`solveAll`], [A block is still deferred at the fixed point.],
+    rule,
+  ),
+  caption: [The errors that are specific to heap effects.],
+) <tab-errors>
+
+`UninferrableRegion` is `UnpinnedRegion` moved to the declaration. In `def f(): Unit \ Read[r]` no
+call could fix `r`, so every call would be rejected. A region is fixed by a type: a region variable
+of a signature must occur in the type of a parameter or in the return type, outside effects.
+
+Any other conflict is an ordinary effect error, such as an effect that a signature does not declare.
+`EffectProvenance` explains it, and it identifies a heap effect by its effect symbol and its region,
+as step 3 does. An error therefore names `Write[r]`, not `Write`, and tells `Read[r1]` and `Read[r2]`
+apart.
