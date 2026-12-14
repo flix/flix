@@ -522,6 +522,37 @@ mod TestResult {
     }
 
     /////////////////////////////////////////////////////////////////////////////
+    // ForEach instance                                                        //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def forEachInstance01(): Unit \ Assert = region rc {
+        let ri = Ref.fresh(rc, 21);
+        foreach (x <- (Ok(42): Result[String, Int32])) {
+            Ref.put(x, ri)
+        };
+        assertEq(expected = 42, Ref.get(ri))
+    }
+
+    @Test
+    def forEachInstance02(): Unit \ Assert = region rc {
+        let ri = Ref.fresh(rc, 21);
+        foreach (x <- (Err("e"): Result[String, Int32])) {
+            Ref.put(x, ri)
+        };
+        assertEq(expected = 21, Ref.get(ri))
+    }
+
+    @Test
+    def forEachInstance03(): Unit \ Assert = region rc {
+        let l = MutList.empty(rc);
+        MutList.pushAll((Ok(1): Result[String, Int32]), l);
+        MutList.pushAll((Err("e"): Result[String, Int32]), l);
+        MutList.pushAll((Ok(2): Result[String, Int32]), l);
+        assertEq(expected = 1 :: 2 :: Nil, MutList.toList(l))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
     // ap                                                                      //
     /////////////////////////////////////////////////////////////////////////////
     @Test
