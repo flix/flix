@@ -438,7 +438,7 @@ object DocAst {
 
     case object Pure extends Atom
 
-    /** Represents the union of IO and all regions. */
+    /** Represents an effect of primitive effects only, such as IO. */
     case object Impure extends Atom
 
     /** Represents Impure and all algebraic effect. */
