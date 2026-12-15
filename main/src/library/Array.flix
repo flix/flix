@@ -1229,7 +1229,7 @@ pub mod Array {
     /// Returns the first non-None result of applying the partial function `f` to each element of `a`
     /// going from left to right.
     ///
-    /// Returns `None` if every element of `xs` is `None`.
+    /// Returns `None` if every element of `a` produces `None`.
     ///
     pub def findMapLeft(f: a -> Option[b] \ ef, a: Array[a, r]): Option[b] \ { ef, Read[r] } =
         let len = length(a);
@@ -1249,7 +1249,7 @@ pub mod Array {
     /// Returns the first non-None result of applying the partial function `f` to each element of `a`
     /// going from right to left.
     ///
-    /// Returns `None` if every element of `xs` is `None`.
+    /// Returns `None` if every element of `a` produces `None`.
     ///
     pub def findMapRight(f: a -> Option[b] \ ef, a: Array[a, r]): Option[b] \ { ef, Read[r] } =
         let len = length(a);
