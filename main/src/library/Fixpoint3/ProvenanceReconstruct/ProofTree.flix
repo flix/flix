@@ -11,7 +11,7 @@ pub mod Fixpoint3.ProvenanceReconstruct.ProofTree {
     use Fixpoint3.ProvenanceReconstruct.ProofTree
 
     /// Returns a string representation of the proof tree `p`, indented by `indentChild` spaces.
-    pub def toString(p: ProofTree[r], indentChild: Int32): String \ r = match p {
+    pub def toString(p: ProofTree[r], indentChild: Int32): String \ Read[r] = match p {
         case EDB(pred, fact) =>
             let indentCur = String.repeat(indentChild, " ");
             let factString = Vector.join(", ", fact);

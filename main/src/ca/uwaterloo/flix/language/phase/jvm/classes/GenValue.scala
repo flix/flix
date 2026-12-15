@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Volatility.NotVolatile
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, InstanceField, StaticConstructorMethod, StaticField, mkClass}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{DevFlixRuntime, mkDesc}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, JvmClass, Mangle}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -31,7 +31,7 @@ object GenValue {
   /** The JVM class descriptor for the generated `Value` class. */
   val Desc: ClassDesc = mkDesc(DevFlixRuntime, Mangle.mkClassName("Value"))
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = mkClass(this.Desc, IsFinal, interfaces = List(GenResult.Desc))
 
     // The fields of all erased types, only one will be relevant

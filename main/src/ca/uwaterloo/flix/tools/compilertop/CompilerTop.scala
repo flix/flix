@@ -57,6 +57,9 @@ object CompilerTop {
   /** Floor on the table's data-row budget. */
   private val MinTableRows: Int = 8
 
+  /** The exit code when the user quits before compilation has finished: the code a shell reports for Ctrl-C. */
+  private val QuitExitCode: Int = 130
+
 }
 
 /**
@@ -142,8 +145,8 @@ final class CompilerTop(flix: Flix, profiler: Profiler) {
 
   /**
     * Terminal attributes captured before entering raw mode in [[start]].
-    * Restored by [[stop]] so the user's shell isn't left with line buffering
-    * and echo disabled if anything goes wrong further down the teardown.
+    * Restored by [[restoreTerminal]] so the user's shell isn't left with line
+    * buffering and echo disabled.
     */
   private var savedAttrs: Attributes = _
 
@@ -219,9 +222,9 @@ final class CompilerTop(flix: Flix, profiler: Profiler) {
     *   - Esc (`27`) → return to the defs view (no-op if already there). `27`
     *     also prefixes the arrow sequences, so a follow-up read disambiguates a
     *     bare Esc from `↑` / `↓` (an Alt+key combo is treated as a bare Esc).
-    *   - `q` / `Q` / Ctrl-C / EOF → if compilation has completed, signal
-    *     [[stop]] to finish teardown; otherwise ignored (pressing `q`
-    *     mid-compile must not abort the build).
+    *   - `q` / `Q` / Ctrl-C → if compilation has completed, signal [[stop]]
+    *     to finish teardown; otherwise abandon the compilation (see [[quit]]).
+    *   - EOF → as `q` once compilation has completed; ignored before that.
     *   - Any other key is ignored.
     */
   private def inputLoop(): Unit = {
@@ -233,11 +236,12 @@ final class CompilerTop(flix: Flix, profiler: Profiler) {
         catch { case _: InterruptedException => return; case _: Throwable => -1 }
       c match {
         case -2 => // timeout — loop and re-check `running`
-        case -1 | 3 | 'q' | 'Q' =>
-          if (completed.get()) {
-            quitLatch.countDown()
-            return
-          }
+        case -1 | 3 | 'q' | 'Q' if completed.get() =>
+          quitLatch.countDown()
+          return
+        case 3 | 'q' | 'Q' =>
+          quit()
+          return
         case 9 => // Tab — cycle the table; from help, land on the defs table.
           view.updateAndGet(v => if (v == View.Help) View.Defs else v.toggledTable)
           scrollOffset.set(0)
@@ -310,6 +314,24 @@ final class CompilerTop(flix: Flix, profiler: Profiler) {
     if (!running.compareAndSet(true, false)) return
     if (thread != null) thread.join()
     if (inputThread != null) inputThread.join()
+    restoreTerminal()
+  }
+
+  /**
+    * Abandons the compilation: tears the renderer down and exits with [[QuitExitCode]].
+    *
+    * Runs on the input thread while the compiler is still working. The input
+    * thread cannot make the compiler return, so quitting means ending the process.
+    */
+  private def quit(): Unit = {
+    if (!running.compareAndSet(true, false)) return
+    if (thread != null) thread.join()
+    restoreTerminal()
+    System.exit(QuitExitCode)
+  }
+
+  /** Restores the terminal attributes saved by [[start]], clears the screen, and closes the terminal. */
+  private def restoreTerminal(): Unit = {
     if (terminal != null && savedAttrs != null) {
       try terminal.setAttributes(savedAttrs) catch { case _: Throwable => () }
     }

@@ -46,13 +46,10 @@ object GenAnonymousClasses {
 
   /** Returns the generated classes of `objs`. */
   def gen(objs: List[AnonClass])(implicit root: Root, flix: Flix): List[JvmClass] = {
-    for (obj <- objs) yield {
-      val className = desc(obj.sym)
-      JvmClass(className, genByteCode(className, obj))
-    }
+    for (obj <- objs) yield genClass(desc(obj.sym), obj)
   }
 
-  private def genByteCode(className: ClassDesc, obj: AnonClass)(implicit root: Root, flix: Flix): Array[Byte] = {
+  private def genClass(className: ClassDesc, obj: AnonClass)(implicit root: Root, flix: Flix): JvmClass = {
     val superClass = if (obj.clazz.isInterface)
       JavaClasses.Object
     else

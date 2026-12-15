@@ -12,7 +12,7 @@ mod Test.EvalOrder {
     /// The value returned by the n-th call is `n - 1`, hence the values
     /// returned by `next` reveal the order in which the calls were evaluated.
     ///
-    def next(c: Ref[Int32, r]): Int32 \ r =
+    def next(c: Ref[Int32, r]): Int32 \ Read[r] + Write[r] =
         let n = Ref.get(c);
         Ref.put(n + 1, c);
         n
@@ -173,6 +173,21 @@ mod Test.EvalOrder {
         assertEq(expected = -1, next(c) - next(c))
     }
 
+    @Test
+    def testSig05(): Unit \ Assert = region rc {
+        // Each call to the closure writes and then reads.
+        let c = Ref.fresh(rc, 0);
+        let f = () -> { Ref.put(Ref.get(c) + 1, c); Ref.get(c) };
+        assertEq(expected = -1, f() - f())
+    }
+
+    @Test
+    def testSig06(): Unit \ Assert = region rc {
+        // The read is evaluated before the call.
+        let c = Ref.fresh(rc, 0);
+        assertEq(expected = 0, Ref.get(c) - next(c))
+    }
+
     ///
     /// Effect Operations.
     ///
@@ -211,6 +226,18 @@ mod Test.EvalOrder {
             def emit(_, k) = k(next(c))
         };
         assertEq(expected = (0, 1), r)
+    }
+
+    @Test
+    def testOp04(): Unit \ Assert = region rc {
+        // The read is evaluated before the call.
+        let c = Ref.fresh(rc, 0);
+        let r = run {
+            Op.op(Ref.get(c), next(c))
+        } with handler Op {
+            def op(x, y, k) = k((x, y))
+        };
+        assertEq(expected = (0, 0), r)
     }
 
     ///
@@ -258,6 +285,38 @@ mod Test.EvalOrder {
         assertEq(expected = "1.0", d.toString())
     }
 
+    @Test
+    def testJava05(): Unit \ {Assert, IO} = region rc {
+        // The read is evaluated before the call.
+        let c = Ref.fresh(rc, 0);
+        assertEq(expected = 0, JMath.subtractExact(Ref.get(c), next(c)))
+    }
+
+    ///
+    /// Tuples.
+    ///
+
+    @Test
+    def testTuple01(): Unit \ Assert = region rc {
+        let c = Ref.fresh(rc, 0);
+        assertEq(expected = (0, 1, 2), (next(c), next(c), next(c)))
+    }
+
+    @Test
+    def testTuple02(): Unit \ Assert = region rc {
+        // The first read is evaluated before the call.
+        let c = Ref.fresh(rc, 0);
+        assertEq(expected = (0, 0, 1), (Ref.get(c), next(c), Ref.get(c)))
+    }
+
+    @Test
+    def testTuple03(): Unit \ Assert = region rc {
+        // Each call to the closure writes and then reads.
+        let c = Ref.fresh(rc, 0);
+        let f = () -> { Ref.put(Ref.get(c) + 1, c); Ref.get(c) };
+        assertEq(expected = (1, 2), (f(), f()))
+    }
+
     ///
     /// Tags.
     ///
@@ -266,6 +325,80 @@ mod Test.EvalOrder {
     def testTag01(): Unit \ Assert = region rc {
         let c = Ref.fresh(rc, 0);
         assertEq(expected = E.Tag(0, 1), E.Tag(next(c), next(c)))
+    }
+
+    ///
+    /// Array Literals.
+    ///
+
+    @Test
+    def testArrayLit01(): Unit \ Assert = region rc {
+        let c = Ref.fresh(rc, 0);
+        let a = Array#{next(c), next(c), next(c)} @ rc;
+        assertEq(expected = 0 :: 1 :: 2 :: Nil, Array.toList(a))
+    }
+
+    @Test
+    def testArrayLit02(): Unit \ Assert = region rc {
+        // The region expression is evaluated before the elements.
+        let c = Ref.fresh(rc, 0);
+        let r = Ref.fresh(rc, -1);
+        let a = Array#{next(c), next(c)} @ { Ref.put(next(c), r); rc };
+        assertEq(expected = 1 :: 2 :: Nil, Array.toList(a));
+        assertEq(expected = 0, Ref.get(r))
+    }
+
+    @Test
+    def testArrayLit03(): Unit \ Assert = region rc {
+        // The region expression uses an effect operation.
+        let log = Ref.fresh(rc, Nil);
+        let l = run {
+            let a = Array#{Emit.emit(2), Emit.emit(3)} @ { discard Emit.emit(1); rc };
+            Array.toList(a)
+        } with handler Emit {
+            def emit(x, k) = {
+                Ref.put(x :: Ref.get(log), log);
+                k(x)
+            }
+        };
+        assertEq(expected = 2 :: 3 :: Nil, l);
+        assertEq(expected = 1 :: 2 :: 3 :: Nil, List.reverse(Ref.get(log)))
+    }
+
+    ///
+    /// New Arrays.
+    ///
+
+    @Test
+    def testArrayNew01(): Unit \ Assert = region rc {
+        let c = Ref.fresh(rc, 0);
+        let a = %%ARRAY_NEW%%(rc, 10 + next(c), 2 + next(c));
+        assertEq(expected = 10 :: 10 :: 10 :: Nil, Array.toList(a))
+    }
+
+    @Test
+    def testArrayNew02(): Unit \ Assert = region rc {
+        // The region expression is evaluated before the other arguments.
+        let c = Ref.fresh(rc, 0);
+        let r = Ref.fresh(rc, -1);
+        let a = %%ARRAY_NEW%%({ Ref.put(next(c), r); rc }, 10 + next(c), next(c));
+        assertEq(expected = 11 :: 11 :: Nil, Array.toList(a));
+        assertEq(expected = 0, Ref.get(r))
+    }
+
+    ///
+    /// Array Slices.
+    ///
+
+    @Test
+    def testArraySlice01(): Unit \ Assert = region rc {
+        // The region expression is evaluated before the other arguments.
+        let c = Ref.fresh(rc, 0);
+        let r = Ref.fresh(rc, -1);
+        let a = Array#{10, 11, 12, 13, 14} @ rc;
+        let s = %%ARRAY_SLICE%%({ Ref.put(next(c), r); rc }, a, next(c), 2 + next(c));
+        assertEq(expected = 11 :: 12 :: 13 :: Nil, Array.toList(s));
+        assertEq(expected = 0, Ref.get(r))
     }
 
     ///
@@ -300,6 +433,34 @@ mod Test.EvalOrder {
 
     }
 
+    ///
+    /// Struct Fields.
+    ///
+
+    mod M {
+
+        use Assert.assertEq
+
+        @Test
+        def testStructGet01(): Unit \ Assert = region rc {
+            // The field is read before the block that writes to it.
+            let m = new M @ rc { v = 0 };
+            assertEq(expected = (0, 1), (m->v, { m->v = 1; m->v }))
+        }
+
+        @Test
+        def testStructGet02(): Unit \ Assert = region rc {
+            // The field is read before the call that writes to it.
+            let m = new M @ rc { v = 0 };
+            assertEq(expected = -1, m->v - inc(m))
+        }
+
+        def inc(m: M[r]): Int32 \ Read[r] + Write[r] =
+            m->v = m->v + 1;
+            m->v
+
+    }
+
     trait Pair[a] {
         pub def pair(x: a, y: a): (a, a)
 
@@ -328,6 +489,10 @@ mod Test.EvalOrder {
         z: Int32
     }
 
+    struct M[r] {
+        mut v: Int32
+    }
+
     def d2(x: Int32, y: Int32): (Int32, Int32) = (x, y)
 
     def d3(x: Int32, y: Int32, z: Int32): (Int32, Int32, Int32) = (x, y, z)
@@ -336,7 +501,7 @@ mod Test.EvalOrder {
 
     def named(x: {x = Int32}, y: {y = Int32}): (Int32, Int32) = (x#x, y#y)
 
-    def effectful(c: Ref[Int32, r], x: Int32, y: Int32): (Int32, Int32, Int32) \ r = (x, y, next(c))
+    def effectful(c: Ref[Int32, r], x: Int32, y: Int32): (Int32, Int32, Int32) \ Read[r] + Write[r] = (x, y, next(c))
 
     def flip(x: Int32, y: Int32): (Int32, Int32) = (y, x)
 
@@ -344,30 +509,30 @@ mod Test.EvalOrder {
 
     def twice(x: Int32, y: Int32): (Int32, Int32, Int32, Int32) = (y, x, y, x)
 
-    def mk(c: Ref[Int32, r]): (Int32 -> (Int32, Int32)) \ r =
+    def mk(c: Ref[Int32, r]): (Int32 -> (Int32, Int32)) \ Read[r] + Write[r] =
         let n = next(c);
         x -> (n, x)
 
-    def mk2(c: Ref[Int32, r]): (Int32 -> (Int32 -> (Int32, Int32, Int32, Int32)) \ r) \ r =
+    def mk2(c: Ref[Int32, r]): (Int32 -> (Int32 -> (Int32, Int32, Int32, Int32)) \ Read[r] + Write[r]) \ Read[r] + Write[r] =
         let n = next(c);
         x -> {
             let m = next(c);
             y -> (n, x, m, y)
         }
 
-    def ho(f: (Int32, Int32) -> (Int32, Int32), c: Ref[Int32, r]): (Int32, Int32) \ r =
+    def ho(f: (Int32, Int32) -> (Int32, Int32), c: Ref[Int32, r]): (Int32, Int32) \ Read[r] + Write[r] =
         f(next(c), next(c))
 
     def constrained(f: Unit -> a \ ef): (a, a) \ ef with Pair[a] =
         Pair.pair(f(), f())
 
-    def selfTail(c: Ref[Int32, r], i: Int32, x: Int32, y: Int32): (Int32, Int32) \ r =
+    def selfTail(c: Ref[Int32, r], i: Int32, x: Int32, y: Int32): (Int32, Int32) \ Read[r] + Write[r] =
         if (i == 0) (x, y) else selfTail(c, i - 1, next(c), next(c))
 
-    def otherTail(c: Ref[Int32, r]): (Int32, Int32, Int32) \ r =
+    def otherTail(c: Ref[Int32, r]): (Int32, Int32, Int32) \ Read[r] + Write[r] =
         d3(next(c), next(c), next(c))
 
-    def recv(c: Ref[Int32, r]): String \ r =
+    def recv(c: Ref[Int32, r]): String \ Read[r] + Write[r] =
         let n = next(c);
         "abcdef${n}"
 

@@ -85,7 +85,7 @@ pub mod RedBlackTree {
 
     instance Iterable[RedBlackTree[k, v]] {
         type Elm = (k, v)
-        pub def iterator(rc: Region[r], t: RedBlackTree[k, v]): Iterator[(k, v), r, r] \ r =
+        pub def iterator(rc: Region[r], t: RedBlackTree[k, v]): Iterator[(k, v), { Read[r], Write[r] }, r] \ Write[r] =
             RedBlackTree.iterator(rc, t)
     }
 
@@ -1056,7 +1056,7 @@ pub mod RedBlackTree {
     ///
     /// Returns an iterator over `t`.
     ///
-    pub def iterator(rc: Region[r], t: RedBlackTree[k, v]): Iterator[(k, v), r, r] \ r =
+    pub def iterator(rc: Region[r], t: RedBlackTree[k, v]): Iterator[(k, v), { Read[r], Write[r] }, r] \ Write[r] =
         let stack1 = leftmost(t, Nil);
         let state = Ref.fresh(rc, stack1);
         let next = () -> match Ref.get(state) {

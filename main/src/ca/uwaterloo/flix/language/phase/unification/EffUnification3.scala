@@ -45,6 +45,9 @@ object EffUnification3 {
     *
     * Note: Treats `Type.Error` as a constant, i.e. only equal to itself. Hence, it is better to drop constraints that contain `Type.Error`.
     *
+    * An equation that the rewrite rules leave with more than `maxVars` variables is too complex
+    * to solve: it is returned as a conflict whose provenance is a timeout.
+    *
     * A subeffect constraint `s ⊑ t` is read in one of two ways:
     *   - strictly, as the equation `t ~ s`, whose solution is the minimal solution of the
     *     constraint (a solution of the equation is always a solution of the constraint), or
@@ -67,8 +70,13 @@ object EffUnification3 {
     * solve these arguments, and apply the resulting substitution to the constraints. For example,
     * `F[a]` and `F[b]` may reach this function only after `a` and `b` have become equal;
     * `F[Int32]` and `F[String]` must be rejected by ordinary type unification beforehand.
+    *
+    * The invariant does not apply to the heap effects `Read` and `Write`, which are identified by
+    * their region argument too. Instead the region argument of every heap effect must be a rigid
+    * variable, a region constant, or the global region. The caller must defer a system in which a
+    * heap effect has a flexible region variable; see [[Type.flexibleHeapEffects]].
     */
-  def unifyAll(eqs0: List[TypeConstraint.Equality], subs0: List[TypeConstraint.SubEff], scope: RegionScope, renv: RigidityEnv)(implicit flix: Flix): Result[Substitution, List[TypeConstraint]] = {
+  def unifyAll(eqs0: List[TypeConstraint.Equality], subs0: List[TypeConstraint.SubEff], scope: RegionScope, renv: RigidityEnv, maxVars: Int)(implicit flix: Flix): Result[Substitution, List[TypeConstraint]] = {
     // Performance: Nothing to do if there are no constraints.
     if (eqs0.isEmpty && subs0.isEmpty) {
       return Result.Ok(Substitution.empty)
@@ -93,7 +101,7 @@ object EffUnification3 {
     if (EnableSmartSubeffecting && scope == RegionScope.Top) {
       try {
         val equations = toEquations(eqs) ::: subs.map(toStrictEquation)
-        val (unsolvedEqns, resultSubst) = SetUnification.solve(equations, flix.options.xsve)
+        val (unsolvedEqns, resultSubst) = SetUnification.solve(equations, flix.options.xsve, maxVars)
         if (unsolvedEqns.isEmpty) {
           // We have found a valid solution without subeffecting. Return it immediately.
           return Result.Ok(fromSetSubst(resultSubst))
@@ -110,7 +118,7 @@ object EffUnification3 {
     try {
       val equations = toEquations(eqs) ::: subs.map(toLaxEquation)
       flix.emitEvent(FlixEvent.SolveEffEquations(equations))
-      val (unsolvedEqns, resultSubst) = SetUnification.solve(equations, flix.options.xsve)
+      val (unsolvedEqns, resultSubst) = SetUnification.solve(equations, flix.options.xsve, maxVars)
       if (unsolvedEqns.isEmpty) {
         Result.Ok(fromSetSubst(resultSubst))
       } else {
@@ -205,11 +213,6 @@ object EffUnification3 {
       SetFormula.mkElemSet(x)
 
     case tpe@Type.Apply(_, _, _) if isSaturatedEffect(tpe) =>
-      val x = m.getForwardIndex(EffAtom.fromType(tpe))
-      if (x < 0) throw InternalCompilerException(s"Unexpected unbound effect: '$tpe'.", tpe.loc)
-      SetFormula.mkElemSet(x)
-
-    case tpe@Type.Cst(TypeConstructor.Region(_), _) =>
       val x = m.getForwardIndex(EffAtom.fromType(tpe))
       if (x < 0) throw InternalCompilerException(s"Unexpected unbound effect: '$tpe'.", tpe.loc)
       SetFormula.mkElemSet(x)

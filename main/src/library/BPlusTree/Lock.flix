@@ -66,18 +66,18 @@ pub mod BPlusTree.Lock {
     /// For a better explanation see Netflix's encounter of a similar problem:
     /// https://netflixtechblog.com/java-21-virtual-threads-dude-wheres-my-lock-3052540e231d?gi=128dba0ad426
     ///
-    pub def yieldBasedOn(lock: Lock[r]): Unit \ r =
+    pub def yieldBasedOn(lock: Lock[r]): Unit \ Write[r] =
         let Lock(l) = lock;
-        unsafe IO as r { l.unlockRead(l.readLock()) }
+        unsafe IO as Write[r] { l.unlockRead(l.readLock()) }
 
     ///
     /// Returns `true` if `lock` is currently held by a thread.
     ///
     /// Only supposed to be used for testing.
     ///
-    pub def isLocked(lock: Lock[r]): Bool \ r =
+    pub def isLocked(lock: Lock[r]): Bool \ Read[r] =
         let Lock(l) = lock;
-        unsafe IO as r { l.isWriteLocked() or l.isReadLocked() }
+        unsafe IO as Read[r] { l.isWriteLocked() or l.isReadLocked() }
 
     ///
     /// Executes `onValid` if `stamp` is still valid on `lock`.
@@ -93,7 +93,7 @@ pub mod BPlusTree.Lock {
         lock: Lock[r],
         onValid: Unit -> a \ ef1,
         onInvalid: Unit -> a \ ef2
-    ): a \ ef1 + ef2 + r =
+    ): a \ { ef1, ef2, Read[r] } =
         if (valid(stamp, lock))
             onValid()
         else
@@ -113,7 +113,7 @@ pub mod BPlusTree.Lock {
         lock: Lock[r],
         onValid: Unit -> a \ ef1,
         onInvalid: Unit -> a \ ef2
-    ): a \ ef1 + ef2 + r =
+    ): a \ { ef1, ef2, Read[r], Write[r] } =
         ifValidElseNoYield(
             stamp,
             lock,
@@ -127,17 +127,17 @@ pub mod BPlusTree.Lock {
     ///
     /// Returns a fresh lock.
     ///
-    pub def mkLock(_: Region[r]): Lock[r] \ r =
-        Lock(unsafe IO as r { new JStampedLock() })
+    pub def mkLock(_: Region[r]): Lock[r] \ Write[r] =
+        Lock(unsafe IO as Write[r] { new JStampedLock() })
 
     /// Attempt to upgrade `stamp` on `lock` to a write-lock on `lock`.
     /// The returned stamp cannot be invalidated if it was valid when issued.
     ///
     /// This operation is non-blocking.
     ///
-    pub def tryConvertToWrite(stamp: Int64, lock: Lock[r]): Int64 \ r =
+    pub def tryConvertToWrite(stamp: Int64, lock: Lock[r]): Int64 \ { Read[r], Write[r] } =
         let Lock(l) = lock;
-        unsafe IO as r { l.tryConvertToWriteLock(stamp) }
+        unsafe IO as { Read[r], Write[r] } { l.tryConvertToWriteLock(stamp) }
 
     ///
     /// Attempts to upgrade `stamp` to a write lock and executes `onWrite`
@@ -154,7 +154,7 @@ pub mod BPlusTree.Lock {
         lock: Lock[r],
         onWrite: Int64 -> a \ ef1,
         onInvalid: Unit -> a \ ef2
-    ): a \ ef1 + ef2 + r =
+    ): a \ { ef1, ef2, Read[r], Write[r] } =
         let writeStamp = tryConvertToWrite(stamp, lock);
         ifValidElse(writeStamp, lock, () -> onWrite(writeStamp), onInvalid)
 
@@ -164,18 +164,18 @@ pub mod BPlusTree.Lock {
     ///
     /// This operation is non-blocking.
     ///
-    pub def tryReadLock(lock: Lock[r]): Int64 \ r =
+    pub def tryReadLock(lock: Lock[r]): Int64 \ Read[r] =
         let Lock(l) = lock;
-        unsafe IO as r { l.tryOptimisticRead() }
+        unsafe IO as Read[r] { l.tryOptimisticRead() }
 
     ///
     /// Unlock `lock` with the issued write-stamp, `stamp`.
     ///
     /// This operation is non-blocking.
     ///
-    pub def unlockWrite(stamp: Int64, lock: Lock[r]): Unit \ r =
+    pub def unlockWrite(stamp: Int64, lock: Lock[r]): Unit \ Write[r] =
         let Lock(l) = lock;
-        unsafe IO as r { l.unlockWrite(stamp) }
+        unsafe IO as Write[r] { l.unlockWrite(stamp) }
 
     ///
     /// Returns true if `stamp` is still valid on `lock`, meaning no thread
@@ -183,16 +183,16 @@ pub mod BPlusTree.Lock {
     ///
     /// This operation is non-blocking.
     ///
-    pub def valid(stamp: Int64, lock: Lock[r]): Bool \ r =
+    pub def valid(stamp: Int64, lock: Lock[r]): Bool \ Read[r] =
         let Lock(l) = lock;
-        unsafe IO as r { l.validate(stamp) }
+        unsafe IO as Read[r] { l.validate(stamp) }
 
     ///
     /// Lock `lock` and returns the stamp.
     ///
     /// This operation is blocking.
     ///
-    pub def writeLock(lock: Lock[r]): Int64 \ r =
+    pub def writeLock(lock: Lock[r]): Int64 \ { Read[r], Write[r] } =
         let Lock(l) = lock;
-        unsafe IO as r { l.writeLock() }
+        unsafe IO as { Read[r], Write[r] } { l.writeLock() }
 }

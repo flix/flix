@@ -7,7 +7,8 @@
 
 package ca.uwaterloo.flix.language.errors
 
-import ca.uwaterloo.flix.language.ast.{Name, SourceLocation, TypedAst}
+import ca.uwaterloo.flix.language.ast.{Name, SourceLocation, TokenKind, TypedAst}
+import ca.uwaterloo.flix.language.errors.ParseError.NamedTokenSet
 import ca.uwaterloo.flix.language.{CompilationMessage, CompilationMessageKind}
 import ca.uwaterloo.flix.util.Formatter
 
@@ -294,41 +295,22 @@ object WeederError {
   }
 
   /**
-    * An error raised to indicate that type parameters are present on an effect operation.
+    * An error raised to indicate a val which has an effect.
     *
     * @param loc the location where the error occurred.
     */
-  case class IllegalOperationTypeParams(loc: SourceLocation) extends WeederError {
-    def code: ErrorCode = ErrorCode.E9245
+  case class IllegalEffectfulVal(loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E4217
 
-    def summary: String = "Unexpected effect operation type parameters."
-
-    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import formatter.*
-      s""">> Unexpected effect operation type parameters.
-         |
-         |${src(loc, "effect operations cannot declare type parameters")}
-         |""".stripMargin
-    }
-  }
-
-  /**
-    * An error raised to indicate an operation which itself has an effect.
-    *
-    * @param loc the location where the error occurred.
-    */
-  case class IllegalEffectfulOperation(loc: SourceLocation) extends WeederError {
-    def code: ErrorCode = ErrorCode.E9356
-
-    def summary: String = "Unexpected effect on operation."
+    def summary: String = "Unexpected effect on val."
 
     def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
       import formatter.*
-      s""">> Unexpected effect on operation.
+      s""">> Unexpected effect on val.
          |
          |${src(loc, "unexpected effect")}
          |
-         |${underline("Explanation:")} Effect operations may not themselves have effects.
+         |${underline("Explanation:")} A val may not have an effect.
          |""".stripMargin
     }
   }
@@ -350,38 +332,6 @@ object WeederError {
          |${src(loc, "empty tuple type")}
          |
          |${underline("Explanation:")} Use '${cyan("Unit")}' instead of an empty tuple type '${red("()")}'.
-         |""".stripMargin
-    }
-  }
-
-  /**
-    * An error raised to indicate an enum using both singleton and multiton syntaxes.
-    *
-    * @param loc the location where the error occurred.
-    */
-  case class IllegalEnum(loc: SourceLocation) extends WeederError {
-    def code: ErrorCode = ErrorCode.E9467
-
-    def summary: String = "Unexpected enum format."
-
-    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import formatter.*
-      s""">> Unexpected enum format.
-         |
-         |${src(loc, "mixed singleton and case syntax")}
-         |
-         |${underline("Explanation:")} Only one enum form may be used.
-         |If you only need one case, use the singleton syntax:
-         |
-         |    enum E(Int32)
-         |
-         |If you need multiple cases, use the case syntax:
-         |
-         |    enum E {
-         |        case C1(Int32)
-         |        case C2(Bool)
-         |    }
-         |
          |""".stripMargin
     }
   }
@@ -678,6 +628,50 @@ object WeederError {
   }
 
   /**
+    * An error raised to indicate a qualified extensible variant pattern.
+    *
+    * @param qname the offending qualified name.
+    */
+  case class IllegalQualifiedExtPattern(qname: Name.QName) extends WeederError {
+    def code: ErrorCode = ErrorCode.E0894
+
+    def summary: String = "Unexpected qualified extensible variant pattern."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Unexpected qualified extensible variant pattern.
+         |
+         |${src(loc, "qualified pattern not allowed")}
+         |
+         |${underline("Explanation:")} Extensible variants cannot be qualified. Use '${cyan("B")}' instead of '${red("A.B")}'.
+         |""".stripMargin
+    }
+
+    def loc: SourceLocation = qname.loc
+  }
+
+  /**
+    * An error raised to indicate an illegal qualified name.
+    *
+    * @param loc the location of the illegal qualified name.
+    */
+  case class IllegalQualifiedName(loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E1896
+
+    def summary: String = "Unexpected qualified name."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Unexpected qualified name.
+         |
+         |${src(loc, "qualified name not allowed here")}
+         |
+         |${underline("Explanation:")} Java names must be imported, e.g. 'import java.lang.Object'.
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised to indicate that the extension of a record pattern is malformed.
     *
     * @param loc the location where the error occurred.
@@ -743,50 +737,6 @@ object WeederError {
   }
 
   /**
-    * An error raised to indicate a qualified extensible variant pattern.
-    *
-    * @param qname the offending qualified name.
-    */
-  case class IllegalQualifiedExtPattern(qname: Name.QName) extends WeederError {
-    def code: ErrorCode = ErrorCode.E0894
-
-    def summary: String = "Unexpected qualified extensible variant pattern."
-
-    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import formatter.*
-      s""">> Unexpected qualified extensible variant pattern.
-         |
-         |${src(loc, "qualified pattern not allowed")}
-         |
-         |${underline("Explanation:")} Extensible variants cannot be qualified. Use '${cyan("B")}' instead of '${red("A.B")}'.
-         |""".stripMargin
-    }
-
-    def loc: SourceLocation = qname.loc
-  }
-
-  /**
-    * An error raised to indicate an illegal qualified name.
-    *
-    * @param loc the location of the illegal qualified name.
-    */
-  case class IllegalQualifiedName(loc: SourceLocation) extends WeederError {
-    def code: ErrorCode = ErrorCode.E1896
-
-    def summary: String = "Unexpected qualified name."
-
-    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import formatter.*
-      s""">> Unexpected qualified name.
-         |
-         |${src(loc, "qualified name not allowed here")}
-         |
-         |${underline("Explanation:")} Java names must be imported, e.g. 'import java.lang.Object'.
-         |""".stripMargin
-    }
-  }
-
-  /**
     * An error raised to indicate an illegal trait constraint parameter.
     *
     * @param loc the location where the error occurred.
@@ -816,7 +766,7 @@ object WeederError {
     * @param loc the location where the error occurred.
     */
   case class IllegalUnaryPlus(loc: SourceLocation) extends WeederError {
-    def code: ErrorCode = ErrorCode.E3236
+    def code: ErrorCode = ErrorCode.E3241
 
     def summary: String = "Unexpected unary '+'."
 
@@ -878,6 +828,29 @@ object WeederError {
     }
 
     def loc: SourceLocation = inlineLoc.min(dontInlineLoc)
+  }
+
+  /**
+    * An error raised to indicate that something was syntactically malformed.
+    * This error is very generic, and should be avoided in favor of other WeederErrors if possible.
+    *
+    * @param namedTokenSet Name of the malformed token set.
+    * @param hint          Optional hint with more details about the error.
+    * @param loc           The source location.
+    */
+  case class Malformed(namedTokenSet: NamedTokenSet, hint: Option[String] = None, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E6067
+
+    def summary: String = s"Malformed ${namedTokenSet.display(Formatter.NoFormatter)}."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      val hintStr = hint.map(s"\nHint: " + _).getOrElse("")
+      s""">> Malformed ${red(namedTokenSet.display(formatter))}.
+         |
+         |${src(loc, s"Here")}$hintStr
+         |""".stripMargin
+    }
   }
 
   /**
@@ -1034,6 +1007,50 @@ object WeederError {
   }
 
   /**
+    * An error raised to indicate that something expected is missing.
+    *
+    * @param expected Names of the items that are expected at the location.
+    * @param hint     Optional hint with more details about the error.
+    * @param loc      The source location.
+    */
+  case class Missing(expected: NamedTokenSet, hint: Option[String] = None, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E6634
+
+    def summary: String = s"Expected ${expected.display(Formatter.NoFormatter)}."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      val hintStr = hint.map(s"\nHint: " + _).getOrElse("")
+      s""">> Expected ${expected.display(formatter)}.
+         |
+         |${src(loc, s"Here")}$hintStr
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised to indicate that an annotation is missing its argument.
+    *
+    * @param name the name of the annotation.
+    * @param loc  the location of the annotation.
+    */
+  case class MissingAnnotationArgument(name: String, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E2743
+
+    def summary: String = s"Missing argument: annotation '@$name' requires an integer."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Missing argument: annotation '${red("@" + name)}' requires an integer.
+         |
+         |${src(loc, "argument required")}
+         |
+         |${underline("Tip:")} Write the argument in parentheses, e.g. '@$name(16)'.
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised to indicate that a constructor invocation is missing its argument list.
     *
     * @param loc the location of the constructor invocation.
@@ -1072,6 +1089,27 @@ object WeederError {
   }
 
   /**
+    * An error raised to indicate that a regioned expression is missing a region.
+    *
+    * @param token Name of the expression missing a region. See [[TokenKind.display]].
+    * @param loc   The source location.
+    */
+  case class MissingRegion(token: TokenKind, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E6392
+
+    def summary: String = s"Expected region on ${token.display}."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Expected ${red("region")} on ${cyan(token.display)}.
+         |
+         |${src(loc, s"Here")}
+         |Hint: Add a region using `@ <region>`
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised to indicate that the formal parameter lacks a type declaration.
     *
     * @param name the name of the parameter.
@@ -1087,6 +1125,28 @@ object WeederError {
       s""">> Missing type ascription on '${red(name)}'.
          |
          |${src(loc, "type required")}
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised to indicate that no items were found in a context where one or more is needed.
+    *
+    * @param expected Names of the items that are expected at least one of. See [[TokenKind.display]].
+    * @param hint     Optional hint with more details about the error
+    * @param loc      The source location.
+    */
+  case class NeedAtleastOne(expected: NamedTokenSet, hint: Option[String] = None, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E6405
+
+    def summary: String = s"Expected at least one ${expected.display(Formatter.NoFormatter)}."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      val hintStr = hint.map(s"\nHint: " + _).getOrElse("")
+      s""">> Expected at least one ${expected.display(formatter)}.
+         |
+         |${src(loc, s"Here")}$hintStr
          |""".stripMargin
     }
   }
@@ -1129,7 +1189,7 @@ object WeederError {
     * @param loc the location where the error occurred.
     */
   case class NonUnaryAssocType(n: Int, loc: SourceLocation) extends WeederError {
-    def code: ErrorCode = ErrorCode.E3236
+    def code: ErrorCode = ErrorCode.E3243
 
     def summary: String = s"Non-unary associated type: expected 1 parameter, found $n."
 
@@ -1185,6 +1245,26 @@ object WeederError {
       s""">> Undefined annotation '${red(name)}'.
          |
          |${src(loc, "undefined annotation")}
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised to indicate that an annotation was given an argument it does not take.
+    *
+    * @param name the name of the annotation.
+    * @param loc  the location of the annotation.
+    */
+  case class UnexpectedAnnotationArgument(name: String, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E3489
+
+    def summary: String = s"Unexpected argument: annotation '@$name' takes no argument."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Unexpected argument: annotation '${red("@" + name)}' takes no argument.
+         |
+         |${src(loc, "unexpected argument")}
          |""".stripMargin
     }
   }
@@ -1271,27 +1351,6 @@ object WeederError {
          |${src(loc, "must be qualified")}
          |
          |${underline("Explanation:")} A use must be qualified, e.g. 'use Foo.bar'.
-         |""".stripMargin
-    }
-  }
-
-  /**
-    * An error raised to indicate a val which has an effect.
-    *
-    * @param loc the location where the error occurred.
-    */
-  case class IllegalEffectfulVal(loc: SourceLocation) extends WeederError {
-    def code: ErrorCode = ErrorCode.E4217
-
-    def summary: String = "Unexpected effect on val."
-
-    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import formatter.*
-      s""">> Unexpected effect on val.
-         |
-         |${src(loc, "unexpected effect")}
-         |
-         |${underline("Explanation:")} A val may not have an effect.
          |""".stripMargin
     }
   }

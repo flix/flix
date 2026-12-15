@@ -68,8 +68,8 @@ pub mod Fixpoint3.Phase.ProvenanceAugment {
     /// A fact of the form `[42i64, "someString", Nil]` will be augmented to
     /// `[42i64, "someString", Nil, 0, -1]`.
     ///
-    def augmentFacts(oldTree: BPlusTree[Vector[Boxed], Boxed, Static]): BPlusTree[Vector[Boxed], Boxed, Static] \ IO = {
-        let newTree = BPlusTree.emptyWithArity(Static, usedArity());
+    def augmentFacts(oldTree: BPlusTree[Vector[Boxed], Boxed, Global]): BPlusTree[Vector[Boxed], Boxed, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
+        let newTree = BPlusTree.emptyWithArity(Global, usedArity());
         BPlusTree.forEach(
             tuple -> v ->
                 let annotatedVector = tuple ++ Vector#{BoxedInt64(0i64), BoxedInt64(-1i64)};
@@ -82,7 +82,7 @@ pub mod Fixpoint3.Phase.ProvenanceAugment {
     ///
     /// Augments `RelOp`'s in `stmt` with `ProvMax` terms.
     ///
-    def augmentStmt(stmt: RamStmt): RamStmt \ r = match stmt {
+    def augmentStmt(stmt: RamStmt): RamStmt = match stmt {
         case RamStmt.Insert(op)         => RamStmt.Insert(augmentOp(Nil, op))
         case RamStmt.MergeInto(_, _)    => stmt
         case RamStmt.Swap(_, _)         => stmt
@@ -96,7 +96,7 @@ pub mod Fixpoint3.Phase.ProvenanceAugment {
     ///
     /// Augments `op` with `ProvMax` terms.
     ///
-    def augmentOp(rowVarsArity: List[(RowVar, Int32)], op: RelOp): RelOp \ r = match op {
+    def augmentOp(rowVarsArity: List[(RowVar, Int32)], op: RelOp): RelOp = match op {
         case RelOp.Search(rowVar, relSym, t, body) =>
             augmentOp((rowVar, arityOf(relSym)) :: rowVarsArity, body)
                 |> RelOp.Search(rowVar, relSym, t)

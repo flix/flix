@@ -12,7 +12,7 @@ pub mod Sys.Env {
 
     use Sys.Env
 
-    import dev.flix.runtime.Global
+    import dev.flix.runtime.Host
     import java.lang.NullPointerException
     import java.lang.Runtime
     import java.lang.SecurityException
@@ -117,12 +117,12 @@ pub mod Sys.Env {
             f(x)
         } with handler Env {
             def getArgs(k) =
-                k(Array.toList(Global.getArgs()))
+                k(unsafe Read[Global] as IO { Array.toList(Host.getArgs()) })
 
             def getEnv(k) = region rc {
                 try {
                     let _ = rc;
-                    let iter: JIterator[Entry[String, String]] = unsafe IO as rc { System.getenv().entrySet().iterator() };
+                    let iter: JIterator[Entry[String, String]] = unsafe IO as Write[rc] { System.getenv().entrySet().iterator() };
                     k(getEnvHelper(iter, Map.empty()))
                 } catch {
                     case _: SecurityException => k(Map.empty())

@@ -62,30 +62,35 @@ object Typer {
     */
   private def collectModules(root: KindedAst.Root): Map[Symbol.ModuleSym, TypedAst.Mod] = root match {
     case KindedAst.Root(modules, traits, _, defs, vals, enums, structs, _, effects, typeAliases, _, _, _, _) =>
-      val sigs = traits.values.flatMap { trt => trt.sigs.values.map(_.sym) }
-      val ops = effects.values.flatMap { eff => eff.ops.map(_.sym) }
+      // Performance: We build the set of symbols with a single builder. Concatenating the key sets
+      // of the maps one at a time inserts every symbol into a persistent set, which is slow
+      // for the thousands of symbols in a program.
+      val symsBuilder = Set.newBuilder[Symbol]
 
-      val syms0 = traits.keys ++ defs.keys ++ vals.keys ++ enums.keys ++ structs.keys ++ effects.keys ++ typeAliases.keys ++ sigs ++ ops
+      // The namespaces of the symbols. Most symbols share their namespace with many others,
+      // so we collect the distinct namespaces (in order of first occurrence) before we compute their prefixes.
+      val fullNamespaces = mutable.LinkedHashSet.empty[List[String]]
+
+      traits.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      defs.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      vals.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      enums.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      structs.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      effects.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      typeAliases.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+
+      // Signatures and operations belong to the module of their trait or effect, which is not a namespace.
+      traits.valuesIterator.foreach { trt => trt.sigs.valuesIterator.foreach(sig => symsBuilder += sig.sym) }
+      effects.valuesIterator.foreach { eff => eff.ops.foreach(op => symsBuilder += op.sym) }
 
       // collect namespaces from prefixes of other symbols
       // TODO this should be done in resolver once the duplicate namespace issue is managed
-      val namespaces = syms0.collect {
-        case sym: Symbol.DefnSym => sym.namespace
-        case sym: Symbol.ValSym => sym.namespace
-        case sym: Symbol.EnumSym => sym.namespace
-        case sym: Symbol.StructSym => sym.namespace
-        case sym: Symbol.StructFieldSym => sym.namespace
-        case sym: Symbol.RestrictableEnumSym => sym.namespace
-        case sym: Symbol.TraitSym => sym.namespace
-        case sym: Symbol.TypeAliasSym => sym.namespace
-        case sym: Symbol.EffSym => sym.namespace
-      }.flatMap {
-        fullNs =>
-          fullNs.inits.collect {
-            case ns@(_ :: _) => new Symbol.ModuleSym(ns, ModuleKind.Standalone)
-          }
-      }.toSet
-      val syms = syms0 ++ namespaces
+      for (fullNs <- fullNamespaces; ns <- fullNs.inits) {
+        if (ns.nonEmpty) {
+          symsBuilder += new Symbol.ModuleSym(ns, ModuleKind.Standalone)
+        }
+      }
+      val syms = symsBuilder.result()
 
       val groups = syms.groupBy {
         case sym: Symbol.DefnSym => new Symbol.ModuleSym(sym.namespace, ModuleKind.Standalone)
@@ -181,9 +186,9 @@ object Typer {
     */
   private def visitDefs(root: KindedAst.Root, oldRoot: TypedAst.Root, changeSet: ChangeSet, traitEnv: TraitEnv, eqEnv: EqualityEnv)(implicit sctx: SharedContext, flix: Flix): Map[Symbol.DefnSym, TypedAst.Def] = {
     // Schedule the biggest defs first to increase throughput.
-    def sortBy(defn: KindedAst.Def): Int = defn.loc.startLine - defn.loc.endLine
+    def priorityOf(defn: KindedAst.Def): Int = defn.loc.startLine - defn.loc.endLine
 
-    changeSet.updateStaleValues(root.defs, oldRoot.defs)(ParOps.parMapValuesWithPriority(_, sortBy) {
+    changeSet.updateStaleValues(root.defs, oldRoot.defs)(ParOps.parMapValuesWithPriority(_, priorityOf) {
       case defn => flix.profile(defn.sym, defn.loc) {
         visitDef(defn, tconstrs0 = Nil, econstrs0 = Nil, RigidityEnv.empty, root, traitEnv, eqEnv)
       }
@@ -244,25 +249,47 @@ object Typer {
     * Performs type inference and reassembly on all traits in the given AST root.
     */
   private def visitTraits(root: KindedAst.Root, traitEnv: TraitEnv, eqEnv: EqualityEnv, oldRoot: TypedAst.Root, changeSet: ChangeSet)(implicit sctx: SharedContext, flix: Flix): Map[Symbol.TraitSym, TypedAst.Trait] = {
-    changeSet.updateStaleValues(root.traits, oldRoot.traits)(ParOps.parMapValues(_)(visitTrait(_, root, traitEnv, eqEnv)))
+    changeSet.updateStaleValues(root.traits, oldRoot.traits) { staleTraits =>
+      // Performance: We check the signatures of all the traits in parallel and then reassemble the
+      // traits. If we checked the traits in parallel, the signatures of each trait would be checked
+      // one after another, and we would wait for the trait with the most default implementations
+      // while the other threads are idle.
+      val sigs = staleTraits.values.flatMap(trt => trt.sigs.values.map(sig => (trt, sig)))
+
+      // Schedule the biggest signatures first to increase throughput.
+      def priorityOf(p: (KindedAst.Trait, KindedAst.Sig)): Int = p._2.loc.startLine - p._2.loc.endLine
+
+      val typedSigs = ParOps.parMapWithPriority(sigs, priorityOf) {
+        case (trt, sig) => sig.sym -> visitTraitSig(trt, sig, root, traitEnv, eqEnv)
+      }.toMap
+
+      MapOps.mapValues(staleTraits)(visitTrait(_, typedSigs))
+    }
   }
 
   /**
-    * Reassembles a single trait.
+    * Reassembles a single trait from its signatures in `typedSigs`.
     */
-  private def visitTrait(trt: KindedAst.Trait, root: KindedAst.Root, traitEnv: TraitEnv, eqEnv: EqualityEnv)(implicit sctx: SharedContext, flix: Flix): TypedAst.Trait = trt match {
+  private def visitTrait(trt: KindedAst.Trait, typedSigs: Map[Symbol.SigSym, TypedAst.Sig]): TypedAst.Trait = trt match {
     case KindedAst.Trait(doc, ann, mod, sym, tparam0, superTraits0, assocs0, sigs0, loc) =>
       val tparam = visitTypeParam(tparam0)
-      val renv = RigidityEnv.empty.markRigid(tparam0.sym)
       val superTraits = superTraits0 // no subst to be done
       val assocs = assocs0.map {
         case KindedAst.AssocTypeSig(sigDoc, sigMod, sigSym, tp0, kind, tpe, sigLoc) =>
           val tp = visitTypeParam(tp0)
           TypedAst.AssocTypeSig(sigDoc, sigMod, sigSym, tp, kind, tpe, sigLoc)
       }
-      val tconstr = TraitConstraint(TraitSymUse(sym, sym.loc), Type.Var(tparam.sym, tparam.loc), sym.loc)
-      val sigs = sigs0.values.map(visitSig(_, renv, List(tconstr), root, traitEnv, eqEnv)).toList
+      val sigs = sigs0.values.map(sig => typedSigs(sig.sym)).toList
       TypedAst.Trait(doc, ann, mod, sym, tparam, superTraits, assocs, sigs, loc)
+  }
+
+  /**
+    * Performs type inference and reassembly on the signature `sig` of the trait `trt`.
+    */
+  private def visitTraitSig(trt: KindedAst.Trait, sig: KindedAst.Sig, root: KindedAst.Root, traitEnv: TraitEnv, eqEnv: EqualityEnv)(implicit sctx: SharedContext, flix: Flix): TypedAst.Sig = {
+    val renv = RigidityEnv.empty.markRigid(trt.tparam.sym)
+    val tconstr = TraitConstraint(TraitSymUse(trt.sym, trt.sym.loc), Type.Var(trt.tparam.sym, trt.tparam.loc), trt.sym.loc)
+    visitSig(sig, renv, List(tconstr), root, traitEnv, eqEnv)
   }
 
   /**
@@ -294,9 +321,9 @@ object Typer {
     val instances0 = root.instances.values
 
     // Schedule the biggest instances first to increase throughput.
-    def sortBy(inst: KindedAst.Instance): Int = inst.loc.startLine - inst.loc.endLine
+    def priorityOf(inst: KindedAst.Instance): Int = inst.loc.startLine - inst.loc.endLine
 
-    val instances = ParOps.parMapWithPriority(instances0, sortBy)(visitInstance(_, root, traitEnv, eqEnv))
+    val instances = ParOps.parMapWithPriority(instances0, priorityOf)(visitInstance(_, root, traitEnv, eqEnv))
     val mapping = instances.map {
       case instance => instance.trt.sym -> instance
     }

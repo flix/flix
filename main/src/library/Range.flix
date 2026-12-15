@@ -26,7 +26,7 @@ pub mod Range {
 
     instance Iterable[Range[t]] with Discrete[t] {
         type Elm = t
-        pub def iterator(rc: Region[r], rng: Range[t]): Iterator[t, r, r] \ r = Range.iterator(rc, rng)
+        pub def iterator(rc: Region[r], rng: Range[t]): Iterator[t, { Read[r], Write[r] }, r] \ Write[r] = Range.iterator(rc, rng)
     }
 
     ///
@@ -73,29 +73,35 @@ pub mod Range {
     ///
     /// Returns an iterator over the elements of `r`.
     ///
-    pub def iterator(rc: Region[r], rng: Range[t]): Iterator[t, r, r] \ r with Discrete[t] =
+    pub def iterator(rc: Region[r], rng: Range[t]): Iterator[t, { Read[r], Write[r] }, r] \ Write[r] with Discrete[t] =
         let Range(b, e) = rng;
         Iterator.unfold(rc, i -> if (i < e) Some((i, Discrete.succ(i))) else None, b)
 
     ///
     /// Returns the elements of `r` as a list.
     ///
-    pub def toList(r: Range[t]): List[t] with Discrete[t] = region rc {
-        Range.iterator(rc, r) |> Iterator.toList
-    }
+    pub def toList(r: Range[t]): List[t] with Discrete[t] =
+        let Range(b, e) = r;
+        def loop(i, acc) =
+            if (i < e) loop(Discrete.succ(i), i :: acc) else List.reverse(acc);
+        loop(b, Nil)
 
     ///
     /// Returns the elements of `r` as a set.
     ///
-    pub def toSet(r: Range[t]): Set[t] with Discrete[t] = region rc {
-        Range.iterator(rc, r) |> Iterator.toSet
-    }
+    pub def toSet(r: Range[t]): Set[t] with Discrete[t] =
+        let Range(b, e) = r;
+        def loop(i, acc) =
+            if (i < e) loop(Discrete.succ(i), Set.insert(i, acc)) else acc;
+        loop(b, Set.empty())
 
     ///
     /// Returns the elements of `r` as a vector.
     ///
     pub def toVector(r: Range[t]): Vector[t] with Discrete[t] = region rc {
-        Range.iterator(rc, r) |> Iterator.toVector
+        let l = MutList.empty(rc);
+        forEach(x -> MutList.push(x, l), r);
+        MutList.toVector(l)
     }
 
 }

@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Visibility.IsPublic
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, StaticMethod}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.mkDesc
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, GenFunAndClosureClasses, Mangle, MethodTypeDescs}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, GenFunAndClosureClasses, JvmClass, Mangle, MethodTypeDescs}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -29,7 +29,7 @@ object GenNamespace {
     mkDesc(ns.dropRight(1), ns.lastOption.getOrElse(s"Root${Flix.Delimiter}"))
 
   /** Generates the namespace class of `ns` with a shim method for each test in `tests`. */
-  def genByteCode(ns: List[String], tests: List[Symbol.DefnSym])(implicit flix: Flix): Array[Byte] = {
+  def gen(ns: List[String], tests: List[Symbol.DefnSym])(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(desc(ns), IsFinal)
 
     cm.mkConstructor(Constructor(ns), IsPublic, nullarySuperConstructor(ClassConstants.Object.Constructor)(_))

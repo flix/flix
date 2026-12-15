@@ -1444,4 +1444,10 @@ mod Test.Exp.Regions {
         }
     }
 
+    @Test
+    def testGlobalRegionType01(): Unit \ Assert + IO = unsafe { Read[Global], Write[Global] } as IO {
+        let r: Ref[Int32, Global] = Ref.fresh(Global, 42);
+        assertEq(expected = 42, Ref.get(r))
+    }
+
 }

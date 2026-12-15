@@ -141,6 +141,7 @@ object FormatOptions {
       case Kind.WildCaseSet => "_c" + n
       case Kind.Star => "t" + n
       case Kind.Eff => "e" + n
+      case Kind.Region => "rc" + n
       case Kind.Bool => "b" + n
       case Kind.RecordRow => "r" + n
       case Kind.SchemaRow => "s" + n

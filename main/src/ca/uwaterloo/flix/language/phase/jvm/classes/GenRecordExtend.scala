@@ -16,7 +16,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, Insta
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.Branch.{FalseBranch, TrueBranch}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{RootPackage, mkDesc}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, JvmClass, Mangle}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -33,7 +33,7 @@ object GenRecordExtend {
   def desc(value: ClassDesc): ClassDesc =
     mkDesc(RootPackage, Mangle.mkClassName("RecordExtend", Mangle.erasedName(value)))
 
-  def genByteCode(value: ClassDesc)(implicit flix: Flix): Array[Byte] = {
+  def gen(value: ClassDesc)(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(desc(value), IsFinal, interfaces = List(GenRecord.Desc))
 
     cm.mkConstructor(Constructor(value), IsPublic, nullarySuperConstructor(ClassConstants.Object.Constructor)(_))

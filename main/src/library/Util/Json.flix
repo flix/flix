@@ -129,7 +129,7 @@ pub mod Util.Json {
     /// `d` is the current nesting level (0 at the root); it is ignored in
     /// `Compact` style. Empty arrays and objects always render as `[]` or `{}`.
     ///
-    def write(j: Json, d: Int32, s: Style, sb: StringBuilder[r]): Unit \ r = match j {
+    def write(j: Json, d: Int32, s: Style, sb: StringBuilder[r]): Unit \ Write[r] = match j {
         case JArray(v) =>
             if (Vector.isEmpty(v))
                 StringBuilder.appendString("[]", sb)
@@ -172,7 +172,7 @@ pub mod Util.Json {
     /// In `Pretty` style, appends a newline followed by the indentation for
     /// nesting level `d`. In `Compact` style, does nothing.
     ///
-    def breakIndent(d: Int32, s: Style, sb: StringBuilder[r]): Unit \ r = match s {
+    def breakIndent(d: Int32, s: Style, sb: StringBuilder[r]): Unit \ Write[r] = match s {
         case Style.Compact     => ()
         case Style.Pretty(ind) => StringBuilder.append('\n', sb); writeIndent(ind * d, sb)
     }
@@ -181,7 +181,7 @@ pub mod Util.Json {
     /// Appends the object key/value separator to `sb`: `":"` in `Compact`
     /// style and `": "` in `Pretty` style.
     ///
-    def writeColon(s: Style, sb: StringBuilder[r]): Unit \ r = match s {
+    def writeColon(s: Style, sb: StringBuilder[r]): Unit \ Write[r] = match s {
         case Style.Compact   => StringBuilder.append(':', sb)
         case Style.Pretty(_) => StringBuilder.appendString(": ", sb)
     }
@@ -189,7 +189,7 @@ pub mod Util.Json {
     ///
     /// Appends `n` spaces to `sb`. Does nothing if `n <= 0`.
     ///
-    def writeIndent(n: Int32, sb: StringBuilder[r]): Unit \ r =
+    def writeIndent(n: Int32, sb: StringBuilder[r]): Unit \ Write[r] =
         if (n > 0) { StringBuilder.appendString(String.repeat(n, " "), sb) }
 
     ///
@@ -253,7 +253,7 @@ pub mod Util.Json {
     /// Appends `s` to `sb` as a JSON string literal: enclosed in double quotes,
     /// with backslash, double-quote, and control characters escaped per RFC 8259.
     ///
-    def writeEscaped(s: String, sb: StringBuilder[r]): Unit \ r =
+    def writeEscaped(s: String, sb: StringBuilder[r]): Unit \ Write[r] =
         StringBuilder.append('"', sb);
         foreach (c <- String.toList(s)) {
             writeEscapedChar(c, sb)
@@ -269,7 +269,7 @@ pub mod Util.Json {
     /// code point below 0x20 are emitted as `\u00XX`. Everything else is
     /// passed through unchanged.
     ///
-    def writeEscapedChar(c: Char, sb: StringBuilder[r]): Unit \ r =
+    def writeEscapedChar(c: Char, sb: StringBuilder[r]): Unit \ Write[r] =
         let cp = Char.toBmpCodePoint(c);
         match cp {
             case 0x5C => StringBuilder.appendString("\\\\", sb)
@@ -288,7 +288,7 @@ pub mod Util.Json {
     ///
     /// Precondition: `0 <= cp < 0x20`.
     ///
-    def writeControlEscape(cp: Int32, sb: StringBuilder[r]): Unit \ r =
+    def writeControlEscape(cp: Int32, sb: StringBuilder[r]): Unit \ Write[r] =
         StringBuilder.appendString("\\u00", sb);
         StringBuilder.append(hexDigit(cp / 16), sb);
         StringBuilder.append(hexDigit(Int32.bitwiseAnd(cp, 15)), sb)
@@ -406,7 +406,7 @@ pub mod Util.Json {
     /// appending decoded characters to `sb`. Returns the decoded string and the
     /// position just past the closing `"`.
     ///
-    def scanString(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ r =
+    def scanString(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ { Read[r], Write[r] } =
         if (i >= n) Err(Parse(i, UnexpectedEof))
         else {
             let c = String.charAt(i, s);
@@ -423,7 +423,7 @@ pub mod Util.Json {
     ///
     /// Decodes a JSON string escape starting at `i` (just past the backslash).
     ///
-    def scanEscape(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ r =
+    def scanEscape(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ { Read[r], Write[r] } =
         if (i >= n) Err(Parse(i, UnexpectedEof))
         else {
             let c = String.charAt(i, s);
@@ -445,7 +445,7 @@ pub mod Util.Json {
     ///
     /// Decodes a `\uXXXX` escape starting at `i` (just past the `u`).
     ///
-    def parseUnicode(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ r =
+    def parseUnicode(s: String, i: Int32, n: Int32, sb: StringBuilder[r]): Result[JsonError, (String, Int32)] \ { Read[r], Write[r] } =
         if (i + 4 > n) Err(Parse(i, UnexpectedEof))
         else {
             let hex = String.slice(start = i, end = i + 4, s);
@@ -483,7 +483,7 @@ pub mod Util.Json {
     ///
     /// `depth` is the nesting depth of the elements (one deeper than the array itself).
     ///
-    def scanArrayElements(s: String, i: Int32, n: Int32, items: MutList[Json, r], depth: Int32): Result[JsonError, (Json, Int32)] \ r =
+    def scanArrayElements(s: String, i: Int32, n: Int32, items: MutList[Json, r], depth: Int32): Result[JsonError, (Json, Int32)] \ { Read[r], Write[r] } =
         match parseValue(s, i, n, depth) {
             case Err(e) => Err(e)
             case Ok((v, i1)) =>

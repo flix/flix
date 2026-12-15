@@ -6,7 +6,7 @@ mod Test.Exp.Choose.SimpleTerms {
         case Not((Int32, BigInt, BigDecimal))
         case And(Float64, Float32)
         case Or(Option[Bool], (Int8, Int16))
-        case Xor(Array[Array[Int64, Univ], Univ], Unit)
+        case Xor(Array[Array[Int64, Global], Global], Unit)
     }
 
     @CompileTest

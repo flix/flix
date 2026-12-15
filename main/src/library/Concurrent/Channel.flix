@@ -12,7 +12,7 @@
 ///
 pub mod Concurrent.Channel {
 
-    import dev.flix.runtime.Global
+    import dev.flix.runtime.Host
 
     use Concurrent.ReentrantLock.lock
     use Concurrent.ReentrantLock
@@ -33,7 +33,7 @@ pub mod Concurrent.Channel {
     /// )
     ///
     /// The region type parameter is here to avoid losing type constraints in
-    /// Monomorpher/Lowering. `Mpmc[t, Static]` should always be used.
+    /// Monomorpher/Lowering. `Mpmc[t, Global]` should always be used.
     ///
     /// -- Conditions and Signalling --
     /// When a channel needs to notify threads about available space or elements
@@ -79,12 +79,12 @@ pub mod Concurrent.Channel {
     ///
     pub enum Mpmc[a: Type, _r: Region](
         MpmcAdmin, // admin
-        MutDeque[a, Static] // elementDeque
+        MutDeque[a, Global] // elementDeque
     )
 
     /// Returns the `MpmcAdmin` of `c`.
     @LoweringTargetChannel
-    pub def mpmcAdmin(c: Mpmc[a, Static]): MpmcAdmin = {
+    pub def mpmcAdmin(c: Mpmc[a, Global]): MpmcAdmin = {
         let Mpmc.Mpmc(admin, _) = c;
         admin
     }
@@ -121,8 +121,8 @@ pub mod Concurrent.Channel {
         ReentrantLock, // channelLock
         Bool, // unBuffered
         Int32, // maxSize
-        Ref[Int32, Static], // size
-        MutList[(ReentrantLock, Condition), Static], // waitingGetters
+        Ref[Int32, Global], // size
+        MutList[(ReentrantLock, Condition), Global], // waitingGetters
         CyclicBarrier, // rendezvous
         Condition // waitingPutters
     )
@@ -133,33 +133,34 @@ pub mod Concurrent.Channel {
     /// receiving is syncronized.
     ///
     @LoweringTargetChannel
-    pub def newChannel(bufferSize: Int32): Mpmc[a, Static] \ IO =
+    pub def newChannel(bufferSize: Int32): Mpmc[a, Global] \ IO = unsafe Write[Global] as IO {
         if (bufferSize < 0)
             bug!("bufferSize < 0")
         else {
             let unBuffered = bufferSize == 0;
             let reentrantLock = newLock(fairness());
-            let size = Ref.fresh(Static, 0);
+            let size = Ref.fresh(Global, 0);
             Mpmc.Mpmc(
                 MpmcAdmin.MpmcAdmin(
-                    Global.newId(),
+                    Host.newId(),
                     reentrantLock,
                     unBuffered,
                     if (unBuffered) 1 else bufferSize,
                     size,
-                    MutList.empty(Static),
+                    MutList.empty(Global),
                     newCyclicBarrier(2),
                     newCondition(reentrantLock)
                 ),
-                MutDeque.empty(Static)
+                MutDeque.empty(Global)
             )
         }
+    }
 
     ///
     /// Creates a new channel tuple (sender, receiver)
     ///
     @LoweringTargetChannel
-    pub def newChannelTuple(bufferSize: Int32): (Mpmc[a, Static], Mpmc[a, Static]) \ IO =
+    pub def newChannelTuple(bufferSize: Int32): (Mpmc[a, Global], Mpmc[a, Global]) \ IO =
         let c = newChannel(bufferSize);
         (c, c)
 
@@ -170,7 +171,7 @@ pub mod Concurrent.Channel {
     /// Implements the expression `c <- e`.
     ///
     @LoweringTargetChannel
-    pub def put(e: a, c: Mpmc[a, Static]): Unit \ IO =
+    pub def put(e: a, c: Mpmc[a, Global]): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let Mpmc.Mpmc(admin, elementDeque) = c;
         let MpmcAdmin.MpmcAdmin(_, channelLock, unBuffered, _, size, _, rendezvous, _) = admin;
         lock(channelLock);
@@ -190,6 +191,7 @@ pub mod Concurrent.Channel {
         // If the channel is unbuffered, wait for the element to be handed off
         // before continuing.
         if (unBuffered) { discard awaitBarrier(rendezvous) }
+    }
 
     ///
     /// Retrieves an element from the channel `c`. This is blocking if the
@@ -198,7 +200,7 @@ pub mod Concurrent.Channel {
     /// Implements to the expression `<- c`.
     ///
     @LoweringTargetChannel
-    pub def get(c: Mpmc[a, Static]): a \ IO =
+    pub def get(c: Mpmc[a, Global]): a \ IO =
         let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, _, _, _, _) = mpmcAdmin(c);
         lock(channelLock);
 
@@ -211,7 +213,7 @@ pub mod Concurrent.Channel {
     /// Assumes the channel to be non-empty.
     ///
     @LoweringTargetChannel
-    pub def unsafeGetAndUnlock(c: Mpmc[a, Static], locks: List[ReentrantLock]): a \ IO = {
+    pub def unsafeGetAndUnlock(c: Mpmc[a, Global], locks: List[ReentrantLock]): a \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let Mpmc.Mpmc(admin, elementDeque) = c;
         let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, size, _, _, _) = admin;
         lock(channelLock);
@@ -275,7 +277,7 @@ pub mod Concurrent.Channel {
     /// Wait for the channel to have available space.
     /// The channel lock is expected to be held.
     ///
-    def awaitAvailableSpace(c: MpmcAdmin): Unit \ IO =
+    def awaitAvailableSpace(c: MpmcAdmin): Unit \ IO = unsafe Read[Global] as IO {
         let MpmcAdmin.MpmcAdmin(_, _, _, maxSize, size, _, _, waitingPutters) = c;
         if (Ref.get(size) == maxSize) {
             awaitCondition(waitingPutters);
@@ -283,6 +285,7 @@ pub mod Concurrent.Channel {
         } else {
             ()
         }
+    }
 
     ///
     /// Recursive helper function for get, it repeatedly attempts to retrieve an
@@ -293,7 +296,7 @@ pub mod Concurrent.Channel {
     ///
     /// The channel lock is expected to be held, and will be unlocked on return.
     ///
-    def getHelper(c: Mpmc[a, Static]): a \ IO =
+    def getHelper(c: Mpmc[a, Global]): a \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let Mpmc.Mpmc(admin, elementDeque) = c;
         let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, size, waitingGetters, _, _) = admin;
 
@@ -333,6 +336,7 @@ pub mod Concurrent.Channel {
                 // channelLock is now unlocked
                 e
         }
+    }
 
     ///
     /// Recursive helper function for select, returns the index of the first
@@ -347,7 +351,7 @@ pub mod Concurrent.Channel {
         sortedLocks: List[ReentrantLock],
         selectLock: ReentrantLock,
         selectCondition: Condition
-    ): (Int32, List[ReentrantLock]) \ IO =
+    ): (Int32, List[ReentrantLock]) \ IO = unsafe Read[Global] as IO {
         // Lock all locks in sorted order. This avoids the case
         // where a channel receives an element while the later channels are
         // searched for elements but before we place the condition on the
@@ -404,20 +408,22 @@ pub mod Concurrent.Channel {
                 }
             }
         }
+    }
 
     ///
     /// Add a condition to the list of waiting getters.
     /// The channel lock is expected to be held.
     ///
-    def addGetter(l: ReentrantLock, cond: Condition, c: MpmcAdmin): Unit \ IO =
+    def addGetter(l: ReentrantLock, cond: Condition, c: MpmcAdmin): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let MpmcAdmin.MpmcAdmin(_, _, _, _, _, waitingGetters, _, _) = c;
         MutList.push((l, cond), waitingGetters)
+    }
 
     ///
     /// Signals and clears the waiting getters.
     /// The channel lock is expected to be held.
     ///
-    def signalGetters(c: MpmcAdmin): Unit \ IO =
+    def signalGetters(c: MpmcAdmin): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
         let MpmcAdmin.MpmcAdmin(_, _, _, _, _, waitingGetters, _, _) = c;
 
         // Signal waitingGetters that there is an element available
@@ -432,6 +438,7 @@ pub mod Concurrent.Channel {
         // Clear waitingGetters. If a waitingGetter does not receive an
         // element, it will add itself again
         MutList.clear(waitingGetters)
+    }
 
     ///
     /// Signals and clears the waiting putters.

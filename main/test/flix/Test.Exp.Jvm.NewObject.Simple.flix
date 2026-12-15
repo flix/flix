@@ -127,64 +127,72 @@ mod Test.Exp.Jvm.NewObject.Simple {
     @Test
     def testBoolArrayInterface01(): Unit \ Assert + IO =
         let anon = new TestBoolArrayInterface {
-            def testMethod(_this: TestBoolArrayInterface, xs: Array[Bool, Static]): Array[Bool, Static] \ IO =
-                xs |> Array.map(Static, x -> not x)
+            def testMethod(_this: TestBoolArrayInterface, xs: Array[Bool, Global]): Array[Bool, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
+                xs |> Array.map(Global, x -> not x)
+            }
         };
         assertTrue(TestBoolArrayInterface.runTest(anon))
 
     @Test
     def testCharArrayInterface01(): Unit \ Assert + IO =
         let anon = new TestCharArrayInterface {
-            def testMethod(_this: TestCharArrayInterface, xs: Array[Char, Static]): Array[Char, Static] \ IO =
-                xs |> Array.map(Static, Char.toUpperCase)
+            def testMethod(_this: TestCharArrayInterface, xs: Array[Char, Global]): Array[Char, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
+                xs |> Array.map(Global, Char.toUpperCase)
+            }
         };
         assertTrue(TestCharArrayInterface.runTest(anon))
 
     @Test
     def testInt8ArrayInterface01(): Unit \ Assert + IO =
         let anon = new TestInt8ArrayInterface {
-            def testMethod(_this: TestInt8ArrayInterface, xs: Array[Int8, Static]): Array[Int8, Static] \ IO =
-                xs |> Array.map(Static, x -> x + 1i8)
+            def testMethod(_this: TestInt8ArrayInterface, xs: Array[Int8, Global]): Array[Int8, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
+                xs |> Array.map(Global, x -> x + 1i8)
+            }
         };
         assertTrue(TestInt8ArrayInterface.runTest(anon))
 
     @Test
     def testInt16ArrayInterface01(): Unit \ Assert + IO =
         let anon = new TestInt16ArrayInterface {
-            def testMethod(_this: TestInt16ArrayInterface, xs: Array[Int16, Static]): Array[Int16, Static] \ IO =
-                xs |> Array.map(Static, x -> x + 1i16)
+            def testMethod(_this: TestInt16ArrayInterface, xs: Array[Int16, Global]): Array[Int16, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
+                xs |> Array.map(Global, x -> x + 1i16)
+            }
         };
         assertTrue(TestInt16ArrayInterface.runTest(anon))
 
     @Test
     def testInt32ArrayInterface01(): Unit \ Assert + IO =
         let anon = new TestInt32ArrayInterface {
-            def testMethod(_this: TestInt32ArrayInterface, xs: Array[Int32, Static]): Array[Int32, Static] \ IO =
-                xs |> Array.map(Static, x -> x + 1)
+            def testMethod(_this: TestInt32ArrayInterface, xs: Array[Int32, Global]): Array[Int32, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
+                xs |> Array.map(Global, x -> x + 1)
+            }
         };
         assertTrue(TestInt32ArrayInterface.runTest(anon))
 
     @Test
     def testInt64ArrayInterface01(): Unit \ Assert + IO =
         let anon = new TestInt64ArrayInterface {
-            def testMethod(_this: TestInt64ArrayInterface, xs: Array[Int64, Static]): Array[Int64, Static] \ IO =
-                xs |> Array.map(Static, x -> x + 1i64)
+            def testMethod(_this: TestInt64ArrayInterface, xs: Array[Int64, Global]): Array[Int64, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
+                xs |> Array.map(Global, x -> x + 1i64)
+            }
         };
         assertTrue(TestInt64ArrayInterface.runTest(anon))
 
     @Test
     def testFloat32ArrayInterface01(): Unit \ Assert + IO =
         let anon = new TestFloat32ArrayInterface {
-            def testMethod(_this: TestFloat32ArrayInterface, xs: Array[Float32, Static]): Array[Float32, Static] \ IO =
-                xs |> Array.map(Static, x -> x + 0.5f32)
+            def testMethod(_this: TestFloat32ArrayInterface, xs: Array[Float32, Global]): Array[Float32, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
+                xs |> Array.map(Global, x -> x + 0.5f32)
+            }
         };
         assertTrue(TestFloat32ArrayInterface.runTest(anon))
 
     @Test
     def testFloat64ArrayInterface01(): Unit \ Assert + IO =
         let anon = new TestFloat64ArrayInterface {
-            def testMethod(_this: TestFloat64ArrayInterface, xs: Array[Float64, Static]): Array[Float64, Static] \ IO =
-                xs |> Array.map(Static, x -> x + 0.5f64)
+            def testMethod(_this: TestFloat64ArrayInterface, xs: Array[Float64, Global]): Array[Float64, Global] \ IO = unsafe { Read[Global], Write[Global] } as IO {
+                xs |> Array.map(Global, x -> x + 0.5f64)
+            }
         };
         assertTrue(TestFloat64ArrayInterface.runTest(anon))
 
@@ -252,8 +260,9 @@ mod Test.Exp.Jvm.NewObject.Simple {
     @Test
     def testVarargsInterface01(): Unit \ Assert + IO =
         let anon = new TestVarargsInterface {
-            def testMethod(_this: TestVarargsInterface, xs: Array[Int32, Static]): Int32 \ IO =
+            def testMethod(_this: TestVarargsInterface, xs: Array[Int32, Global]): Int32 \ IO = unsafe Read[Global] as IO {
                 xs |> Array.sum
+            }
         };
         assertTrue(TestVarargsInterface.runTest(anon))
 
@@ -296,13 +305,14 @@ mod Test.Exp.Jvm.NewObject.Simple {
         assertEq(expected = "flix: bar", anon.concreteMethod("bar"))
 
     @Test
-    def testMethodClosure01(): Unit \ Assert + IO =
-        let x = Array#{1, 2, 3} @ Static;
-        let y = Array#{4, 5, 6} @ Static;
+    def testMethodClosure01(): Unit \ Assert + IO = unsafe { Read[Global], Write[Global] } as IO {
+        let x = Array#{1, 2, 3} @ Global;
+        let y = Array#{4, 5, 6} @ Global;
         let anon = new Object {
-            def toString(_this: Object): String \ IO = Array.toString(Array.append(Static, x, y))
+            def toString(_this: Object): String \ IO = unsafe { Read[Global], Write[Global] } as IO { Array.toString(Array.append(Global, x, y)) }
         };
         assertEq(expected = "Array#{1, 2, 3, 4, 5, 6}", anon.toString())
+    }
 
     @CompileTest
     def testStaticNestedClass01(): NestedClass \ IO =

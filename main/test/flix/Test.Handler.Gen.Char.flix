@@ -51,7 +51,7 @@ mod Test.Handler.Gen.Char {
         case _ => unreachable!()
     }
 
-    def getAndInc(r: Ref[Char, r]): Char \ r =
+    def getAndInc(r: Ref[Char, r]): Char \ Read[r] + Write[r] =
         let c = Ref.get(r);
         Ref.put(next(c), r);
         c

@@ -9,7 +9,7 @@
 
 /// Functions for solving Datalog programs and querying their models.
 pub mod Fixpoint3.Solver {
-    import dev.flix.runtime.Global
+    import dev.flix.runtime.Host
 
     use Fixpoint3.{Boxed, Debugging, Interpreter, Options, Phase, Predicate, PredSymsOf, SubstitutePredSym}
     use Fixpoint3.Ast.Datalog.{Datalog, Constraint, HeadTerm}
@@ -55,7 +55,7 @@ pub mod Fixpoint3.Solver {
     ///
     def runWithStratification(d0: Datalog, stf: Map[PredSym, (Int32, Int32)], withProv: Bool): Datalog = region rc {
         let d = Debugging.notifyPreSolve(d0);
-        def compiler(cs: Datalog, db: Ram.Facts): (ExecutableRam.RamProgram[rc], Boxing[rc]) \ rc = {
+        def compiler(cs: Datalog, db: Ram.Facts): (ExecutableRam.RamProgram[rc], Boxing[rc]) \ { Read[rc], Write[rc] } = {
             Phase.Compiler.compile(cs, db, stf, withProv)
                 |> Debugging.notifyPreLowering("Compiler")
                 |> Phase.Simplifier.simplifyProgram
@@ -106,9 +106,9 @@ pub mod Fixpoint3.Solver {
     pub def union(d1: Datalog, d2: Datalog): Datalog = match (d1, d2) {
         case (Datalog(edb1, idb1), Datalog(edb2, idb2)) =>
             Datalog(edb1 ++ edb2, idb1 ++ idb2)
-        case (Model(db1), Model(db2)) => unsafe IO {
+        case (Model(db1), Model(db2)) => unsafe { Read[Global], Write[Global], IO } {
             let union = ramSym -> v1 -> v2 -> {
-                let newTree = BPlusTree.empty(Static);
+                let newTree = BPlusTree.empty(Global);
 
                 match toDenotation(ramSym) {
                     case Relational =>
@@ -139,7 +139,7 @@ pub mod Fixpoint3.Solver {
     @LoweringTargetDatalog
     pub def provenanceOf(p: PredSym, f: Vector[Boxed], withh: Vector[PredSym], mkExtVar: PredSym -> Vector[Boxed] -> t, d: Datalog): Vector[t] = match d {
         case Datalog(_, _) => provenanceOf(p, f, withh, mkExtVar, runSolverWithProvenance(d))
-        case Model(db) => unsafe IO {
+        case Model(db) => unsafe { Read[Global], Write[Global], IO } {
             // This is a dirty hack based on the implementation of Order on RelSym (it only depends on PredSym).
             let fakeRelSym = Ram.makeFakeRelSym(p);
             match Map.get(fakeRelSym, db) {
@@ -178,11 +178,11 @@ pub mod Fixpoint3.Solver {
     ///
     /// Returns the given provenance model `model` as a Datalog value.
     ///
-    def provenanceModeltoModel(model: Map[RelSym, BPlusTree[Vector[Boxed], (Int64, Int32), IO]]): Map[RelSym, BPlusTree[Vector[Boxed], Boxed, IO]] = unsafe IO {
+    def provenanceModeltoModel(model: Map[RelSym, BPlusTree[Vector[Boxed], (Int64, Int32), Global]]): Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]] = unsafe { Read[Global], Write[Global], IO } {
         model
             |> Map.map(
                 old -> {
-                    let newTree = BPlusTree.empty(Static);
+                    let newTree = BPlusTree.empty(Global);
                     BPlusTree.forEach(k -> _ -> BPlusTree.put(k, Boxed.NoValue, newTree), old);
                     newTree
                 }
@@ -232,7 +232,7 @@ pub mod Fixpoint3.Solver {
             } else {
                 // Case 2: Introduce a fresh name (index) for the predicate symbol.
                 let PredSym(name, _) = predSym;
-                let nextId = unsafe IO { Global.newId() + 1i64 }; // We add one because the counter starts at zero.
+                let nextId = unsafe IO { Host.newId() + 1i64 }; // We add one because the counter starts at zero.
                 let newPredSym = PredSym(name, nextId);
                 Map.insert(predSym, newPredSym, macc)
             }
@@ -470,16 +470,16 @@ pub mod Fixpoint3.Solver {
                         let vs = f(t);
                         let arity = Vector.length(vs);
                         let ramSym = RelSym.Symbol(p, arity, Relational);
-                        let rel = MutMap.getOrElsePut(ramSym, BPlusTree.empty(Static), db);
+                        let rel = MutMap.getOrElsePut(ramSym, BPlusTree.empty(Global), db);
                         BPlusTree.put(vs, Boxed.NoValue, rel)
                     },
                     (),
                     ts
                 );
                 toModel(db)
-        // Remove the `IO` effect from dealing with `Static`.
+        // Remove the heap effects from dealing with `Global`.
             }
-        }: _ \ IO + ef + Foldable.Aef[f]) as _ \ ef + Foldable.Aef[f])
+        }: _ \ { ef, Foldable.Aef[f], Read[Global], Write[Global] }) as _ \ ef + Foldable.Aef[f])
 
     ///
     /// Returns all facts in `d` associated with the predicate symbol `p`.
@@ -753,7 +753,7 @@ pub mod Fixpoint3.Solver {
     ///
     /// Returns an array of facts associated with the given predicate symbol `p` in the given Datalog program `d`.
     ///
-    def factsOfInternal(f: Vector[Boxed] -> t \ ef, p: PredSym, d: Datalog): Vector[t] \ ef + IO = match d {
+    def factsOfInternal(f: Vector[Boxed] -> t \ ef, p: PredSym, d: Datalog): Vector[t] \ { ef, Read[Global] } = match d {
         case Datalog(_, cs) => region rc {
             let pFacts = MutList.empty(rc);
             foreach (Constraint(HeadAtom(headPred, _, terms), body) <- cs) {
@@ -823,12 +823,12 @@ pub mod Fixpoint3.Solver {
     ///
     /// Returns the given database `db` as a Datalog value.
     ///
-    def toModelOnlyFull(withProv: Bool, rules: Vector[Constraint], dbMeta: (Database[r], Predicates)): Datalog \ r = {
+    def toModelOnlyFull(withProv: Bool, rules: Vector[Constraint], dbMeta: (Database[r], Predicates)): Datalog \ Read[r] = {
         let (db, meta) = dbMeta;
         let dbOnlyFullRels = MutMap.toMap(db)
             |> Map.filterWithKey(
                 k -> facts -> match k {
-                    case RelSym.Symbol(PredSym(_, id), _, _) => Predicate.isFullId(id, meta) and not (unsafe IO { BPlusTree.isEmpty(facts) })
+                    case RelSym.Symbol(PredSym(_, id), _, _) => Predicate.isFullId(id, meta) and not (unsafe { Read[Global], Write[Global], IO } { BPlusTree.isEmpty(facts) })
                 }
             );
         if (withProv) {
@@ -841,12 +841,12 @@ pub mod Fixpoint3.Solver {
     ///
     /// Returns the given database `db` augmented with provenance as a Provenance value.
     ///
-    def toProvenance(rules: Vector[Constraint], db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Static]]): Datalog = unsafe IO {
+    def toProvenance(rules: Vector[Constraint], db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]]): Datalog = unsafe { Read[Global], Write[Global], IO } {
         (Map#{}, db)
             ||> Map.foldLeftWithKey(
                 acc -> relSym -> facts -> {
                     let len = Vector.length(fst(getOrCrash(BPlusTree.minimumKey(facts))));
-                    let newTree = BPlusTree.empty(Static);
+                    let newTree = BPlusTree.empty(Global);
                     foreach ((fact, _) <- facts) {
                         let (rawFact, annotation) = Vector.splitAt(len - 2, fact);
                         newTree |> BPlusTree.put(rawFact, (unbox(Vector.get(0, annotation)), getOrCrash(Int64.tryToInt32(unbox(Vector.get(1, annotation))))))
@@ -860,7 +860,7 @@ pub mod Fixpoint3.Solver {
     ///
     /// Returns the given database `db` as a Datalog value.
     ///
-    def toModel(db: Database[r]): Datalog \ r =
+    def toModel(db: Database[r]): Datalog \ Read[r] =
         Model(MutMap.toMap(db))
 
 }

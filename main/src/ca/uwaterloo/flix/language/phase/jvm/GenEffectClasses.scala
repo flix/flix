@@ -65,13 +65,10 @@ object GenEffectClasses {
     Mangle.mkDesc(sym.namespace, Mangle.mkClassName("Eff", sym.name))
 
   def gen(effects: Iterable[Effect])(implicit root: Root, flix: Flix): List[JvmClass] = {
-    for (effect <- effects.toList) yield {
-      val className = effectDesc(effect.sym)
-      JvmClass(className, genByteCode(className, effect))
-    }
+    for (effect <- effects.toList) yield genClass(effectDesc(effect.sym), effect)
   }
 
-  private def genByteCode(effectName: ClassDesc, effect: Effect)(implicit root: Root, flix: Flix): Array[Byte] = {
+  private def genClass(effectName: ClassDesc, effect: Effect)(implicit root: Root, flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(effectName, IsFinal, interfaces = List(GenHandler.Desc))
 
     cm.mkConstructor(ClassMaker.ConstructorMethod(effectName, Nil), IsPublic, constructorIns(_))

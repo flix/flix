@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Final.IsFinal
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Visibility.IsPublic
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{DevFlixRuntime, mkDesc}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, JvmClass, Mangle}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -27,7 +27,7 @@ object GenCastError {
   /** The JVM class descriptor for the generated `CastError` class. */
   val Desc: ClassDesc = mkDesc(DevFlixRuntime, Mangle.mkClassName("CastError"))
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(this.Desc, IsFinal, superClass = GenFlixError.Desc)
 
     cm.mkConstructor(Constructor, IsPublic, constructorIns(_))

@@ -7,6 +7,7 @@
 
 package ca.uwaterloo.flix.language.ast
 
+import ca.uwaterloo.flix.api.CompilerConstants
 import ca.uwaterloo.flix.language.fmt.Pretty
 import ca.uwaterloo.flix.util.ConcurrentCache
 
@@ -43,6 +44,21 @@ object Kind {
   private val Cache: ConcurrentCache[Kind] = new ConcurrentCache
 
   /**
+    * The kinds `* -> (* ... -> *)` of the arities up to [[CompilerConstants.MaxCachedArity]], indexed by arity.
+    *
+    * Performance: The kind of a type constructor is requested whenever the kind of a type built from it is computed.
+    * Reading the kind from this table avoids a lookup in [[Cache]] for every arrow of the kind.
+    */
+  private val StarArrows: Array[Kind] = {
+    val kinds = new Array[Kind](CompilerConstants.MaxCachedArity + 1)
+    kinds(0) = Star
+    for (arity <- 1 to CompilerConstants.MaxCachedArity) {
+      kinds(arity) = Cache.getCanonicalValue(Arrow(Star, kinds(arity - 1)))
+    }
+    kinds
+  }
+
+  /**
     * Represents a wild kind.
     * A wild kind exists during the kinding phase, but should be eliminated before the following phase,
     * unless the kind is deemed irrelevant (e.g. the kind of a wildcard type).
@@ -65,6 +81,14 @@ object Kind {
     * Represents the kind of effect sets.
     */
   case object Eff extends Kind
+
+  /**
+    * Represents the kind of regions.
+    *
+    * A region is a region variable, the constant of a `region` scope, or the global region.
+    * There is no union or complement at this kind.
+    */
+  case object Region extends Kind
 
   /**
     * Represents the kind of Boolean formulas
@@ -114,7 +138,8 @@ object Kind {
   /**
     * Returns the kind: * -> (* ... -> *).
     */
-  def mkArrow(numArgs: Int): Kind = mkArrowTo(numArgs, Kind.Star)
+  def mkArrow(numArgs: Int): Kind =
+    if (0 <= numArgs && numArgs < StarArrows.length) StarArrows(numArgs) else mkArrowTo(numArgs, Kind.Star)
 
   /**
     * Returns the kind * -> (* -> ... ret).
@@ -139,6 +164,11 @@ object Kind {
     case Nil => ret
     case x :: xs => mkArrow(x, mkArrowTo(xs, ret))
   }
+
+  /**
+    * Represents the kind `Region -> Eff` of the heap effect constructors `Read` and `Write`.
+    */
+  val RegionToEff: Kind = Region ->: Eff
 
   /**
     * Returns the base of an arrow kind.
@@ -175,6 +205,7 @@ object Kind {
     case WildCaseSet => false
     case Star => false
     case Eff => false
+    case Region => false
     case Bool => false
     case RecordRow => false
     case SchemaRow => false

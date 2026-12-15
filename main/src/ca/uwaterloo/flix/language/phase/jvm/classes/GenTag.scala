@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Volatility.NotVolatile
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, InstanceField}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{RootPackage, mkDesc}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, JvmClass, Mangle}
 import ca.uwaterloo.flix.util.InternalCompilerException
 
 import java.lang.constant.ClassDesc
@@ -33,7 +33,7 @@ object GenTag {
   def desc(elms: List[ClassDesc]): ClassDesc =
     mkDesc(RootPackage, Mangle.mkClassName("Tag", elms.map(Mangle.erasedName)))
 
-  def genByteCode(elms: List[ClassDesc])(implicit flix: Flix): Array[Byte] = {
+  def gen(elms: List[ClassDesc])(implicit flix: Flix): JvmClass = {
     if (elms.isEmpty) throw InternalCompilerException(s"Unexpected nullary Tag type", SourceLocation.Unknown)
     val cm = ClassMaker.mkClass(desc(elms), IsFinal, superClass = GenTagged.Desc)
 

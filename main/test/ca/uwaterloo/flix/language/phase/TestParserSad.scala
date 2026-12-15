@@ -1,7 +1,7 @@
 package ca.uwaterloo.flix.language.phase
 
 import ca.uwaterloo.flix.TestUtils
-import ca.uwaterloo.flix.language.errors.{LexerError, ParseError, ResolutionError, WeederError}
+import ca.uwaterloo.flix.language.errors.{LexerError, ParseError, ResolutionError}
 import ca.uwaterloo.flix.util.Options
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -55,6 +55,46 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     expectError[ParseError](result)
   }
 
+  test("ParseError.AnnotationArgument.01") {
+    val input =
+      """
+        |@MaxEffVars()
+        |def f(): Unit = ()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError](result)
+  }
+
+  test("ParseError.AnnotationArgument.02") {
+    val input =
+      """
+        |@MaxEffVars(x)
+        |def f(): Unit = ()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError](result)
+  }
+
+  test("ParseError.AnnotationArgument.03") {
+    val input =
+      """
+        |@MaxEffVars(-1)
+        |def f(): Unit = ()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError](result)
+  }
+
+  test("ParseError.AnnotationArgument.04") {
+    val input =
+      """
+        |@MaxEffVars(16
+        |def f(): Unit = ()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError](result)
+  }
+
   test("IllegalOperationTypeParams.01") {
     val input =
       """
@@ -63,7 +103,7 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalOperationTypeParams](result)
+    expectError[ParseError.IllegalOperationTypeParams](result)
   }
 
   test("IllegalOperationTypeParams.02") {
@@ -74,16 +114,7 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalOperationTypeParams](result)
-  }
-
-  test("IllegalExtMatchRule.01") {
-    val input =
-      """
-        |def f(): Int32 = ematch xvar A(1) { }
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError](result)
+    expectError[ParseError.IllegalOperationTypeParams](result)
   }
 
   test("IllegalExtTag.01") {
@@ -127,7 +158,7 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalEffectfulOperation](result)
+    expectError[ParseError.IllegalEffectfulOperation](result)
   }
 
   test("IllegalEffectfulOperation.02") {
@@ -138,7 +169,7 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalEffectfulOperation](result)
+    expectError[ParseError.IllegalEffectfulOperation](result)
   }
 
   test("IllegalEffectfulOperation.03") {
@@ -149,7 +180,7 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalEffectfulOperation](result)
+    expectError[ParseError.IllegalEffectfulOperation](result)
   }
 
   test("IllegalEffectfulOperation.04") {
@@ -163,7 +194,7 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalEffectfulOperation](result)
+    expectError[ParseError.IllegalEffectfulOperation](result)
   }
 
   test("IllegalEnum.01") {
@@ -172,7 +203,7 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |enum E(Int32) { }
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalEnum](result)
+    expectError[ParseError.IllegalEnum](result)
   }
 
   test("IllegalEnum.02") {
@@ -181,13 +212,24 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |enum E(a) { }
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalEnum](result)
+    expectError[ParseError.IllegalEnum](result)
+  }
+
+  test("IllegalEnum.03") {
+    val input =
+      """
+        |enum E(Int32) {
+        |    case C
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.IllegalEnum](result)
   }
 
   test("IllegalModule.01") {
     val input =
       """
-        |mod DelayMap {
+        |mod M {
         |    @Experimental
         |    pub de
         |""".stripMargin
@@ -316,18 +358,6 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError](result)
-  }
-
-  test("NeedAtleastOne.01") {
-    val input =
-      """
-        |trait A[] {
-        |    def f(x: a): a
-        |}
-        |def main(): Unit = ()
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
   }
 
   test("ExpectedArrowThickRGotEqual.02") {
@@ -824,5 +854,17 @@ class TestParserSad extends AnyFunSuite with TestUtils {
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.TrailingSeparator](result)
+  }
+
+  test("ParseError.GlobalAsDeclarationName.01") {
+    // `Global` is a keyword: it is the global region and the type of that region, so it cannot name a declaration.
+    val input =
+      """
+        |enum Global {
+        |    case A
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError](result)
   }
 }

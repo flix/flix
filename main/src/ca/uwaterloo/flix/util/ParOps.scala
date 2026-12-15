@@ -61,13 +61,12 @@ object ParOps {
   /**
     * Applies the function `f` to every element of `xs` in parallel.
     *
-    * The elements are scheduled in ascending `sortBy` order, i.e. the element with the smallest
-    * `sortBy` value is started first. Pass e.g. negated sizes to start work early on the biggest
+    * The elements are scheduled in ascending `priorityOf` order, i.e. the element with the smallest
+    * `priorityOf` value is started first. Pass e.g. negated sizes to start work early on the biggest
     * tasks and thus increase throughput.
     */
-  def parMapWithPriority[A: ClassTag, B: ClassTag](xs: Iterable[A], sortBy: A => Int)(f: A => B)(implicit flix: Flix): Iterable[B] = {
-    val arr = xs.toArray
-    arr.sortInPlaceBy(sortBy)
+  def parMapWithPriority[A: ClassTag, B: ClassTag](xs: Iterable[A], priorityOf: A => Int)(f: A => B)(implicit flix: Flix): Iterable[B] = {
+    val arr = sortByPriority(xs.toArray, priorityOf)
     parMap(ArraySeq.unsafeWrapArray(arr))(f)
   }
 
@@ -82,16 +81,56 @@ object ParOps {
   /**
     * Applies the function `f` to every value of the map `m` in parallel.
     *
-    * The values are scheduled in ascending `sortBy` order, i.e. the value with the smallest
-    * `sortBy` value is started first. Pass e.g. negated sizes to start work early on the biggest
+    * The values are scheduled in ascending `priorityOf` order, i.e. the value with the smallest
+    * `priorityOf` value is started first. Pass e.g. negated sizes to start work early on the biggest
     * tasks and thus increase throughput.
     */
-  def parMapValuesWithPriority[K, A, B](m: Map[K, A], sortBy: A => Int)(f: A => B)(implicit flix: Flix): Map[K, B] = {
-    val arr = m.toArray
-    arr.sortInPlaceBy { case (_, v) => sortBy(v) }
+  def parMapValuesWithPriority[K, A, B](m: Map[K, A], priorityOf: A => Int)(f: A => B)(implicit flix: Flix): Map[K, B] = {
+    val arr = sortByPriority[(K, A)](m.toArray, kv => priorityOf(kv._2))
     parMap(ArraySeq.unsafeWrapArray(arr)) {
       case (k, v) => (k, f(v))
     }.toMap
+  }
+
+  /**
+    * Returns the elements of `arr` in ascending `priorityOf` order. The sort is stable.
+    *
+    * Example:
+    * Given the elements `a`, `b`, and `c` where `priorityOf` returns `0` for `a` and `-9` for `b` and `c`:
+    *
+    * {{{
+    *   arr    = [a, b, c]
+    *   keys   = [(0, 0), (-9, 1), (-9, 2)]    // each (priority, index) pair is packed into a Long
+    *   sorted = [(-9, 1), (-9, 2), (0, 0)]
+    *   result = [b, c, a]
+    * }}}
+    *
+    * The elements `b` and `c` have the same key and keep their original order.
+    *
+    * Performance: We evaluate `priorityOf` once per element and sort the keys as primitives. Sorting the
+    * elements with an ordering derived from `priorityOf` evaluates it twice per comparison, and every
+    * evaluation has to follow the references from the element to its key.
+    */
+  private def sortByPriority[A: ClassTag](arr: Array[A], priorityOf: A => Int): Array[A] = {
+    val n = arr.length
+
+    // We pack the key into the upper 32 bits and the index into the lower 32 bits.
+    // The index breaks ties between equal keys, so the sort is stable.
+    val keys = new Array[Long](n)
+    var i = 0
+    while (i < n) {
+      keys(i) = (priorityOf(arr(i)).toLong << 32) | i.toLong
+      i += 1
+    }
+    java.util.Arrays.sort(keys)
+
+    val result = new Array[A](n)
+    i = 0
+    while (i < n) {
+      result(i) = arr(keys(i).toInt)
+      i += 1
+    }
+    result
   }
 
   /**

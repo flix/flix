@@ -13,8 +13,8 @@ mod Test.Exp.Tag.Simple {
         case OfInt64(Int64)
         case OfBigInt(BigInt)
         case OfString(String)
-        case OfArrayOfInt(Array[Int32, Static])
-        case OfArrayOfString(Array[String, Static])
+        case OfArrayOfInt(Array[Int32, Global])
+        case OfArrayOfString(Array[String, Global])
         case OfTuple(Bool, Char, String)
         case OfRecord({a = Int32}, {b = Char})
         case OfRecordOfTuple({a = ({b = Int32}, {c = Char})})
@@ -93,17 +93,17 @@ mod Test.Exp.Tag.Simple {
     def testStringTag02(): A = Test.Exp.Tag.Simple.A.OfString("Hello World!")
 
     @CompileTest
-    def testArrayOfIntTag01(): A \ IO = A.OfArrayOfInt(Array#{1, 2, 3} @ Static)
+    def testArrayOfIntTag01(): A \ IO = unsafe Write[Global] as IO { A.OfArrayOfInt(Array#{1, 2, 3} @ Global) }
 
     @CompileTest
-    def testArrayOfIntTag02(): A \ IO = Test.Exp.Tag.Simple.A.OfArrayOfInt(Array#{1, 2, 3} @ Static)
+    def testArrayOfIntTag02(): A \ IO = unsafe Write[Global] as IO { Test.Exp.Tag.Simple.A.OfArrayOfInt(Array#{1, 2, 3} @ Global) }
 
 
     @CompileTest
-    def testArrayOfStringTag01(): A \ IO = A.OfArrayOfString(Array#{"a", "b", "c"} @ Static)
+    def testArrayOfStringTag01(): A \ IO = unsafe Write[Global] as IO { A.OfArrayOfString(Array#{"a", "b", "c"} @ Global) }
 
     @CompileTest
-    def testArrayOfStringTag02(): A \ IO = Test.Exp.Tag.Simple.A.OfArrayOfString(Array#{"a", "b", "c"} @ Static)
+    def testArrayOfStringTag02(): A \ IO = unsafe Write[Global] as IO { Test.Exp.Tag.Simple.A.OfArrayOfString(Array#{"a", "b", "c"} @ Global) }
 
     @CompileTest
     def testTupleTag01(): A = A.OfTuple(true, 'a', "Hello World!")

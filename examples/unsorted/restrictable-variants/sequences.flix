@@ -703,15 +703,6 @@ mod Seq {
         Foldable.joinWith(f, sep, l)
 
     ///
-    /// Returns the elements of `l` as a `DelayList`.
-    ///
-    pub def toDelayList(l: Seq[s][a]): DelayList[a] = choose l {
-        case Seq.Nil         => DelayList.ENil
-        case Seq.One(x)      => DelayList.LCons(x, lazy DelayList.ENil)
-        case Seq.Cons(x, xs) => DelayList.LCons(x, lazy toDelayList(xs))
-    }
-
-    ///
     /// Returns the list `l` as a chain.
     ///
     pub def toChain(l: Seq[s][a]): Chain[a] =
@@ -720,7 +711,7 @@ mod Seq {
     ///
     /// Returns `l` as a MutDeque.
     ///
-    pub def toMutDeque(rc: Region[r], l: Seq[s][a]): MutDeque[a, r] \ r =
+    pub def toMutDeque(rc: Region[r], l: Seq[s][a]): MutDeque[a, r] \ { Read[r], Write[r] } =
         let d = MutDeque.empty(rc);
         forEach(x -> MutDeque.pushBack(x, d), l);
         d
@@ -768,7 +759,7 @@ mod Seq {
     ///
     /// Returns the list `l` as an array.
     ///
-    pub def toArray(rc: Region[r], l: Seq[s][a]): Array[a, r] \ r = {
+    pub def toArray(rc: Region[r], l: Seq[s][a]): Array[a, r] \ Write[r] = {
         let a = Array.empty(rc, length(l));
         forEach(match (i, b) -> Array.put(b, i, a), zipWithIndex(l));
         a
@@ -815,7 +806,7 @@ mod Seq {
     ///
     /// Returns an iterator over `l`.
     ///
-    pub def iterator(rc: Region[r], xs: Seq[s][a]): Iterator[a, r, r] \ r =
+    pub def iterator(rc: Region[r], xs: Seq[s][a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let ls = Ref.fresh(rc, open_variant_as Seq xs);
         let next = () -> {
             choose (Ref.get(ls)) {
@@ -825,15 +816,6 @@ mod Seq {
             }
         };
         Iterator.unfoldWithIter(rc, next)
-
-    ///
-    /// Returns the association list `l` as a `DelayMap`.
-    ///
-    /// If `l` contains multiple mappings with the same key, `toDelayMap` does not
-    /// make any guarantees about which mapping will be in the resulting map.
-    ///
-    pub def toDelayMap(l: Seq[s][(a, b)]): DelayMap[a, b] with Order[a] =
-        foldRight((x, acc) -> DelayMap.insert(fst(x), snd(x), acc), DelayMap.empty(), l)
 
 }
 
@@ -879,7 +861,7 @@ instance Foldable[Seq.Seq[s]] {
 
 instance Iterable[Seq.Seq[s][a]] {
     type Elm = a
-    pub def iterator(rc: Region[r], l: Seq.Seq[s][a]): Iterator[a, r, r] \ r = Seq.iterator(rc, l)
+    pub def iterator(rc: Region[r], l: Seq.Seq[s][a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] = Seq.iterator(rc, l)
 }
 
 instance ForEach[Seq.Seq[s][a]] {

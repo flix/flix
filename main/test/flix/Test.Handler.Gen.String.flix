@@ -51,7 +51,7 @@ mod Test.Handler.Gen.String {
         case _ => unreachable!()
     }
 
-    def getAndInc(r: Ref[String, r]): String \ r =
+    def getAndInc(r: Ref[String, r]): String \ Read[r] + Write[r] =
         let c = Ref.get(r);
         Ref.put(next(c), r);
         c

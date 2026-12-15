@@ -73,7 +73,7 @@ Run master and the change from checkouts of their own commits (master is the mer
 java -Xms8g -Xmx8g -jar out/flix/assembly.dest/out.jar --top foo.flix
 ```
 
-When compilation finishes, the phase label in the top-left corner changes to `done` and the TUI waits for `q`.
+When compilation finishes, the phase label in the top-left corner changes to `done` and the TUI waits for `q`. Pressing `q` before that abandons the compilation and exits with code 130.
 
 The TUI is turned off when the JVM has no console (`System.console() == null` in `Main.scala`). So `./mill flix.run --top foo.flix` from a non-interactive shell, or the JAR with its output redirected, prints nothing and exits 0. To capture the screen without an interactive terminal (Windows):
 

@@ -32,7 +32,7 @@ pub mod Abort {
     /// Aborts the current computation with the given error message `m` enriched with a JVM stack trace.
     ///
     pub def abortWithTrace(m: String): Void \ Abort =
-        let trace = unsafe IO {
+        let trace = unsafe { Read[Global], IO } {
             let elems = Thread.currentThread().getStackTrace();
             formatStackTrace(Array.toList(elems), 3)
         };

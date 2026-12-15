@@ -12,7 +12,7 @@ mod Test.Derives.Coerce {
 
     enum PolyEnum[a](a) with Coerce
 
-    enum RegionEnum[r: Eff, a: Type](Region[r], a) with Coerce
+    enum RegionEnum[r: Region, a: Type](Region[r], a) with Coerce
 
     @Test
     def testUnitEnum(): Unit \ Assert =

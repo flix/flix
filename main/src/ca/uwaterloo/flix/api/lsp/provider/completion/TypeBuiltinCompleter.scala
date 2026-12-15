@@ -31,6 +31,8 @@ object TypeBuiltinCompleter {
       // F
       Completion.TypeBuiltinCompletion("Float32"   , range, Priority.High(0)),
       Completion.TypeBuiltinCompletion("Float64"   , range, Priority.Low(0)),
+      // G
+      Completion.TypeBuiltinCompletion("Global"    , range, Priority.Medium(0)),
       // I
       Completion.TypeBuiltinCompletion("Int16"     , range, Priority.Low(0)),
       Completion.TypeBuiltinCompletion("Int32"     , range, Priority.Higher(0)),

@@ -101,18 +101,18 @@ pub mod Debug {
             if (componentType.isPrimitive()) {
                 let name = componentType.getName();
                 match name {
-                    case "boolean" => Arrays.toString(unchecked_cast(obj as Array[Bool, Static]))
-                    case "char"    => Arrays.toString(unchecked_cast(obj as Array[Char, Static]))
-                    case "float"   => Arrays.toString(unchecked_cast(obj as Array[Float32, Static]))
-                    case "double"  => Arrays.toString(unchecked_cast(obj as Array[Float64, Static]))
-                    case "byte"    => Arrays.toString(unchecked_cast(obj as Array[Int8, Static]))
-                    case "short"   => Arrays.toString(unchecked_cast(obj as Array[Int16, Static]))
-                    case "int"     => Arrays.toString(unchecked_cast(obj as Array[Int32, Static]))
-                    case "long"    => Arrays.toString(unchecked_cast(obj as Array[Int64, Static]))
+                    case "boolean" => Arrays.toString(unchecked_cast(obj as Array[Bool, Global]))
+                    case "char"    => Arrays.toString(unchecked_cast(obj as Array[Char, Global]))
+                    case "float"   => Arrays.toString(unchecked_cast(obj as Array[Float32, Global]))
+                    case "double"  => Arrays.toString(unchecked_cast(obj as Array[Float64, Global]))
+                    case "byte"    => Arrays.toString(unchecked_cast(obj as Array[Int8, Global]))
+                    case "short"   => Arrays.toString(unchecked_cast(obj as Array[Int16, Global]))
+                    case "int"     => Arrays.toString(unchecked_cast(obj as Array[Int32, Global]))
+                    case "long"    => Arrays.toString(unchecked_cast(obj as Array[Int64, Global]))
                     case _         => Objects.toString(obj)
                 }
             } else {
-                Arrays.deepToString(unchecked_cast(obj as Array[Object, Static]))
+                Arrays.deepToString(unchecked_cast(obj as Array[Object, Global]))
             }
         } else {
             Objects.toString(obj)

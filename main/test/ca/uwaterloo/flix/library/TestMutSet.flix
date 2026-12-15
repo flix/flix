@@ -121,7 +121,7 @@ mod TestMutSet {
     def addAll01(): Unit \ Assert = region rc {
         let s1 = (MutSet.empty(rc): MutSet[Int32, _]);
         let s2 = (MutSet.empty(rc): MutSet[Int32, _]);
-        MutSet.addAll(MutSet.toSet(s1), s2);
+        MutSet.addAll(s1, s2);
         assertTrue(MutSet.isEmpty(s2))
     }
 
@@ -131,7 +131,7 @@ mod TestMutSet {
         let s2 = MutSet.empty(rc);
         MutSet.add(1, s1);
         MutSet.add(1, s1);
-        MutSet.addAll(MutSet.toSet(s1), s2);
+        MutSet.addAll(s1, s2);
         assertTrue(MutSet.sameElements(s1, s2))
     }
 
@@ -141,7 +141,7 @@ mod TestMutSet {
         let s2 = MutSet.empty(rc);
         MutSet.add(1, s1);
         MutSet.add(2, s1);
-        MutSet.addAll(MutSet.toSet(s1), s2);
+        MutSet.addAll(s1, s2);
         assertEq(expected = 3, MutSet.foldLeft((acc, a) -> acc + a, 0, s2))
     }
 
@@ -152,7 +152,7 @@ mod TestMutSet {
         MutSet.add(1, s1);
         MutSet.add(2, s1);
         MutSet.add(3, s1);
-        MutSet.addAll(MutSet.toSet(s1), s2);
+        MutSet.addAll(s1, s2);
         assertEq(expected = 6, MutSet.foldLeft((acc, a) -> acc + a, 0, s2))
     }
 
@@ -165,7 +165,7 @@ mod TestMutSet {
 
         region rc2 {
             let s2 = MutSet.empty(rc2);
-            MutSet.addAll(MutSet.toSet(s1), s2);
+            MutSet.addAll(s1, s2);
             assertEq(expected = "a" :: "b" :: "c" :: Nil, MutSet.toList(s2))
         }
     }
@@ -179,7 +179,7 @@ mod TestMutSet {
 
         region rc2 {
             let s2 = MutSet.empty(rc2);
-            MutSet.addAll(MutSet.toSet(s1), s2);
+            MutSet.addAll(s1, s2);
             assertEq(expected = MutSet.toSet(s1), MutSet.toSet(s2))
             }
         }

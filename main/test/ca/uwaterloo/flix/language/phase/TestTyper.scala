@@ -505,11 +505,11 @@ class TestTyper extends AnyFunSuite with TestUtils {
     // Regression test. See https://github.com/flix/flix/issues/4062
     val input =
       """
-        |def mkArray(): Array[Int32, Static] \ IO = Array#{} @ Static
+        |def mkArray(): Array[Int32, Global] \ IO = Array#{} @ Global
         |
         |def zero(): Int32 \ {} = %%ARRAY_LENGTH%%(mkArray())
         |pub eff IO
-        |pub type alias Static = IO
+        |pub type alias Global = IO
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[TypeError](result)
@@ -693,7 +693,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |}
         |
         |pub def f(): Unit \ IO =
-        |    let m = Ref.fresh(Static, None);
+        |    let m = Ref.fresh(Global, None);
         |    region rc {
         |        let x = Ref.fresh(rc, 123);
         |        Ref.put(Some(x), m);
@@ -713,7 +713,7 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |}
         |
         |pub def f(): Unit \ IO =
-        |    let m = Ref.fresh(Static, None);
+        |    let m = Ref.fresh(Global, None);
         |    region rc {
         |        let x = Ref.fresh(rc, 123);
         |        Ref.put(Some(_ -> x), m);
@@ -2168,6 +2168,138 @@ class TestTyper extends AnyFunSuite with TestUtils {
         |@NoSubEff
         |def f(): Unit \ IO = checked_ecast(())
         |pub eff IO
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectSuccess(result)
+  }
+
+  test("TooComplex.01") {
+    // The branches force an equation between two unions of six effect variables each.
+    val input =
+      """
+        |def u(f1: Unit -> Unit \ e1, f2: Unit -> Unit \ e2, f3: Unit -> Unit \ e3, f4: Unit -> Unit \ e4, f5: Unit -> Unit \ e5, f6: Unit -> Unit \ e6): Unit -> Unit \ e1 + e2 + e3 + e4 + e5 + e6 =
+        |    () -> { f1(); f2(); f3(); f4(); f5(); f6() }
+        |
+        |pub def f(): Int32 =
+        |    let _ = (a1, a2, a3, a4, a5, a6, b1, b2, b3, b4, b5, b6) ->
+        |        if (true) u(a1, a2, a3, a4, a5, a6) else u(b1, b2, b3, b4, b5, b6);
+        |    1
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[TypeError.TooComplex](result)
+  }
+
+  test("TooComplex.MaxEffVars.01") {
+    // The annotation sets the limit: it can also lower it.
+    val input =
+      """
+        |def u(f1: Unit -> Unit \ e1, f2: Unit -> Unit \ e2, f3: Unit -> Unit \ e3): Unit -> Unit \ e1 + e2 + e3 =
+        |    () -> { f1(); f2(); f3() }
+        |
+        |@MaxEffVars(4)
+        |pub def f(): Int32 =
+        |    let _ = (a1, a2, a3, b1, b2, b3) ->
+        |        if (true) u(a1, a2, a3) else u(b1, b2, b3);
+        |    1
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[TypeError.TooComplex](result)
+  }
+
+  test("TooComplex.MaxEffVars.02") {
+    // The annotation on a trait signature does not apply to the instance.
+    val input =
+      """
+        |def u(f1: Unit -> Unit \ e1, f2: Unit -> Unit \ e2, f3: Unit -> Unit \ e3, f4: Unit -> Unit \ e4, f5: Unit -> Unit \ e5, f6: Unit -> Unit \ e6): Unit -> Unit \ e1 + e2 + e3 + e4 + e5 + e6 =
+        |    () -> { f1(); f2(); f3(); f4(); f5(); f6() }
+        |
+        |trait T[a] {
+        |    @MaxEffVars(12)
+        |    pub def f(_: a): Int32 =
+        |        let _ = (a1, a2, a3, a4, a5, a6, b1, b2, b3, b4, b5, b6) ->
+        |            if (true) u(a1, a2, a3, a4, a5, a6) else u(b1, b2, b3, b4, b5, b6);
+        |        1
+        |}
+        |
+        |instance T[Bool] {
+        |    redef f(_: Bool): Int32 =
+        |        let _ = (a1, a2, a3, a4, a5, a6, b1, b2, b3, b4, b5, b6) ->
+        |            if (true) u(a1, a2, a3, a4, a5, a6) else u(b1, b2, b3, b4, b5, b6);
+        |        2
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[TypeError.TooComplex](result)
+  }
+
+  test("MaxEffVars.Def.01") {
+    val input =
+      """
+        |def u(f1: Unit -> Unit \ e1, f2: Unit -> Unit \ e2, f3: Unit -> Unit \ e3, f4: Unit -> Unit \ e4, f5: Unit -> Unit \ e5, f6: Unit -> Unit \ e6): Unit -> Unit \ e1 + e2 + e3 + e4 + e5 + e6 =
+        |    () -> { f1(); f2(); f3(); f4(); f5(); f6() }
+        |
+        |@MaxEffVars(12)
+        |pub def f(): Int32 =
+        |    let _ = (a1, a2, a3, a4, a5, a6, b1, b2, b3, b4, b5, b6) ->
+        |        if (true) u(a1, a2, a3, a4, a5, a6) else u(b1, b2, b3, b4, b5, b6);
+        |    1
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectSuccess(result)
+  }
+
+  test("MaxEffVars.Val.01") {
+    val input =
+      """
+        |def u(f1: Unit -> Unit \ e1, f2: Unit -> Unit \ e2, f3: Unit -> Unit \ e3, f4: Unit -> Unit \ e4, f5: Unit -> Unit \ e5, f6: Unit -> Unit \ e6): Unit -> Unit \ e1 + e2 + e3 + e4 + e5 + e6 =
+        |    () -> { f1(); f2(); f3(); f4(); f5(); f6() }
+        |
+        |@MaxEffVars(12)
+        |pub val x: Int32 = {
+        |    let _ = (a1, a2, a3, a4, a5, a6, b1, b2, b3, b4, b5, b6) ->
+        |        if (true) u(a1, a2, a3, a4, a5, a6) else u(b1, b2, b3, b4, b5, b6);
+        |    1
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectSuccess(result)
+  }
+
+  test("MaxEffVars.Sig.01") {
+    val input =
+      """
+        |def u(f1: Unit -> Unit \ e1, f2: Unit -> Unit \ e2, f3: Unit -> Unit \ e3, f4: Unit -> Unit \ e4, f5: Unit -> Unit \ e5, f6: Unit -> Unit \ e6): Unit -> Unit \ e1 + e2 + e3 + e4 + e5 + e6 =
+        |    () -> { f1(); f2(); f3(); f4(); f5(); f6() }
+        |
+        |trait T[a] {
+        |    @MaxEffVars(12)
+        |    pub def f(_: a): Int32 =
+        |        let _ = (a1, a2, a3, a4, a5, a6, b1, b2, b3, b4, b5, b6) ->
+        |            if (true) u(a1, a2, a3, a4, a5, a6) else u(b1, b2, b3, b4, b5, b6);
+        |        1
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectSuccess(result)
+  }
+
+  test("MaxEffVars.Instance.01") {
+    val input =
+      """
+        |def u(f1: Unit -> Unit \ e1, f2: Unit -> Unit \ e2, f3: Unit -> Unit \ e3, f4: Unit -> Unit \ e4, f5: Unit -> Unit \ e5, f6: Unit -> Unit \ e6): Unit -> Unit \ e1 + e2 + e3 + e4 + e5 + e6 =
+        |    () -> { f1(); f2(); f3(); f4(); f5(); f6() }
+        |
+        |trait T[a] {
+        |    pub def f(x: a): Int32
+        |}
+        |
+        |instance T[Bool] {
+        |    @MaxEffVars(12)
+        |    pub def f(_: Bool): Int32 =
+        |        let _ = (a1, a2, a3, a4, a5, a6, b1, b2, b3, b4, b5, b6) ->
+        |            if (true) u(a1, a2, a3, a4, a5, a6) else u(b1, b2, b3, b4, b5, b6);
+        |        1
+        |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectSuccess(result)
@@ -3765,6 +3897,119 @@ class TestTyper extends AnyFunSuite with TestUtils {
          """.stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[TypeError.MismatchedTypes](result)
+  }
+
+  test("TypeError.UnpinnedRegion.01") {
+    // A lambda over a reference that is never applied.
+    val input =
+      """
+        |def f(): Unit = {
+        |    let _g = a -> Ref.get(a);
+        |    ()
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.UnpinnedRegion](result)
+  }
+
+  test("TypeError.UnpinnedRegion.02") {
+    // A lambda passed to a function that never gives it an argument.
+    val input =
+      """
+        |def f(): Int32 = g(a -> Ref.get(a))
+        |
+        |def g(_f: a -> Int32 \ ef): Int32 \ ef = ???
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.UnpinnedRegion](result)
+  }
+
+  test("TypeError.UnpinnedRegion.03") {
+    // The check runs per scope: the lambda is inside a region.
+    val input =
+      """
+        |def f(): Int32 = region rc {
+        |    let a = Ref.fresh(rc, 1);
+        |    let _g = b -> Ref.put(2, b);
+        |    Ref.get(a)
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.UnpinnedRegion](result)
+  }
+
+  test("TypeError.HeapEffect.ReadIsNotWrite.01") {
+    val input =
+      """
+        |def f(a: Ref[Int32, r]): Unit \ Read[r] = Ref.put(1, a)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
+  }
+
+  test("TypeError.HeapEffect.WriteIsNotRead.01") {
+    val input =
+      """
+        |def f(a: Ref[Int32, r]): Int32 \ Write[r] = Ref.get(a)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError](result)
+  }
+
+  test("TypeError.HeapEffect.DistinctRegions.01") {
+    // `Read[r1]` and `Read[r2]` are different effects.
+    val input =
+      """
+        |def f(_a: Ref[Int32, r1], b: Ref[Int32, r2]): Int32 \ Read[r1] = Ref.get(b)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
+  }
+
+  test("TypeError.HeapEffect.DistinctRegions.02") {
+    // The dual: `a` is read, but the signature names the region of `b`.
+    val input =
+      """
+        |def f(a: Ref[Int32, r1], _b: Ref[Int32, r2]): Int32 \ Read[r2] = Ref.get(a)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
+  }
+
+  test("TypeError.HeapEffect.GlobalIsNotIO.01") {
+    // Access to the global region is not `IO`.
+    val input =
+      """
+        |def f(r: Ref[Int32, Global]): Int32 \ IO = Ref.get(r)
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError.EffectfulFunctionUsesOtherEffect](result)
+  }
+
+  test("TypeError.HeapEffect.Spawn.01") {
+    // A spawned thread may not write a local region.
+    val input =
+      """
+        |def f(): Unit \ IO = region rc {
+        |    let r = Ref.fresh(rc, 1);
+        |    spawn { Ref.put(2, r) } @ rc
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError](result)
+  }
+
+  test("TypeError.HeapEffect.EscapedRegion.01") {
+    // The region of the purified effects is `rc`, not the region of the outer reference.
+    val input =
+      """
+        |def f(a: Ref[Int32, r]): Int32 = region rc {
+        |    let b = Ref.fresh(rc, 1);
+        |    Ref.get(a) + Ref.get(b)
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[TypeError](result)
   }
 
 }

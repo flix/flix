@@ -791,6 +791,18 @@ mod TestReducible {
         assertTrue(Array.sameElements(Reducible.toArray(rc, Nel.Nel(1, 1 :: 2 :: 3 :: Nil)), Array#{1, 1, 2, 3} @ rc))
     }
 
+    @Test
+    def toArray04(): Unit \ Assert = region rc {
+        // `Identity` does not redefine `toArray`, so this runs the default implementation.
+        assertTrue(Array.sameElements(Reducible.toArray(rc, Identity.Identity(1)), Array#{1} @ rc))
+    }
+
+    @Test
+    def toArray05(): Unit \ Assert = region rc {
+        // `Identity` does not redefine `toArray`, so this runs the default implementation.
+        assertTrue(Array.sameElements(Reducible.toArray(rc, Identity.Identity("a")), Array#{"a"} @ rc))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // toVector                                                                //
     /////////////////////////////////////////////////////////////////////////////

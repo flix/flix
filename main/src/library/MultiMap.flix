@@ -61,6 +61,11 @@ pub mod MultiMap {
                 vs
     }
 
+    instance ForEach[MultiMap[k, v]] {
+        type Elm = (k, v)
+        pub def forEach(f: ((k, v)) -> Unit \ ef, m: MultiMap[k, v]): Unit \ ef = MultiMap.forEach(k -> v -> f((k, v)), m)
+    }
+
     instance Foldable[MultiMap[k]] {
         pub def foldLeft(f: (b, v) -> b \ ef, s: b, m: MultiMap[k, v]): b \ ef = MultiMap.foldLeft((acc, v) -> f(acc, v), s, m)
         pub def foldRight(f: (v, b) -> b \ ef, s: b, m: MultiMap[k, v]): b \ ef = MultiMap.foldRight(f, s, m)
@@ -514,10 +519,12 @@ pub mod MultiMap {
     }
 
     ///
-    /// Returns an iterator over all key-value pairs in `m` i.e. `k => Set#{v_1, ..., v_n}`.
+    /// Returns an iterator over all key-value pairs in `m`.
     ///
-    pub def iterator(rc: Region[r], m: MultiMap[k, v]): Iterator[(k, Set[v]), r, r] \ r =
+    /// A key with several values occurs in one pair for each of its values.
+    ///
+    pub def iterator(rc: Region[r], m: MultiMap[k, v]): Iterator[(k, v), { Read[r], Write[r] }, r] \ Write[r] =
         let MultiMap(m1) = m;
-        Map.iterator(rc, m1)
+        Map.iterator(rc, m1) |> Iterator.flatMap(match (k, s) -> Set.iterator(rc, s) |> Iterator.map(v -> (k, v)))
 
 }

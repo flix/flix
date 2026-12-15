@@ -40,7 +40,7 @@ pub mod Net.Dns {
             def lookup(host, k) = {
                 try {
                     let address = InetAddress.getByName(host);
-                    let addrBytes = Array.toList(address.getAddress());
+                    let addrBytes = unsafe Read[Global] as IO { Array.toList(address.getAddress()) };
                     let ipAddr = IpAddr.fromBytes(addrBytes);
                     k(Ok(ipAddr))
                 } catch {
@@ -53,10 +53,12 @@ pub mod Net.Dns {
             def lookupAll(host, k) = {
                 try {
                     let addrsArr = InetAddress.getAllByName(host);
-                    let addresses = addrsArr
-                        |> Array.toList
-                        |> List.map(a -> a.getAddress() |> Array.toList)
-                        |> List.map(IpAddr.fromBytes);
+                    let addresses = unsafe Read[Global] as IO {
+                        addrsArr
+                            |> Array.toList
+                            |> List.map(a -> a.getAddress() |> Array.toList)
+                            |> List.map(IpAddr.fromBytes)
+                    };
                     k(Ok(addresses))
                 } catch {
                     case ex: UnknownHostException     => k(Err(IoError(ErrorKind.UnknownHost, ex.getMessage())))

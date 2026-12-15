@@ -565,11 +565,11 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
     // Reset the progress bar.
     progressBar.complete()
 
-    // Stop the live compiler profiler TUI only if there are errors and no
-    // `codeGen` will follow. On the success path, leave it running so
-    // `codeGen` can continue updating it through the mid-end and backend phases.
+    // Finish only if there are errors and no `codeGen` will follow. On the
+    // success path, leave the live compiler profiler TUI running so `codeGen`
+    // can continue updating it through the mid-end and backend phases.
     if (errors.nonEmpty) {
-      compilerTop.foreach(_.stop())
+      finish()
     }
 
     // Return the result (which could contain soft failures).
@@ -660,8 +660,8 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
     // Reset the progress bar.
     progressBar.complete()
 
-    // Stop the live compiler profiler TUI, if it is running.
-    compilerTop.foreach(_.stop())
+    // The compilation is finished.
+    finish()
 
     // Return the result.
     result
@@ -687,6 +687,17 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
       Result.Err(errors)
     }
   }
+
+  /**
+    * Signals that the compilation is finished.
+    *
+    * `codeGen` does this itself, and so does a `check` that returns errors. A caller that
+    * stops after a successful `check` must call it: until then the live compiler profiler
+    * TUI shows the compilation as still running.
+    *
+    * The instance remains usable.
+    */
+  def finish(): Unit = compilerTop.foreach(_.stop())
 
   /**
     * Clears all caches used for incremental compilation.

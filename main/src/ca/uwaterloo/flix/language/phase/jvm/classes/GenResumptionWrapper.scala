@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, Const
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{DevFlixRuntime, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.mkDescriptor
-import ca.uwaterloo.flix.language.phase.jvm.{Mangle, MethodTypeDescs}
+import ca.uwaterloo.flix.language.phase.jvm.{JvmClass, Mangle, MethodTypeDescs}
 import ca.uwaterloo.flix.language.jvm.ClassDescs
 import org.objectweb.asm.{Label, MethodVisitor, Opcodes}
 
@@ -37,7 +37,7 @@ object GenResumptionWrapper {
   private def superClassDesc(tpe: ClassDesc): ClassDesc =
     GenAbstractArrow.desc(List(tpe), CD_Object)
 
-  def genByteCode(tpe: ClassDesc)(implicit flix: Flix): Array[Byte] = {
+  def gen(tpe: ClassDesc)(implicit flix: Flix): JvmClass = {
     val cm = mkClass(desc(tpe), IsFinal, superClassDesc(tpe))
     cm.mkConstructor(Constructor(tpe), IsPublic, constructorIns(tpe)(_))
     cm.mkField(ResumptionField(tpe), IsPrivate, IsFinal, NotVolatile)

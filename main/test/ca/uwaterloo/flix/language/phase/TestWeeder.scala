@@ -36,6 +36,15 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.DuplicateAnnotation](result)
   }
 
+  test("DuplicateAnnotation.03") {
+    val input =
+      """@MaxEffVars(12) @MaxEffVars(16)
+        |def f(): Unit = ()
+    """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.DuplicateAnnotation](result)
+  }
+
   test("DuplicateFormalParam.01") {
     val input = "def f(x: Int32, x: Int32): Int32 = 42"
     val result = check(input, Options.TestWithLibNix)
@@ -397,24 +406,27 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.IllegalAnnotation](result)
   }
 
-  test("IllegalEnum.01") {
+  test("IllegalAnnotation.LocalDef.04") {
+    // @MaxEffVars on local def should be illegal
     val input =
       """
-        |enum E(Int32) {
-        |    case C
+        |def f(): Int32 = {
+        |    @MaxEffVars(16)
+        |    def g(i) = if (i <= 0) 0 else g(i - 1);
+        |    g(10)
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalEnum](result)
+    expectError[WeederError.IllegalAnnotation](result)
   }
 
-  test("IllegalEnum.02") {
+  test("IllegalEnum.01") {
     val input =
       """
         |enum Foo()
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("IllegalEqualityConstraint.01") {
@@ -493,6 +505,15 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[WeederError.IllegalEscapeSequence](result)
+  }
+
+  test("IllegalExtMatchRule.01") {
+    val input =
+      """
+        |def f(): Int32 = ematch xvar A(1) { }
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("IllegalExtPattern.01") {
@@ -1323,6 +1344,16 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.MalformedInt](result)
   }
 
+  test("MalformedInt32.03") {
+    // The argument of an annotation is an Int32.
+    val input =
+      """@MaxEffVars(10000000000)
+        |def f(): Unit = ()
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MalformedInt](result)
+  }
+
   test("MalformedInt64.01") {
     val input = "def f(): Int64 = -100000000000000000000i64"
     val result = check(input, Options.TestWithLibNix)
@@ -1434,6 +1465,27 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[WeederError.MismatchedKindAnnotations](result)
+  }
+
+  test("MissingAnnotationArgument.01") {
+    val input =
+      """@MaxEffVars
+        |def f(): Unit = ()
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MissingAnnotationArgument](result)
+  }
+
+  test("MissingAnnotationArgument.02") {
+    val input =
+      """
+        |trait T[a] {
+        |    @MaxEffVars
+        |    pub def f(x: a): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MissingAnnotationArgument](result)
   }
 
   test("MissingArgumentList.01") {
@@ -1712,6 +1764,16 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.UndefinedAnnotation](result)
   }
 
+  test("UndefinedAnnotation.04") {
+    // An undefined annotation with an argument is reported as undefined.
+    val input =
+      """@MaxEffectVars(16)
+        |def foo(x: Int32): Int32 = 42
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.UndefinedAnnotation](result)
+  }
+
   test("UndefinedIntrinsic.01") {
     val input =
       """
@@ -1737,6 +1799,28 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[WeederError.UndefinedIntrinsic](result)
+  }
+
+  test("UnexpectedAnnotationArgument.01") {
+    val input =
+      """@Test(16)
+        |def f(): Unit = ()
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.UnexpectedAnnotationArgument](result)
+  }
+
+  test("UnexpectedAnnotationArgument.02") {
+    val input =
+      """
+        |def f(): Int32 = {
+        |    @Tailrec(16)
+        |    def g(i) = if (i <= 0) 0 else g(i - 1);
+        |    g(10)
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.UnexpectedAnnotationArgument](result)
   }
 
   // Testing that the casing of 'foo' and 'Foo' should match
@@ -1973,7 +2057,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |    try { true } catch {}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("MissingTypeParameter.Enum.01") {
@@ -1982,7 +2066,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |enum E[]
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("MissingTypeParameter.Struct.01") {
@@ -1991,7 +2075,19 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |struct S[] { }
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
+  }
+
+  test("MissingTypeParameter.Trait.01") {
+    val input =
+      """
+        |trait A[] {
+        |    def f(x: a): a
+        |}
+        |def main(): Unit = ()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("MissingTypeParameter.TypeAlias.01") {
@@ -2000,7 +2096,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |type alias T[] = Int32
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("MissingUse.Top.01") {
@@ -2009,7 +2105,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |use Foo.{}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("MissingUse.Mod.01") {
@@ -2020,7 +2116,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("MissingUse.Def.01") {
@@ -2031,7 +2127,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("MissingImport.Top.01") {
@@ -2040,7 +2136,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |import java.lang.{}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("MissingImport.Mod.01") {
@@ -2051,7 +2147,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("EmptyParPatterns.01") {
@@ -2060,7 +2156,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |def f(): Int32 = par () yield 1
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("EmptyTypeParamList.01") {
@@ -2081,7 +2177,7 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError.NeedAtleastOne](result)
+    expectError[WeederError.NeedAtleastOne](result)
   }
 
   test("IllegalUnaryPlus.01") {

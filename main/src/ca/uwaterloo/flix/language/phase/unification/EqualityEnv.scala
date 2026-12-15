@@ -29,6 +29,13 @@ case class EqualityEnv(private val m: Map[(Symbol.AssocTypeSym, TypeHead), Assoc
   }
 
   /**
+    * Returns the environment where `f` is applied to the value of every associated type definition.
+    */
+  def mapDefs(f: Type => Type): EqualityEnv = EqualityEnv(m.map {
+    case (key, AssocTypeDef(tparams, arg, ret)) => key -> AssocTypeDef(tparams, arg, f(ret))
+  })
+
+  /**
     * Adds the given associate type to the environment.
     */
   def addAssocTypeDef(sym: Symbol.AssocTypeSym, arg: Type, ret: Type): EqualityEnv = {

@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Volatility.NotVolatile
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, InstanceField}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{RootPackage, mkDesc}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, JvmClass, Mangle}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -26,7 +26,7 @@ object GenStruct {
     mkDesc(RootPackage, Mangle.mkClassName("Struct", elms.map(Mangle.erasedName)))
 
 
-  def genByteCode(elms: List[ClassDesc])(implicit flix: Flix): Array[Byte] = {
+  def gen(elms: List[ClassDesc])(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(desc(elms), IsFinal)
 
     elms.indices.foreach(i => cm.mkField(IndexField(elms, i), IsPublic, NotFinal, NotVolatile))

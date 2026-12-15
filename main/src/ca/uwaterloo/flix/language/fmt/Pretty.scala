@@ -150,6 +150,7 @@ object Pretty {
     // Regions
     case TypeConstructor.Region(sym) => ty("Region") ++ parens(tparam(sym.text))
     case TypeConstructor.RegionToStar => ty("RegionToStar")
+    case TypeConstructor.Global => ty("Global")
     case TypeConstructor.RegionWithoutRegion => ty("Region")
 
     // Error
@@ -317,6 +318,7 @@ object Pretty {
     case Kind.WildCaseSet => ty("CaseSet") ++ text("[???]")
     case Kind.Star => ty("Type")
     case Kind.Eff => ty("Eff")
+    case Kind.Region => ty("Region")
     case Kind.Bool => ty("Bool")
     case Kind.RecordRow => ty("RecordRow")
     case Kind.SchemaRow => ty("SchemaRow")
@@ -333,7 +335,7 @@ object Pretty {
     * Returns the given constant `c` as a tree, written as a literal, e.g. `42i32`.
     *
     * A literal has the token type the LSP gives it in source, which for `()`, `null`, the Booleans,
-    * `{}` and `Static` is the type token.
+    * `{}` and `Global` is the type token.
     */
   def constant(c: Constant): RichText = c match {
     case Constant.Unit => ty("()")
@@ -351,7 +353,7 @@ object Pretty {
     case Constant.Str(lit) => Token(SemanticTokenType.String, "\"" + lit + "\"")
     case Constant.Regex(lit) => Token(SemanticTokenType.Regexp, "regex\"" + lit.pattern() + "\"")
     case Constant.RecordEmpty => ty("{}")
-    case Constant.Static => ty("Static")
+    case Constant.Global => ty("Global")
   }
 
   /**
@@ -387,6 +389,7 @@ object Pretty {
     case DisplayType.Univ => ef("Univ")
     case DisplayType.Region(sym) => tparam(sym.text)
     case DisplayType.RegionToStar => ty("Region")
+    case DisplayType.Global => ty("Global")
     case DisplayType.RegionWithoutRegion => ty("RegionWithoutRegion")
     case DisplayType.Record(labels) =>
       text("{ ") ++ sep(", ", labels.map(label)) ++ text(" }")
@@ -419,6 +422,7 @@ object Pretty {
     case DisplayType.Or(tpes) => sep(text(" ") ++ kw("or") ++ text(" "), tpes.map(delimit))
     case DisplayType.Complement(tpe) => op("~") ++ delimit(tpe)
     case DisplayType.Union(tpes) => text("{") ++ sep(", ", tpes.map(visit)) ++ text("}")
+    case DisplayType.EffectSet(tpes) => text("{ ") ++ sep(", ", tpes.map(visit)) ++ text(" }")
     case DisplayType.Plus(tpes) => sep(text(" ") ++ op("+") ++ text(" "), tpes.map(delimit))
     case DisplayType.Intersection(tpes) => sep(text(" ") ++ op("&") ++ text(" "), tpes.map(delimit))
     case DisplayType.SymmetricDiff(tpes) => sep(text(" ") ++ op("⊕") ++ text(" "), tpes.map(delimit))

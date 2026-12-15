@@ -16,7 +16,7 @@ pub mod Util.Checksum {
     /// Returns the SHA-256 digest of the given bytes `v`.
     ///
     pub def sha256(v: Vector[Int8]): Vector[Int8] =
-        unsafe IO {
+        unsafe { Read[Global], IO } {
             let md = MessageDigest.getInstance("SHA-256");
             Array.toVector(md.digest(v))
         }

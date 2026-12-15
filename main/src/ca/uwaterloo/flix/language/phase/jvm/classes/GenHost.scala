@@ -15,25 +15,25 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Volatility.NotVolatile
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, StaticConstructorMethod, StaticField, StaticMethod}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.{mkDescriptor, mkVoidDescriptor}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, MethodTypeDescs}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, ClassMaker, JvmClass, MethodTypeDescs}
 import org.objectweb.asm.{MethodVisitor, Opcodes}
 
 import java.lang.constant.ConstantDescs.{CD_int, CD_long, CD_void}
 import java.lang.constant.{ClassDesc, MethodTypeDesc}
 
 /**
-  * The `dev.flix.runtime.Global` class, which holds the global id counter and the command line arguments.
+  * The `dev.flix.runtime.Host` class, which holds the global id counter and the command line arguments.
   */
-object GenGlobal {
+object GenHost {
 
   /**
-    * The JVM class descriptor for the generated `Global` class.
+    * The JVM class descriptor for the generated `Host` class.
     *
     * The name is fixed in source code, so it is neither mangled nor `$` suffixed.
     */
-  val Desc: ClassDesc = FlixClasses.Global
+  val Desc: ClassDesc = FlixClasses.Host
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(this.Desc, IsFinal)
 
     cm.mkConstructor(Constructor, IsPublic, nullarySuperConstructor(ClassConstants.Object.Constructor)(_))

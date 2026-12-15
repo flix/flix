@@ -8,7 +8,7 @@ struct Tree[k, v, r] {
 
 mod Tree {
     // A function to search the tree `t` for the given key `k`.
-    pub def search(k: k, t: Tree[k, v, r]): Option[v] \ r with Order[k] =
+    pub def search(k: k, t: Tree[k, v, r]): Option[v] \ Read[r] with Order[k] =
         match (k <=> t->key) {
             case Comparison.EqualTo => Some(t->value)
             case Comparison.LessThan =>

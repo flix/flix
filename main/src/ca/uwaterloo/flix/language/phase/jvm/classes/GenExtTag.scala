@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.Volatility.NotVolatile
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, InstanceField}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{RootPackage, mkDesc}
-import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, JvmClass, Mangle}
 
 import java.lang.constant.ClassDesc
 
@@ -31,7 +31,7 @@ object GenExtTag {
   def desc(elms: List[ClassDesc]): ClassDesc =
     mkDesc(RootPackage, Mangle.mkClassName("ExtTag", elms.map(Mangle.erasedName)))
 
-  def genByteCode(elms: List[ClassDesc])(implicit flix: Flix): Array[Byte] = {
+  def gen(elms: List[ClassDesc])(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkClass(desc(elms), IsFinal, superClass = GenExtTagged.Desc)
 
     cm.mkConstructor(Constructor(elms), IsPublic, nullarySuperConstructor(GenExtTagged.Constructor)(_))

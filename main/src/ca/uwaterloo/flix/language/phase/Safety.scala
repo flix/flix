@@ -75,7 +75,7 @@ object Safety {
   /**
     * Checks the safety and well-formedness of `exp0`.
     *
-    *   - [[Expr.Handler]] are not defined for primitive effects.
+    *   - [[Expr.Handler]] are not defined for effects marked `@Unhandleable`.
     *   - JVM operations and casts are allowed by the relevant [[SecurityContext]].
     *   - [[Expr.UncheckedCast]] are not impossible.
     *   - [[Expr.Throw]] only throws exceptions.
@@ -211,6 +211,12 @@ object Safety {
       visitExp(exp2)
       visitExp(exp3)
 
+    case Expr.ArraySlice(exp1, exp2, exp3, exp4, _, _, _) =>
+      visitExp(exp1)
+      visitExp(exp2)
+      visitExp(exp3)
+      visitExp(exp4)
+
     case Expr.StructNew(_, fields, region, _, _, _) =>
       fields.foreach { case (_, exp) => visitExp(exp) }
       region.foreach(visitExp)
@@ -275,9 +281,9 @@ object Safety {
       checkThrow(exp)
 
     case Expr.Handler(symUse, rules, _, _, _, _, _) =>
-      // Check for [[PrimitiveEffectInRunWith]]
-      if (Symbol.isPrimitiveEff(symUse.sym)) {
-        sctx.errors.add(PrimitiveEffectInRunWith(symUse.sym, symUse.qname.loc))
+      // Check for [[UnhandleableEffInRunWith]]
+      if (root.effects(symUse.sym).ann.isUnhandleable) {
+        sctx.errors.add(UnhandleableEffInRunWith(symUse.sym, symUse.qname.loc))
       }
       rules.foreach(rule => visitExp(rule.exp))
 
@@ -889,7 +895,7 @@ object Safety {
   /** Returns `true` if `eff` includes control effects (e.g. Console). */
   private def hasControlEffects(eff: Type): Boolean = {
     // TODO: This is unsound and incomplete because it ignores type variables, associated types, etc.
-    !eff.effects.forall(Symbol.isPrimitiveEff)
+    !eff.effects.forall(sym => Symbol.isPrimitiveEff(sym) || Symbol.isHeapEff(sym))
   }
 
   /** Companion object for [[SharedContext]] */

@@ -402,7 +402,7 @@ object SemanticTokensProvider {
 
       case Constant.RecordEmpty => Iterator(SemanticToken(SemanticTokenType.Type, Nil, loc))
 
-      case Constant.Static => Iterator(SemanticToken(SemanticTokenType.Type, Nil, loc))
+      case Constant.Global => Iterator(SemanticToken(SemanticTokenType.Type, Nil, loc))
     }
 
     case Expr.Lambda(fparam, exp, _, _) =>
@@ -534,6 +534,9 @@ object SemanticTokensProvider {
 
     case Expr.ArrayLength(exp, _, _) =>
       visitExp(exp)
+
+    case Expr.ArraySlice(exp1, exp2, exp3, exp4, _, _, _) =>
+      visitExp(exp1) ++ visitExp(exp2) ++ visitExp(exp3) ++ visitExp(exp4)
 
     case Expr.StructNew(sym, fields, region, _, _, _) =>
       val (names, exps) = fields.unzip
@@ -872,6 +875,7 @@ object SemanticTokensProvider {
     case TypeConstructor.Effect(_, _) => true
     case TypeConstructor.Region(_) => true
     case TypeConstructor.RegionToStar => true
+    case TypeConstructor.Global => true
 
     // invisible
     case TypeConstructor.AnyType => false

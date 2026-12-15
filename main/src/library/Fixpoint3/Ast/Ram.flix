@@ -36,7 +36,7 @@ pub mod Fixpoint3.Ast.Ram {
     ///
     /// The extensible database (EDB) of a program.
     ///
-    pub type alias Facts = Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Static]]
+    pub type alias Facts = Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]]
 
     ///
     /// `FactsTuple` consists of `(oldFacts, newFacts)`, where `oldFacts` are given through

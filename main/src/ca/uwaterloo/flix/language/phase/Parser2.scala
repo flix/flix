@@ -13,7 +13,7 @@ import ca.uwaterloo.flix.language.ast.SyntaxTree.TreeKind
 import ca.uwaterloo.flix.language.ast.shared.{Source, SyntacticContext}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.ParseError.*
-import ca.uwaterloo.flix.language.errors.{ParseError, WeederError}
+import ca.uwaterloo.flix.language.errors.ParseError
 import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps, Result}
 
 import scala.collection.mutable.ArrayBuffer
@@ -163,10 +163,10 @@ object Parser2 {
     val (stale, fresh) = changeSet.partition(tokens0, oldRoot.units)
 
     // Schedule the biggest sources first to increase throughput.
-    def sortBy(p: (Source, SourceTokens)): Int = -p._2.tokens.length
+    def priorityOf(p: (Source, SourceTokens)): Int = -p._2.tokens.length
 
     // Parse each stale source in parallel and join them into a WeededAst.Root.
-    val (refreshed, errors) = ParOps.parMapWithPriority(stale, sortBy) {
+    val (refreshed, errors) = ParOps.parMapWithPriority(stale, priorityOf) {
       case (src, tokens) =>
         val (tree, errors) = parse(src, tokens.tokens)
         (src -> tree, errors)
@@ -882,10 +882,7 @@ object Parser2 {
   private val NAME_PACKAGE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_FIELD: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
-  // TODO: Static is used as a type in Prelude.flix. Static is also an expression.
-  //       refactor When Static is used as a region "@ Static" to "@ static" since lowercase is
-  //       a keyword.
-  private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase, TokenKind.KeywordStaticUppercase)
+  private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_KIND: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_EFFECT: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_MODULE: Set[TokenKind] = Set(TokenKind.NameUppercase)
@@ -1377,7 +1374,7 @@ object Parser2 {
       if (eat(TokenKind.CurlyL)) {
         // Check for illegal enum using both shorthand and body.
         if (isShorthand) {
-          closeWithError(open(), WeederError.IllegalEnum(nameLoc))
+          closeWithError(open(), ParseError.IllegalEnum(SyntacticContext.Unknown, nameLoc))
         }
         enumCases()
         expect(TokenKind.CurlyR)
@@ -1531,7 +1528,7 @@ object Parser2 {
         val mark = open()
         val loc = currentSourceLocation()
         Type.parameters()
-        closeWithError(mark, WeederError.IllegalOperationTypeParams(loc))
+        closeWithError(mark, ParseError.IllegalOperationTypeParams(SyntacticContext.Unknown, loc))
       }
 
       if (at(TokenKind.ParenL)) {
@@ -1545,7 +1542,7 @@ object Parser2 {
         val mark = open()
         eat(TokenKind.Backslash)
         Type.ttype()
-        closeWithError(mark, WeederError.IllegalEffectfulOperation(typeLoc))
+        closeWithError(mark, ParseError.IllegalEffectfulOperation(SyntacticContext.Unknown, typeLoc))
       }
       if (at(TokenKind.KeywordWith)) {
         Type.constraints()
@@ -1561,12 +1558,33 @@ object Parser2 {
       close(mark, TreeKind.ModifierList)
     }
 
-    def annotations()(implicit s: State): Mark.Closed = {
+    def annotations()(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
       val mark = open()
       while (at(TokenKind.Annotation) && !eof()) {
-        advance()
+        annotation()
       }
       close(mark, TreeKind.AnnotationList)
+    }
+
+    /** Parses an annotation with an optional integer argument, e.g. `@Test` or `@MaxEffVars(16)`. */
+    private def annotation()(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
+      assert(at(TokenKind.Annotation))
+      val mark = open()
+      expect(TokenKind.Annotation)
+      if (eat(TokenKind.ParenL)) {
+        if (!eat(TokenKind.LiteralInt)) {
+          // The argument is not an integer. Skip ahead until we hit the closing parenthesis or a declaration.
+          val errMark = open()
+          val actual = nth(0)
+          val error = UnexpectedToken(expected = NamedTokenSet.FromKinds(Set(TokenKind.LiteralInt)), actual = Some(actual), sctx, hint = Some("an annotation argument must be an integer literal."), loc = currentSourceLocation())
+          while (!at(TokenKind.ParenR) && !nth(0).isFirstInDecl && !eof()) {
+            advance()
+          }
+          closeWithError(errMark, error, Some(actual))
+        }
+        expect(TokenKind.ParenR)
+      }
+      close(mark, TreeKind.Annotation)
     }
 
     def parameters()(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
@@ -1649,9 +1667,11 @@ object Parser2 {
             exprMarks.addOne(expression())
           } else {
             // Same line: We assume that a binary operator is missing between the two expressions,
-            // so we create a Binary node with a synthetic OperatorError child.
-            // The Weeder will detect OperatorError, emit ParseError.MissingBinaryOperator,
-            // and produce LetMatch(Wild) so both sub-expressions can still be type-checked.
+            // so we report the error and create a Binary node with a synthetic OperatorError child.
+            // The Weeder will detect OperatorError and produce LetMatch(Wild) so both
+            // sub-expressions can still be type-checked.
+            val errorLoc = mkSourceLocation(previousSourceLocation().end, currentSourceLocation().start)
+            s.errors.append(ParseError.MissingBinaryOperator(sctx, errorLoc))
             val lastIdx = exprMarks.length - 1
             val mark = openBefore(exprMarks(lastIdx))
             val markOp = open()
@@ -2104,7 +2124,7 @@ object Parser2 {
         case TokenKind.KeywordThrow => throwExpr()
         case TokenKind.KeywordNew => ambiguousNewExpr()
         case TokenKind.KeywordSuper => invokeSuperExpr()
-        case TokenKind.KeywordStaticUppercase => staticExpr()
+        case TokenKind.KeywordGlobal => globalExpr()
         case TokenKind.KeywordSelect => selectExpr()
         case TokenKind.KeywordSpawn => spawnExpr()
         case TokenKind.KeywordPar => parYieldExpr()
@@ -3037,10 +3057,13 @@ object Parser2 {
           namedTokenSet = NamedTokenSet.FromKinds(Set(TokenKind.KeywordDef, TokenKind.Annotation)),
           checkForItem = kind => kind == TokenKind.KeywordDef || kind == TokenKind.Annotation,
           getItem = () => {
-            // Skip past any annotations to find the `def` keyword.
+            // Skip past any annotations, and their arguments, to find the `def` keyword.
             var defOffset = 0
             while (nth(defOffset) == TokenKind.Annotation) {
               defOffset += 1
+              if (nth(defOffset) == TokenKind.ParenL && nth(defOffset + 1) == TokenKind.LiteralInt && nth(defOffset + 2) == TokenKind.ParenR) {
+                defOffset += 3
+              }
             }
             // If `def` is followed by `new`, parse as JvmConstructor; otherwise JvmMethod.
             if (nth(defOffset + 1) == TokenKind.KeywordNew) jvmConstructor()
@@ -3098,12 +3121,12 @@ object Parser2 {
       close(mark, TreeKind.Expr.JvmConstructor)
     }
 
-    private def staticExpr()(implicit s: State): Mark.Closed = {
+    private def globalExpr()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
-      assert(at(TokenKind.KeywordStaticUppercase))
+      assert(at(TokenKind.KeywordGlobal))
       val mark = open()
-      expect(TokenKind.KeywordStaticUppercase)
-      close(mark, TreeKind.Expr.Static)
+      expect(TokenKind.KeywordGlobal)
+      close(mark, TreeKind.Expr.Global)
     }
 
     private def selectExpr()(implicit s: State): Mark.Closed = {
@@ -3775,9 +3798,8 @@ object Parser2 {
         case TokenKind.KeywordNot
              | TokenKind.Tilde
              | TokenKind.KeywordRvnot => unaryType()
-        // TODO: Static is used as a type name in Prelude.flix. That requires special handling here.
-        // If this rule is removed, remove KeywordStaticUppercase from FIRST_TYPE too.
-        case TokenKind.KeywordStaticUppercase => nameUnqualified(Set(TokenKind.KeywordStaticUppercase))
+        // `Global` is a keyword: it is the global region as an expression, and the type of that region here.
+        case TokenKind.KeywordGlobal => nameUnqualified(Set(TokenKind.KeywordGlobal))
         case t =>
           val mark = open()
           val error = UnexpectedToken(expected = NamedTokenSet.Type, actual = Some(t), loc = currentSourceLocation())

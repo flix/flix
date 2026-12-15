@@ -41,7 +41,7 @@ pub mod Fixpoint3.PrecedenceGraph {
     /// they are merged into the same pseudostratum `[{1}, {4}]`. Thus, the list of
     /// pseudostrata is `[[{1}, {4}], {2, 3}]`.
     ///
-    pub def getPseudoStrata(g: MutGraph[r]): List[PseudoStratum] \ r = region rc {
+    pub def getPseudoStrata(g: MutGraph[r]): List[PseudoStratum] \ Read[r] = region rc {
         let sorted = MutGraph.getSCCOrder(g);
         let pseudoStratums = MutList.empty(rc);
         def loop(s1, list) = match list {

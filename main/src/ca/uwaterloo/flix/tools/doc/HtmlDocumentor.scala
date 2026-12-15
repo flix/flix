@@ -1971,10 +1971,12 @@ object HtmlDocumentor {
     case Annotation.Inline(_) => true
     case Annotation.DontInline(_) => true
     case Annotation.TailRecursive(_) => true
+    case Annotation.Unhandleable(_) => true
 
     case Annotation.CompileTest(_) => false
     case Annotation.LoweringTargetChannel(_) => false
     case Annotation.LoweringTargetDatalog(_) => false
+    case Annotation.MaxEffVars(_, _) => false
     case Annotation.NoSubEff(_) => false
     case Annotation.Skip(_) => false
     case Annotation.Test(_) => false

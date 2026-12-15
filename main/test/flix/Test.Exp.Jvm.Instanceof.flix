@@ -62,8 +62,8 @@ mod Test.Exp.Jvm.Instanceof {
         assertFalse("Hello World" instanceof StringBuilder)
 
     @Test
-    def testInstanceof13(): Unit \ Assert + IO = {
-        let arr = Array#{"hi"} @ Static;
+    def testInstanceof13(): Unit \ Assert + IO = unsafe { Read[Global], Write[Global] } as IO {
+        let arr = Array#{"hi"} @ Global;
         assertTrue(Array.get(0, arr) instanceof JString)
     }
 

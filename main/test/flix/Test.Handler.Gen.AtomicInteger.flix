@@ -29,7 +29,7 @@ mod Test.Handler.Gen.AtomicInteger {
             }
         }
 
-    def getAndInc(r: Ref[AtomicInteger, r]): AtomicInteger \ r =
+    def getAndInc(r: Ref[AtomicInteger, r]): AtomicInteger \ Read[r] + Write[r] =
         let i = toInt(Ref.get(r));
         Ref.put(newAtomicInteger(i + 1), r);
         newAtomicInteger(i)

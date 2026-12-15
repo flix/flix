@@ -12,9 +12,9 @@ import ca.uwaterloo.flix.language.ast.SyntaxTree.{Tree, TreeKind}
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.{ChangeSet, Name, ReadAst, SemanticOp, SourceLocation, SourcePosition, Symbol, SyntaxTree, Token, TokenKind, WeededAst}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
-import ca.uwaterloo.flix.language.errors.ParseError.*
+import ca.uwaterloo.flix.language.errors.ParseError.NamedTokenSet
+import ca.uwaterloo.flix.language.errors.WeederError
 import ca.uwaterloo.flix.language.errors.WeederError.*
-import ca.uwaterloo.flix.language.errors.{ParseError, WeederError}
 import ca.uwaterloo.flix.util.collection.{ArrayOps, Nel, SeqOps}
 import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps, Result}
 
@@ -51,10 +51,10 @@ object Weeder2 {
       val (stale, fresh) = changeSet.partition(root.units, oldRoot.units)
 
       // Schedule the biggest sources first to increase throughput.
-      def sortBy(p: (Source, SyntaxTree.Tree)): Int = -p._1.data.length
+      def priorityOf(p: (Source, SyntaxTree.Tree)): Int = -p._1.data.length
 
       // Weed each source file in parallel. A unit that fails hard yields `None`.
-      val refreshed = ParOps.parMapWithPriority(stale, sortBy) {
+      val refreshed = ParOps.parMapWithPriority(stale, priorityOf) {
         case (src, tree) => weed(tree).map(src -> _)
       }
 
@@ -145,7 +145,7 @@ object Weeder2 {
     }
     // Issue an error if it's empty.
     if (uses.isEmpty) {
-      val error = NeedAtleastOne(NamedTokenSet.Name, SyntacticContext.Unknown, None, tree.loc)
+      val error = NeedAtleastOne(NamedTokenSet.Name, None, tree.loc)
       sctx.errors.add(error)
     }
     uses
@@ -171,7 +171,7 @@ object Weeder2 {
 
       // recover from missing alias by using ident
       case ident :: _ =>
-        val error = Malformed(NamedTokenSet.Alias, SyntacticContext.Unknown, hint = Some(s"Give an alias after ${TokenKind.ArrowThickR.display}."), loc = tree.loc)
+        val error = Malformed(NamedTokenSet.Alias, hint = Some(s"Give an alias after ${TokenKind.ArrowThickR.display}."), loc = tree.loc)
         sctx.errors.add(error)
         val qname = Name.QName(namespace, ident, tree.loc)
         UseOrImport.Use(pkg, qname, ident, ident.loc)
@@ -190,7 +190,7 @@ object Weeder2 {
         val imports = visitImportMany(importMany, jname.fqn)
         // Issue an error if it's empty.
         if (imports.isEmpty) {
-          val error = NeedAtleastOne(NamedTokenSet.Name, SyntacticContext.Unknown, None, importMany.loc)
+          val error = NeedAtleastOne(NamedTokenSet.Name, None, importMany.loc)
           sctx.errors.add(error)
         }
         imports
@@ -225,7 +225,7 @@ object Weeder2 {
         UseOrImport.Import(jname, alias, tree.loc)
       // recover from missing alias by using ident
       case ident :: _ =>
-        val error = Malformed(NamedTokenSet.Alias, SyntacticContext.Unknown, hint = Some(s"Give an alias after ${TokenKind.ArrowThickR.display}."), loc = tree.loc)
+        val error = Malformed(NamedTokenSet.Alias, hint = Some(s"Give an alias after ${TokenKind.ArrowThickR.display}."), loc = tree.loc)
         sctx.errors.add(error)
         UseOrImport.Import(Name.JavaName(Seq(ident.name), tree.loc), ident, ident.loc)
       case _ => throw InternalCompilerException("Parser passed malformed use with alias", tree.loc)
@@ -599,16 +599,17 @@ object Weeder2 {
       val optAnn = tryPick(TreeKind.AnnotationList, tree)
       val ann = optAnn.map(
           tree => {
-            val tokens = pickAllTokens(tree)
+            val trees = pickAll(TreeKind.Annotation, tree)
+            val tokens = trees.map(pickToken(TokenKind.Annotation, _))
             // Check for duplicate annotations
-            val errors = SeqOps.getDuplicates(tokens.toSeq, (t: Token) => t.text).map(pair => {
+            val errors = SeqOps.getDuplicates(tokens, (t: Token) => t.text).map(pair => {
               val name = pair._1.text
               val loc1 = pair._1.mkSourceLocation()
               val loc2 = pair._2.mkSourceLocation()
               DuplicateAnnotation(name.stripPrefix("@"), loc1, loc2)
             })
             errors.foreach(sctx.errors.add)
-            val result = tokens.toList.map(visitAnnotation)
+            val result = trees.map(visitAnnotation)
             checkInlineAndDontInline(result)
             result
           })
@@ -631,10 +632,13 @@ object Weeder2 {
       }
     }
 
-    private def visitAnnotation(token: Token)(implicit sctx: SharedContext): Annotation = {
+    private def visitAnnotation(tree: Tree)(implicit sctx: SharedContext): Annotation = {
+      expect(tree, TreeKind.Annotation)
+      val token = pickToken(TokenKind.Annotation, tree)
       val loc = token.mkSourceLocation()
+      val name = token.text.stripPrefix("@")
       import Annotation.*
-      token.text match {
+      val ann = token.text match {
         case "@CompileTest" => CompileTest(loc)
         case "@DefaultHandler" => DefaultHandler(loc)
         case "@Deprecated" => Deprecated(loc)
@@ -647,17 +651,56 @@ object Weeder2 {
         case "@LoweringTargetDatalog" => LoweringTargetDatalog(loc)
         case "@Lazy" => Lazy(loc)
         case "@LazyWhenPure" => LazyWhenPure(loc)
+        case "@MaxEffVars" => visitMaxEffVars(tree, name, loc)
         case "@NoSubEff" => NoSubEff(loc)
         case "@Skip" => Skip(loc)
         case "@Test" => Test(loc)
         case "@Tailrec" => TailRecursive(loc)
         case "@Terminates" => Terminates(loc)
-        case other =>
-          val name = other.stripPrefix("@")
+        case "@Unhandleable" => Unhandleable(loc)
+        case _ =>
           val error = UndefinedAnnotation(name, loc)
           sctx.errors.add(error)
           Annotation.Error(name, loc)
       }
+      // Only `@MaxEffVars` takes an argument. An erroneous annotation has already been reported.
+      ann match {
+        case MaxEffVars(_, _) => ()
+        case Annotation.Error(_, _) => ()
+        case _ =>
+          if (hasAnnotationArgument(tree)) {
+            sctx.errors.add(UnexpectedAnnotationArgument(name, loc))
+          }
+      }
+      ann
+    }
+
+    /**
+      * Returns the `@MaxEffVars` annotation of `tree` with its integer argument.
+      *
+      * Returns [[Annotation.Error]] if the argument is missing or malformed.
+      */
+    private def visitMaxEffVars(tree: Tree, name: String, loc: SourceLocation)(implicit sctx: SharedContext): Annotation = {
+      tryPickToken(TokenKind.LiteralInt, tree) match {
+        case Some(arg) => Constants.toInt32(arg) match {
+          case Expr.Cst(Constant.Int32(limit), _) => Annotation.MaxEffVars(limit, loc)
+          case _ => Annotation.Error(name, loc) // The malformed literal has already been reported.
+        }
+        case None =>
+          // The parser has already reported an argument that is not an integer.
+          if (!hasAnnotationArgument(tree)) {
+            sctx.errors.add(MissingAnnotationArgument(name, loc))
+          }
+          Annotation.Error(name, loc)
+      }
+    }
+
+    /**
+      * Returns `true` if the annotation `tree` has an argument, e.g. `@MaxEffVars(16)`.
+      */
+    def hasAnnotationArgument(tree: Tree): Boolean = {
+      expect(tree, TreeKind.Annotation)
+      tryPickToken(TokenKind.ParenL, tree).isDefined
     }
 
     private def pickEqualityConstraints(tree: Tree)(implicit sctx: SharedContext): List[EqualityConstraint] = {
@@ -752,7 +795,7 @@ object Weeder2 {
             Nel.unsafeFrom(fparams)
           }
         case None =>
-          val error = UnexpectedToken(NamedTokenSet.FromKinds(Set(TokenKind.ParenL)), actual = None, SyntacticContext.Decl.Module, loc = tree.loc)
+          val error = Missing(NamedTokenSet.FromKinds(Set(TokenKind.ParenL)), loc = tree.loc)
           sctx.errors.add(error)
           Nel.of(unitFormalParameter(tree.loc))
       }
@@ -784,7 +827,7 @@ object Weeder2 {
         case Some(expr) => expr
         case None =>
           // Fall back on Expr.Error. Parser has reported an error here.
-          val err = UnexpectedToken(expected = NamedTokenSet.Expression, actual = None, SyntacticContext.Expr.OtherExpr, loc = tree.loc)
+          val err = Missing(expected = NamedTokenSet.Expression, loc = tree.loc)
           Expr.Error(err)
       }
     }
@@ -853,7 +896,7 @@ object Weeder2 {
         case TreeKind.Expr.AmbiguousNew => visitAmbiguousNewExpr(tree)
         case TreeKind.Expr.StructGet => visitStructGetExpr(tree)
         case TreeKind.Expr.StructPut => visitStructPutExpr(tree)
-        case TreeKind.Expr.Static => visitStaticExpr(tree)
+        case TreeKind.Expr.Global => visitGlobalExpr(tree)
         case TreeKind.Expr.Select => visitSelectExpr(tree)
         case TreeKind.Expr.Spawn => visitSpawnExpr(tree)
         case TreeKind.Expr.ParYield => visitParYieldExpr(tree)
@@ -1028,7 +1071,7 @@ object Weeder2 {
             val ident = pickNameIdent(tree)
             Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
           case _ =>
-            val error = UnexpectedToken(expected = NamedTokenSet.Literal, actual = None, SyntacticContext.Expr.OtherExpr, loc = tree.loc)
+            val error = Missing(expected = NamedTokenSet.Literal, loc = tree.loc)
             sctx.errors.add(error)
             Expr.Error(error)
         }
@@ -1039,22 +1082,22 @@ object Weeder2 {
     private def visitApplyExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
       expect(tree, TreeKind.Expr.Apply)
       val exprTree = pick(TreeKind.Expr.Expr, tree)
-      val args = pickArguments(tree, synctx = SyntacticContext.Expr.OtherExpr)
+      val args = pickArguments(tree)
       tryPick(TreeKind.Expr.Intrinsic, exprTree) match {
         case Some(intrinsic) => visitIntrinsic(intrinsic, Some(args), tree.loc)
         case None => Expr.Apply(visitExpr(exprTree), args, tree.loc)
       }
     }
 
-    private def pickArguments(tree: Tree, synctx: SyntacticContext)(implicit sctx: SharedContext): List[Expr] = {
-      visitArguments(pick(TreeKind.ArgumentList, tree, synctx = synctx))
+    private def pickArguments(tree: Tree)(implicit sctx: SharedContext): List[Expr] = {
+      visitArguments(pick(TreeKind.ArgumentList, tree))
     }
 
     /**
       * This method is the same as pickArguments but considers Unit as no-argument. It calls visitMethodArguments instead.
       */
-    private def pickRawArguments(tree: Tree, synctx: SyntacticContext)(implicit sctx: SharedContext): List[Expr] = {
-      visitMethodArguments(pick(TreeKind.ArgumentList, tree, synctx = synctx))
+    private def pickRawArguments(tree: Tree)(implicit sctx: SharedContext): List[Expr] = {
+      visitMethodArguments(pick(TreeKind.ArgumentList, tree))
     }
 
     private def tryPickArguments(tree: Tree)(implicit sctx: SharedContext): Option[List[Expr]] = {
@@ -1093,12 +1136,12 @@ object Weeder2 {
             case Expr.Ambiguous(qname, _) =>
               Expr.RecordExtend(Name.mkLabel(qname.ident), e2, Expr.Cst(Constant.RecordEmpty, tree.loc), tree.loc)
             case _ =>
-              val error = Malformed(NamedTokenSet.Name, SyntacticContext.Expr.OtherExpr, loc = tree.loc)
+              val error = Malformed(NamedTokenSet.Name, loc = tree.loc)
               sctx.errors.add(error)
               Expr.Error(error)
           }
         case _ =>
-          val error = Malformed(NamedTokenSet.Name, SyntacticContext.Expr.OtherExpr, loc = tree.loc)
+          val error = Malformed(NamedTokenSet.Name, loc = tree.loc)
           sctx.errors.add(error)
           Expr.Error(error)
       }
@@ -1226,10 +1269,7 @@ object Weeder2 {
               op.children.head match {
                 case t: SyntaxTree.Tree if t.kind == TreeKind.OperatorError =>
                   // Synthetic OperatorError inserted by the parser to recover from a missing binary operator.
-                  // Use the source location between the two expressions to indicate where the operator is missing.
-                  val betweenLoc = SourceLocation(isReal = true, e1.loc.source, e1.loc.end, e2.loc.start)
-                  val error = ParseError.MissingBinaryOperator(SyntacticContext.Expr.OtherExpr, betweenLoc)
-                  sctx.errors.add(error)
+                  // The parser has already reported the error, so we recover by keeping both operands.
                   Expr.LetMatch(Pattern.Wild(tree.loc.asSynthetic), None, e1, e2, tree.loc)
                 // Infix function with a malformed name, e.g. 1 `checked_cast` 2.
                 // The parser has already reported the error, so we recover with an error operator and keep both operands.
@@ -1257,10 +1297,8 @@ object Weeder2 {
                         Expr.Error(error)
                       }
                     case None =>
-                      val error = UnexpectedToken(
+                      val error = Missing(
                         NamedTokenSet.FromTreeKinds(Set(TreeKind.QName)),
-                        None,
-                        SyntacticContext.Expr.OtherExpr,
                         hint = Some("Use a single unqualified Java type like 'Object' instead of 'java.lang.object'."),
                         loc = exprs(1).loc
                       )
@@ -1268,6 +1306,9 @@ object Weeder2 {
                       Expr.Error(error)
                   }
                 case token@Token(TokenKind.GenericOperator, _, _, _, _, _) =>
+                  val ident = Name.Ident(token.text, op.loc)
+                  Expr.Apply(Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), op.loc), List(e1, e2), tree.loc)
+                case token@Token(TokenKind.NameMath, _, _, _, _, _) =>
                   val ident = Name.Ident(token.text, op.loc)
                   Expr.Apply(Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), op.loc), List(e1, e2), tree.loc)
                 case _ =>
@@ -1370,7 +1411,7 @@ object Weeder2 {
           (defBody, continuation)
         case e =>
           // Fall back on Expr.Error. Parser has reported an error here.
-          val error = Malformed(NamedTokenSet.FromKinds(Set(TokenKind.KeywordDef)), SyntacticContext.Expr.OtherExpr, hint = Some("Internal definitions must be followed by an expression"), loc = e.loc)
+          val error = Malformed(NamedTokenSet.FromKinds(Set(TokenKind.KeywordDef)), hint = Some("Internal definitions must be followed by an expression"), loc = e.loc)
           (e, Expr.Error(error))
       }
 
@@ -1395,7 +1436,7 @@ object Weeder2 {
       rules0.map(visitMatchRule) match {
         // Case: no valid match rule found in match expr
         case Nil =>
-          val error = NeedAtleastOne(NamedTokenSet.MatchRule, SyntacticContext.Expr.OtherExpr, loc = expr.loc)
+          val error = NeedAtleastOne(NamedTokenSet.MatchRule, loc = expr.loc)
           sctx.errors.add(error)
           // Fall back on Expr.Error.
           Expr.Error(error)
@@ -1414,7 +1455,7 @@ object Weeder2 {
         case expr1 :: expr2 :: Nil => MatchRule(pat, Some(expr1), expr2, tree.loc)
         // Fall back on Expr.Error. Parser has reported an error here.
         case _ =>
-          val error = Malformed(NamedTokenSet.MatchRule, SyntacticContext.Expr.OtherExpr, loc = tree.loc)
+          val error = Malformed(NamedTokenSet.MatchRule, loc = tree.loc)
           MatchRule(Pattern.Error(tree.loc), None, Expr.Error(error), tree.loc)
       }
     }
@@ -1426,7 +1467,7 @@ object Weeder2 {
       val expr = pickExpr(tree)
       rules0.map(t => visitRestrictableChooseRule(isStar, t)) match {
         case Nil =>
-          val error = NeedAtleastOne(NamedTokenSet.MatchRule, SyntacticContext.Expr.OtherExpr, None, tree.loc)
+          val error = NeedAtleastOne(NamedTokenSet.MatchRule, None, tree.loc)
           sctx.errors.add(error)
           val rules = RestrictableChooseRule(WeededAst.RestrictableChoosePattern.Error(tree.loc.asSynthetic), Expr.Error(error)) :: Nil
           Expr.RestrictableChoose(isStar, expr, rules, tree.loc)
@@ -1573,7 +1614,7 @@ object Weeder2 {
         case e =>
           // The location of the error is the end of the expression, zero-width.
           val loc = e.loc.copy(start = e.loc.end).asSynthetic
-          val error = Malformed(NamedTokenSet.FromKinds(Set(TokenKind.KeywordLet)), SyntacticContext.Expr.OtherExpr, hint = Some("let-bindings must be followed by an expression"), loc)
+          val error = Malformed(NamedTokenSet.FromKinds(Set(TokenKind.KeywordLet)), hint = Some("let-bindings must be followed by an expression"), loc)
           (e, Expr.Error(error))
       }
       Expr.LetMatch(Patterns.restrictToNonConstant(pattern), tpe, boundValue, continuation, tree.loc)
@@ -1586,7 +1627,7 @@ object Weeder2 {
       rules0.map(visitExtMatchRule) match {
         // Case: no valid match rule found in ematch expr
         case Nil =>
-          val error = NeedAtleastOne(NamedTokenSet.ExtMatchRule, SyntacticContext.Expr.OtherExpr, loc = expr.loc)
+          val error = NeedAtleastOne(NamedTokenSet.ExtMatchRule, loc = expr.loc)
           sctx.errors.add(error)
           val defaultRule = ExtMatchRule(ExtPattern.Error(expr.loc), Expr.Error(error), tree.loc)
           Expr.ExtMatch(expr, defaultRule :: Nil, tree.loc)
@@ -1685,7 +1726,7 @@ object Weeder2 {
       expect(tree, TreeKind.Expr.RecordOperation)
       val ops = pickAllMulti(tree, TreeKind.Expr.RecordOpUpdate, TreeKind.Expr.RecordOpExtend, TreeKind.Expr.RecordOpRestrict)
       if (ops.isEmpty) {
-        val error = NeedAtleastOne(NamedTokenSet.FromKinds(Set(TokenKind.Plus, TokenKind.Minus, TokenKind.NameLowercase)), SyntacticContext.Expr.OtherExpr, hint = Some("Record operations must contain at least one operation"), tree.loc)
+        val error = NeedAtleastOne(NamedTokenSet.FromKinds(Set(TokenKind.Plus, TokenKind.Minus, TokenKind.NameLowercase)), hint = Some("Record operations must contain at least one operation"), tree.loc)
         sctx.errors.add(error)
       }
       ops.foldRight(pickExpr(tree))((op, acc) => {
@@ -1717,7 +1758,7 @@ object Weeder2 {
       regionName.map(visitRegionName) match {
         case Some(region) => Expr.ArrayLit(exprs, region, tree.loc)
         case None =>
-          val error = MissingRegion(TokenKind.ArrayHash, SyntacticContext.Expr.OtherExpr, tree.loc)
+          val error = MissingRegion(TokenKind.ArrayHash, tree.loc)
           sctx.errors.add(error)
           Expr.ArrayLit(exprs, Expr.Error(error), tree.loc)
       }
@@ -1754,7 +1795,7 @@ object Weeder2 {
         case k :: v :: Nil => (k, v)
         // case: k =>
         case k :: Nil =>
-          val error = Malformed(NamedTokenSet.KeyValuePair, SyntacticContext.Expr.OtherExpr, loc = tree.loc)
+          val error = Malformed(NamedTokenSet.KeyValuePair, loc = tree.loc)
           sctx.errors.add(error)
           (k, Expr.Error(error))
         case xs => throw InternalCompilerException(s"Malformed KeyValue pair, found ${xs.length} expressions", tree.loc)
@@ -1807,10 +1848,8 @@ object Weeder2 {
         // Bad case: run expr
         case Nil =>
           // Fall back on Expr.Error
-          val error = UnexpectedToken(
+          val error = Missing(
             expected = NamedTokenSet.FromKinds(Set(TokenKind.KeywordCatch, TokenKind.KeywordWith)),
-            actual = None,
-            SyntacticContext.Expr.OtherExpr,
             loc = tree.loc)
           sctx.errors.add(error)
           Expr.RunWith(expr, List(Expr.Error(error)), tree.loc)
@@ -1834,7 +1873,7 @@ object Weeder2 {
         // Bad case: try expr
         case Nil | Nil :: Nil =>
           // Fall back on Expr.Error
-          val error = NeedAtleastOne(NamedTokenSet.CatchRule, SyntacticContext.Expr.OtherExpr, None, tree.loc)
+          val error = NeedAtleastOne(NamedTokenSet.CatchRule, None, tree.loc)
           sctx.errors.add(error)
           Expr.Error(error)
         // Case: try expr catch { rules... }
@@ -1930,14 +1969,14 @@ object Weeder2 {
       expect(tree, TreeKind.Expr.InvokeMethod)
       val baseExp = pickExpr(tree)
       val method = pickNameIdent(tree)
-      val argsExps = pickRawArguments(tree, synctx = SyntacticContext.Expr.OtherExpr)
+      val argsExps = pickRawArguments(tree)
       Expr.InvokeMethod(baseExp, method, argsExps, tree.loc)
     }
 
     private def visitInvokeSuperMethodExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
       expect(tree, TreeKind.Expr.InvokeSuperMethod)
       val method = pickNameIdent(tree)
-      val argsExps = pickRawArguments(tree, synctx = SyntacticContext.Expr.OtherExpr)
+      val argsExps = pickRawArguments(tree)
       Expr.InvokeSuperMethod(method, argsExps, tree.loc)
     }
 
@@ -1994,10 +2033,13 @@ object Weeder2 {
     private def pickJvmAnnotations(tree: Tree)(implicit sctx: SharedContext): List[WeededAst.JvmAnnotation] = {
       val optAnn = tryPick(TreeKind.AnnotationList, tree)
       optAnn.map { annTree =>
-        val tokens = pickAllTokens(annTree)
-        tokens.toList.map { token =>
+        pickAll(TreeKind.Annotation, annTree).map { t =>
+          val token = pickToken(TokenKind.Annotation, t)
           val loc = token.mkSourceLocation()
           val name = token.text.stripPrefix("@")
+          if (Decls.hasAnnotationArgument(t)) {
+            sctx.errors.add(UnexpectedAnnotationArgument(name, loc))
+          }
           WeededAst.JvmAnnotation(Name.Ident(name, loc), loc)
         }
       }.getOrElse(Nil)
@@ -2016,9 +2058,9 @@ object Weeder2 {
       (Name.mkLabel(ident), pickExpr(tree))
     }
 
-    private def visitStaticExpr(tree: Tree): Expr = {
-      expect(tree, TreeKind.Expr.Static)
-      Expr.Static(tree.loc)
+    private def visitGlobalExpr(tree: Tree): Expr = {
+      expect(tree, TreeKind.Expr.Global)
+      Expr.Global(tree.loc)
     }
 
     private def visitSelectExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -2059,7 +2101,7 @@ object Weeder2 {
         case Some(expr2) =>
           Expr.Spawn(expr1, expr2, tree.loc)
         case None =>
-          val error = MissingRegion(TokenKind.KeywordSpawn, SyntacticContext.Expr.OtherExpr, loc = tree.loc)
+          val error = MissingRegion(TokenKind.KeywordSpawn, loc = tree.loc)
           sctx.errors.add(error)
           Expr.Spawn(expr1, Expr.Error(error), tree.loc)
       }
@@ -2069,7 +2111,7 @@ object Weeder2 {
       expect(tree, TreeKind.Expr.ParYield)
       val fragments = pickAll(TreeKind.Expr.ParYieldFragment, tree)
       if (fragments.isEmpty) {
-        val error = NeedAtleastOne(NamedTokenSet.Pattern, SyntacticContext.Expr.OtherExpr, Some("Valid par-yield syntax looks like `par (x <- e) yield x` "), loc = tree.loc)
+        val error = NeedAtleastOne(NamedTokenSet.Pattern, Some("Valid par-yield syntax looks like `par (x <- e) yield x` "), loc = tree.loc)
         sctx.errors.add(error)
         Expr.Error(error)
       } else {
@@ -2167,6 +2209,7 @@ object Weeder2 {
         case Some(e1 :: Nil) => visitUnaryIntrinsic(intrinsic, e1, loc)
         case Some(e1 :: e2 :: Nil) => visitBinaryIntrinsic(intrinsic, e1, e2, loc)
         case Some(e1 :: e2 :: e3 :: Nil) => visitTernaryIntrinsic(intrinsic, e1, e2, e3, loc)
+        case Some(e1 :: e2 :: e3 :: e4 :: Nil) => visitQuaternaryIntrinsic(intrinsic, e1, e2, e3, e4, loc)
         case _ => mkUndefinedIntrinsic(loc)
       }
     }
@@ -2325,6 +2368,14 @@ object Weeder2 {
     }
 
     /**
+      * Returns the expression corresponding to the intrinsic `intrinsic` applied to the arguments `e1`, `e2`, `e3` and `e4`.
+      */
+    private def visitQuaternaryIntrinsic(intrinsic: String, e1: Expr, e2: Expr, e3: Expr, e4: Expr, loc: SourceLocation)(implicit sctx: SharedContext): Expr = intrinsic match {
+      case "ARRAY_SLICE" => Expr.ArraySlice(e1, e2, e3, e4, loc)
+      case _ => mkUndefinedIntrinsic(loc)
+    }
+
+    /**
       * Reports an undefined or misapplied intrinsic at `loc` and returns an error expression.
       */
     private def mkUndefinedIntrinsic(loc: SourceLocation)(implicit sctx: SharedContext): Expr = {
@@ -2357,7 +2408,7 @@ object Weeder2 {
           // Avoid double reporting errors by returning a success here
           case TreeKind.ErrorTree(_) => Pattern.Error(tree.loc)
           case _ =>
-            val error = UnexpectedToken(NamedTokenSet.Pattern, actual = None, SyntacticContext.Unknown, loc = tree.loc)
+            val error = Missing(NamedTokenSet.Pattern, loc = tree.loc)
             sctx.errors.add(error)
             Pattern.Error(tree.loc)
         }
@@ -2979,7 +3030,7 @@ object Weeder2 {
       val innerTypes = pickAll(TreeKind.Type.Type, tree)
       innerTypes.map(visitType) match {
         case Nil =>
-          sctx.errors.add(NeedAtleastOne(NamedTokenSet.Type, SyntacticContext.Decl.Enum, loc = tree.loc))
+          sctx.errors.add(NeedAtleastOne(NamedTokenSet.Type, loc = tree.loc))
           List(Type.Error(tree.loc))
         case types => types
       }
@@ -3231,7 +3282,7 @@ object Weeder2 {
               tparams
             // No type parameters. Issue an error and return an empty list.
             case (Nil, Nil) =>
-              val error = NeedAtleastOne(NamedTokenSet.Parameter, SyntacticContext.Decl.Type, None, tparamsTree.loc)
+              val error = NeedAtleastOne(NamedTokenSet.Parameter, None, tparamsTree.loc)
               sctx.errors.add(error)
               Nil
           }
@@ -3528,11 +3579,11 @@ object Weeder2 {
   /**
     * Picks out the first sub-tree of a specific [[TreeKind]].
     */
-  private def pick(kind: TreeKind, tree: Tree, synctx: SyntacticContext = SyntacticContext.Unknown): Tree = {
+  private def pick(kind: TreeKind, tree: Tree): Tree = {
     tryPick(kind, tree) match {
       case Some(t) => t
       case None =>
-        val error = NeedAtleastOne(NamedTokenSet.FromTreeKinds(Set(kind)), synctx, loc = tree.loc)
+        val error = NeedAtleastOne(NamedTokenSet.FromTreeKinds(Set(kind)), loc = tree.loc)
         throw PickException(error)
     }
   }
@@ -3540,11 +3591,11 @@ object Weeder2 {
   /**
     * Picks out the first token of a specific [[TokenKind]].
     */
-  private def pickToken(kind: TokenKind, tree: Tree, synctx: SyntacticContext = SyntacticContext.Unknown): Token = {
+  private def pickToken(kind: TokenKind, tree: Tree): Token = {
     tryPickToken(kind, tree) match {
       case Some(t) => t
       case _ =>
-        val error = NeedAtleastOne(NamedTokenSet.FromKinds(Set(kind)), synctx, loc = tree.loc)
+        val error = NeedAtleastOne(NamedTokenSet.FromKinds(Set(kind)), loc = tree.loc)
         throw PickException(error)
     }
   }
@@ -3627,7 +3678,7 @@ object Weeder2 {
   /**
     * A global shared context. Must be thread-safe.
     *
-    * @param errors the [[WeederError]]s or [[ParseError]]s in the AST, if any.
+    * @param errors the [[WeederError]]s in the AST, if any.
     */
   private case class SharedContext(errors: ConcurrentLinkedQueue[CompilationMessage])
 

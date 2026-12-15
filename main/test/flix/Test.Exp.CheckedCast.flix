@@ -18,7 +18,7 @@ mod Test.Exp.CheckedTypeCast {
     def testCheckedTypeCast04(): Serializable = checked_cast(null)
 
     @CompileTest
-    def testCheckedTypeCast05(): Array[String, Static] = checked_cast(null)
+    def testCheckedTypeCast05(): Array[String, Global] = checked_cast(null)
 
     @CompileTest
     def testCheckedTypeCast06(): Serializable \ IO = {

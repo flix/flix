@@ -57,12 +57,12 @@ object Lowering {
 
     case Type.Var(_, _) => tpe0
 
-    // Rewrite Sender[t] to Concurrent.Channel.Mpmc[t, IO]
+    // Rewrite Sender[t] to Concurrent.Channel.Mpmc[t, Global]
     case Type.Apply(Type.Cst(TypeConstructor.Sender, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
 
-    // Rewrite Receiver[t] to Concurrent.Channel.Mpmc[t, IO]
+    // Rewrite Receiver[t] to Concurrent.Channel.Mpmc[t, Global]
     case Type.Apply(Type.Cst(TypeConstructor.Receiver, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
@@ -472,6 +472,14 @@ object Lowering {
       val e2 = lowerExp(exp2)
       val e3 = lowerExp(exp3)
       MonoAst.Expr.ApplyAtomic(AtomicOp.ArrayStore, List(e1, e2, e3), Type.Unit, eff, loc)
+
+    case TypedAst.Expr.ArraySlice(exp1, exp2, exp3, exp4, tpe, eff, loc) =>
+      val e1 = lowerExp(exp1)
+      val e2 = lowerExp(exp2)
+      val e3 = lowerExp(exp3)
+      val e4 = lowerExp(exp4)
+      val t = lowerType(tpe)
+      MonoAst.Expr.ApplyAtomic(AtomicOp.ArraySlice, List(e1, e2, e3, e4), t, eff, loc)
 
     case TypedAst.Expr.StructNew(sym, fields0, region0, tpe, eff, loc) =>
       val fields = fields0.map { case (k, v) => (k, lowerExp(v)) }
@@ -1366,7 +1374,7 @@ object Lowering {
         val loc = e.loc.asSynthetic
         val e1 = mkChannelExp(sym, e.tpe, loc) // The channel `ch`
         val e2 = mkPutChannel(e1, e, Type.IO, loc) // The put exp: `ch <- exp0`.
-        val e3 = MonoAst.Expr.Cst(Constant.Static, Type.mkRegionToStar(Type.IO, loc), loc)
+        val e3 = MonoAst.Expr.Cst(Constant.Global, Type.mkRegionToStar(Type.Global, loc), loc)
         val e4 = MonoAst.Expr.ApplyAtomic(AtomicOp.Spawn, List(e2, e3), Type.Unit, Type.IO, loc) // Spawn the put expression from above i.e. `spawn ch <- exp0`.
         MonoAst.Expr.Stm(List(e4), acc, acc.tpe, Type.mkUnion(e4.eff, acc.eff, loc), loc) // Return a statement expression containing the other spawn expressions along with this one.
     }
@@ -1510,7 +1518,7 @@ object Lowering {
     * The type of a channel which can transmit variables of type `tpe`.
     */
   private def mkChannelTpe(tpe: Type, loc: SourceLocation): Type = {
-    mkChannelTpe(tpe, Type.IO, loc)
+    mkChannelTpe(tpe, Type.Global, loc)
   }
 
   /**

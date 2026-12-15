@@ -168,7 +168,7 @@ pub mod Fixpoint3.Predicate {
     ///
     /// Collect all preciate information given a Datalog program `program` and database `db`.
     ///
-    pub def initialize(program: Datalog, db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Static]]): Predicates =
+    pub def initialize(program: Datalog, db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]]): Predicates =
         relSymsOfProgramWithDb(program, db)
 
     ///
@@ -209,7 +209,7 @@ pub mod Fixpoint3.Predicate {
     ///
     /// Returns a set of all full `RelSym` created from `PredSym`s in `program` and `db` and the maximal identifier+1.
     ///
-    def relSymsOfProgramWithDb(program: Datalog, db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Static]]): Predicates = match program {
+    def relSymsOfProgramWithDb(program: Datalog, db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]]): Predicates = match program {
         case Datalog(facts, rules) =>
             let set1 = relSymsOf(rules);
             let set2 = relSymsOf(facts);
@@ -232,7 +232,7 @@ pub mod Fixpoint3.Predicate {
     ///
     /// Returns a set of full `RelSym` in `db`.
     ///
-    def relSymsOfDb(db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Static]]): Set[RelSym] =
+    def relSymsOfDb(db: Map[RelSym, BPlusTree[Vector[Boxed], Boxed, Global]]): Set[RelSym] =
         Map.foldLeftWithKey(set -> relSym -> _ -> Set.insert(relSym, set), Set#{}, db)
 
     ///

@@ -18,19 +18,19 @@ pub mod Ref {
     ///
     /// Returns a new reference to `x` in the region `rc`.
     ///
-    pub def fresh(rc: Region[r], x: a): Ref[a, r] \ r =
+    pub def fresh(rc: Region[r], x: a): Ref[a, r] \ Write[r] =
         new Ref @ rc {v = x}
 
     ///
     /// Returns the element referenced by `rf`.
     ///
-    pub def get(rf: Ref[a, r]): a \ r =
+    pub def get(rf: Ref[a, r]): a \ Read[r] =
         rf->v
 
     ///
     /// Updates `rf` to reference `x`.
     ///
-    pub def put(x: a, rf: Ref[a, r]): Unit \ r =
+    pub def put(x: a, rf: Ref[a, r]): Unit \ Write[r] =
         rf->v = x
 
     ///
@@ -38,7 +38,7 @@ pub mod Ref {
     ///
     /// I.e. if `rf` references `x` then `rf` is updated to reference `f(x)`.
     ///
-    pub def transform(f: a -> a \ ef, rf: Ref[a, r]): Unit \ { r, ef } =
+    pub def transform(f: a -> a \ ef, rf: Ref[a, r]): Unit \ { Read[r], Write[r], ef } =
         put(f(rf->v), rf)
 
 }

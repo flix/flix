@@ -197,6 +197,7 @@ object Main {
           } else {
             val flix = mkFlixWithFiles(cmdOpts.files, options)
             val (optRoot, errors) = flix.check()
+            flix.finish()
             if (errors.isEmpty) exit(0)
             else exitWithErrors(flix, errors, optRoot)
           }
@@ -280,6 +281,7 @@ object Main {
           } else {
             val flix = mkFlixWithFiles(cmdOpts.files, options)
             val (optRoot, errors) = flix.check()
+            flix.finish()
             if (errors.isEmpty) {
               val root = optRoot.get
               val origin = docOrigin(cmdOpts)
@@ -300,6 +302,7 @@ object Main {
           }
           val flix = mkFlixWithFiles(cmdOpts.files, options)
           val (optRoot, errors) = flix.check()
+          flix.finish()
           if (errors.isEmpty) {
             val syntaxTree = flix.getParsedAst
             LspFormatter.formatFiles(syntaxTree, cmdOpts.files.map(_.toPath).toList)(flix)

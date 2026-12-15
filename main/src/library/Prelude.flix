@@ -1,15 +1,18 @@
 import java.lang.System
 import java.lang.IndexOutOfBoundsException
+import java.lang.RuntimeException
 
 ///
-/// Static denotes the region of global lifetime.
+/// The effect of reading from the region `r`.
 ///
-pub type alias Static = IO
+@Unhandleable
+pub eff Read[r: Region]
 
 ///
-/// A type alias used while we transition to a proper `Heap` effect.
+/// The effect of writing to the region `r`. Allocating in `r` is a write.
 ///
-type alias Heap[h: Eff] = h
+@Unhandleable
+pub eff Write[r: Region]
 
 ///
 /// Type of proxies that carry type information where a witness is not available.
@@ -35,22 +38,19 @@ pub enum ProxyBool[_: Bool] {
 ///
 /// Effect for operations on channels in the global region.
 ///
-/// The `Chan` effect is uninterpretable which means that it cannot be handled.
-///
+@Unhandleable
 pub eff Chan
 
 ///
 /// Effect for actions not described by any other effect.
 ///
-/// The `IO` effect is uninterpretable which means that it cannot be handled.
-///
+@Unhandleable
 pub eff IO
 
 ///
 /// Effect for non-deterministic actions.
 ///
-/// The `NonDet` effect is uninterpretable which means that it cannot be handled.
-///
+@Unhandleable
 pub eff NonDet
 
 ///
@@ -142,27 +142,37 @@ pub def println(x: a): Unit \ IO with ToString[a] =
     System.out.println(x |> ToString.toString)
 
 ///
-/// Touches the given region capability `rc`.
-///
-pub def touch(_: Region[r]): Unit \ r = checked_ecast(())
-
-///
 /// Crashes the current process with the given message `m`.
 ///
+@Inline
 pub def bug!(m: String): a = unsafe IO {
-    System.err.println("*".repeat(80));
-    System.err.println("**");
-    System.err.println("**  BUG: ${m}");
-    System.err.println("**");
-    System.err.println("*".repeat(80));
-    System.err.println("");
-    ?panic
+    printErrorMessage(m);
+    throw new RuntimeException(m)
 }
 
 ///
 /// Asserts that this expression is unreachable. Crashes if not.
 ///
-pub def unreachable!(): a = bug!("Reached unreachable expression.")
+@Inline
+pub def unreachable!(): a = unsafe IO {
+    printErrorMessage("Reached unreachable expression.");
+    throw new RuntimeException("Reached unreachable expression.")
+}
+
+///
+/// Prints the given error message `m` to standard error.
+///
+/// Not polymorphic, unlike `bug!` and `unreachable!`, so that there is only one copy of it.
+///
+@DontInline
+def printErrorMessage(m: String): Unit \ IO = {
+    System.err.println("*".repeat(80));
+    System.err.println("**");
+    System.err.println("**  BUG: ${m}");
+    System.err.println("**");
+    System.err.println("*".repeat(80));
+    System.err.println("")
+}
 
 ///
 /// Throws an `IndexOutOfBoundsException` with the given message `m`.

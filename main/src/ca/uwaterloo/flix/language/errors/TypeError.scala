@@ -13,7 +13,7 @@ import ca.uwaterloo.flix.language.{CompilationMessage, CompilationMessageKind}
 import ca.uwaterloo.flix.language.ast.*
 import ca.uwaterloo.flix.language.ast.TypedAst
 import ca.uwaterloo.flix.language.ast.jvm.{JavaField, JavaMethod}
-import ca.uwaterloo.flix.language.ast.shared.{Denotation, EffSymOrRigidVar, SymbolSet}
+import ca.uwaterloo.flix.language.ast.shared.{AtomicEff, Denotation, SymbolSet}
 import ca.uwaterloo.flix.language.fmt.{FormatOptions, Pretty, RichText}
 import ca.uwaterloo.flix.language.errors.Highlighter.highlight
 import ca.uwaterloo.flix.language.phase.typer.jvm.JavaTypes
@@ -36,6 +36,7 @@ sealed trait TypeError extends CompilationMessage {
     case _: TypeError.ImplicitlyPureFunctionUsesEffect => true
     case _: TypeError.ImplicitlyPureFunctionUsesIO => true
     case _: TypeError.MismatchedEffects => true
+    case _: TypeError.UnpinnedRegion => true
     case _: TypeError.UnusedEffectInSignature => true
     case _ => false
   }
@@ -54,7 +55,7 @@ object TypeError {
     * @param loc2     the source location of the function signature (where the expected effect is declared)
     * @param loc3     the source location of the argument definition (where the actual effect originates)
     */
-  case class ArgumentGivenWrongEffect(expected: List[EffSymOrRigidVar], actual: List[EffSymOrRigidVar], loc1: SourceLocation, loc2: SourceLocation, loc3: SourceLocation) extends TypeError {
+  case class ArgumentGivenWrongEffect(expected: List[AtomicEff], actual: List[AtomicEff], loc1: SourceLocation, loc2: SourceLocation, loc3: SourceLocation) extends TypeError {
     def code: ErrorCode = ErrorCode.E6218
 
     def loc: SourceLocation = loc1
@@ -120,7 +121,7 @@ object TypeError {
     * @param loc1    the location of the function explicitly declared as defEffSym.
     * @param loc2   the location where the other effect is used.
     */
-  case class EffectfulFunctionUsesOtherEffect(defEffSyms: List[EffSymOrRigidVar], usedEffSym: EffSymOrRigidVar, loc1: SourceLocation, loc2: SourceLocation) extends TypeError {
+  case class EffectfulFunctionUsesOtherEffect(defEffSyms: List[AtomicEff], usedEffSym: AtomicEff, loc1: SourceLocation, loc2: SourceLocation) extends TypeError {
     def code: ErrorCode = ErrorCode.E6216
 
     def loc: SourceLocation = loc2
@@ -153,7 +154,7 @@ object TypeError {
     * @param loc1    the location of the function explicitly declared as {}.
     * @param loc2   the location where the effect is used.
     */
-  case class ExplicitlyPureFunctionUsesEffect(effSym: EffSymOrRigidVar, loc1: SourceLocation, loc2: SourceLocation) extends TypeError {
+  case class ExplicitlyPureFunctionUsesEffect(effSym: AtomicEff, loc1: SourceLocation, loc2: SourceLocation) extends TypeError {
     def code: ErrorCode = ErrorCode.E6215
 
     def loc: SourceLocation = loc2
@@ -299,7 +300,7 @@ object TypeError {
     * @param emptyLoc the location of the function inferred to be Pure (empty space right before '=').
     * @param loc      the location where the effect is used.
     */
-  case class ImplicitlyPureFunctionUsesEffect(effSym: EffSymOrRigidVar, emptyLoc: SourceLocation, loc: SourceLocation) extends TypeError {
+  case class ImplicitlyPureFunctionUsesEffect(effSym: AtomicEff, emptyLoc: SourceLocation, loc: SourceLocation) extends TypeError {
     def code: ErrorCode = ErrorCode.E5252
 
     def summary: String = s"Unexpected effect '${effSym.name}' in {} function"
@@ -881,7 +882,11 @@ object TypeError {
          |
          |${highlight(loc, "complex type inference", fmt)}
          |
-         |${underline("Suggestion:")} Break your function into smaller functions.
+         |${underline("Possible fixes:")}
+         |
+         |  (a) Break your function into smaller functions.
+         |  (b) Annotate your function with @NoSubEff to disable sub-effecting.
+         |  (c) Annotate your function with @MaxEffVars(n) to raise the limit, e.g. @MaxEffVars(16).
          |""".stripMargin
     }
   }
@@ -972,6 +977,38 @@ object TypeError {
   }
 
   /**
+    * An error raised when a heap effect mentions a region that nothing determines.
+    *
+    * @param eff the heap effect, e.g. `Read[r]` where `r` is an undetermined region variable.
+    * @param loc the location where the effect arises.
+    */
+  case class UnpinnedRegion(eff: Type, loc: SourceLocation) extends TypeError {
+    def code: ErrorCode = ErrorCode.E6851
+
+    private implicit lazy val opts: FormatOptions = FormatOptions.forTypes(eff)
+
+    def summary: String = s"Unable to determine the region of the effect '${Pretty.tpe(eff).plain}'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Unable to determine the region of the effect '${Pretty.tpe(eff).ansi(fmt)}'.
+         |
+         |${highlight(loc, "undetermined region", fmt)}
+         |
+         |${underline("Explanation:")} A region is determined by the types of the values that live in it,
+         |never by an effect. Here a value is read or written, but nothing determines
+         |the region it belongs to. For example, a lambda that reads an array but is
+         |never applied to an array.
+         |
+         |${underline("Possible fixes:")}
+         |
+         |  (a) Add a type annotation that mentions the region, e.g. 'Array[Int32, rc]'.
+         |  (b) Remove the unused expression.
+         |""".stripMargin
+    }
+  }
+
+  /**
     * Unresolved constructor type error.
     * This is a dummy error used in Java constructor type reconstruction for InvokeConstructor.
     */
@@ -1025,7 +1062,7 @@ object TypeError {
     * @param unusedEff the symbol of the unused effect in the function signature
     * @param loc       the location of the unused effect in the function signature.
     */
-  case class UnusedEffectInSignature(unusedEff: EffSymOrRigidVar, loc: SourceLocation) extends TypeError {
+  case class UnusedEffectInSignature(unusedEff: AtomicEff, loc: SourceLocation) extends TypeError {
     def code: ErrorCode = ErrorCode.E6217
 
     def summary: String = s"Unused effect '${unusedEff.name}'"
@@ -1073,7 +1110,7 @@ object TypeError {
   /**
     * Returns the effect set as a string.
     */
-  private def effectsToString(effs: List[EffSymOrRigidVar]): String = effs match {
+  private def effectsToString(effs: List[AtomicEff]): String = effs match {
     case x :: Nil => s"'${x.name}'"
     case xs => xs.map(_.name).mkString("'{", ", ", "}'")
   }

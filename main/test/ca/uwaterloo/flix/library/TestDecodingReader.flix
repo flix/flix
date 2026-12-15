@@ -11,32 +11,32 @@ mod TestDecodingReader {
 
     instance Readable[TestReader[t, rr]] {
         type Elm = t
-        type Aef = rr
-        pub def read(buffer: Array[t, rb], reader: TestReader[t, rr]): Result[IoError, Int32] \ rb + rr = TestReader.read(buffer, reader)
+        type Aef = Read[rr] + Write[rr]
+        pub def read(buffer: Array[t, rb], reader: TestReader[t, rr]): Result[IoError, Int32] \ Read[rr] + Write[rb] + Write[rr] = TestReader.read(buffer, reader)
     }
 
     mod TestReader {
         import java.nio.charset.CodingErrorAction
         import java.nio.charset.StandardCharsets
 
-        pub def mkEmptyDecodingReader(rc: Region[r]): DecodingReader[TestReader[Int8, r], r] \ IO + r =
+        pub def mkEmptyDecodingReader(rc: Region[r]): DecodingReader[TestReader[Int8, r], r] \ IO + Write[r] =
             let bytes: Array[Int8, r] = Array#{} @ rc;
             let byteReader = fromArray(rc, bytes);
             let utf8 = CharacterSet.CharacterSet(StandardCharsets.UTF_8);
             DecodingReader.wrap(rc, utf8, byteReader)
 
-        pub def mkDecodingReader(rc: Region[r], bytes: Array[Int8, r]): DecodingReader[TestReader[Int8, r], r] \ IO + r =
+        pub def mkDecodingReader(rc: Region[r], bytes: Array[Int8, r]): DecodingReader[TestReader[Int8, r], r] \ IO + Write[r] =
             let byteReader = fromArray(rc, bytes);
             let utf8 = CharacterSet.CharacterSet(StandardCharsets.UTF_8);
             DecodingReader.wrap(rc, utf8, byteReader)
 
-        pub def fromArray(rc: Region[r], stream: Array[t, r]): TestReader[t, r] \ r =
+        pub def fromArray(rc: Region[r], stream: Array[t, r]): TestReader[t, r] \ Write[r] =
             new TestReader @ rc {
                 stream = stream,
                 cursor = 0
             }
 
-        pub def read(buffer: Array[t, rb], reader: TestReader[t, rr]): Result[IoError, Int32] \ rb + rr =
+        pub def read(buffer: Array[t, rb], reader: TestReader[t, rr]): Result[IoError, Int32] \ Read[rr] + Write[rb] + Write[rr] =
             let bufferSize = Array.size(buffer);
             let streamSize = Array.size(reader->stream) - reader->cursor;
             if (streamSize > 0) {

@@ -21,7 +21,7 @@ mod Test.Handler.Gen.Int16 {
             }
         }
 
-    def getAndInc(r: Ref[Int16, r]): Int16 \ r =
+    def getAndInc(r: Ref[Int16, r]): Int16 \ Read[r] + Write[r] =
         let i = Ref.get(r);
         Ref.put(i + 1i16, r);
         i

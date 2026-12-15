@@ -20,22 +20,22 @@ mod Test.Java.Function {
     }
 
     @Test
-    def testConsumer(): Unit \ { Assert, IO } = {
+    def testConsumer(): Unit \ { Assert, IO } = unsafe { Read[Global], Write[Global] } as IO {
         let mkObject = i -> new Object {
             def toString(_this: Object): String = "${i}"
         };
-        let st = Ref.fresh(Static, "<none>");
+        let st = Ref.fresh(Global, "<none>");
         let stream = Stream.of(mkObject(8));
         stream.forEach((obj: Object) -> let s1 = obj.toString(); Ref.put(s1, st));
         assertEq(expected = "8", Ref.get(st))
     }
 
     @Test
-    def testConsumerAnonymousClass(): Unit \ { Assert, IO } = {
-        let st = Ref.fresh(Static, "<none>");
+    def testConsumerAnonymousClass(): Unit \ { Assert, IO } = unsafe { Read[Global], Write[Global] } as IO {
+        let st = Ref.fresh(Global, "<none>");
         let stream = Stream.of("8");
         stream.forEach(new Consumer[String] {
-            def accept(_this: Consumer[String], s: String): Unit \ IO = Ref.put(s, st)
+            def accept(_this: Consumer[String], s: String): Unit \ IO = unsafe Write[Global] as IO { Ref.put(s, st) }
         });
         assertEq(expected = "8", Ref.get(st))
     }
@@ -61,8 +61,8 @@ mod Test.Java.Function {
     }
 
     @Test
-    def testIntConsumer(): Unit \ { Assert, IO } = {
-        let st = Ref.fresh(Static, 0);
+    def testIntConsumer(): Unit \ { Assert, IO } = unsafe { Read[Global], Write[Global] } as IO {
+        let st = Ref.fresh(Global, 0);
         let stream = IntStream.range(0, 9);
         stream.forEach(i -> Ref.put(i, st));
         assertEq(expected = 8, Ref.get(st))
@@ -93,8 +93,8 @@ mod Test.Java.Function {
     }
 
     @Test
-    def testLongConsumer(): Unit \ { Assert, IO } = {
-        let st = Ref.fresh(Static, 0i64);
+    def testLongConsumer(): Unit \ { Assert, IO } = unsafe { Read[Global], Write[Global] } as IO {
+        let st = Ref.fresh(Global, 0i64);
         let stream = LongStream.range(0i64, 9i64);
         stream.forEach(i -> Ref.put(i, st));
         assertEq(expected = 8i64, Ref.get(st))
@@ -128,9 +128,9 @@ mod Test.Java.Function {
     }
 
     @Test
-    def testDoubleConsumer(): Unit \ { Assert, IO } = {
-        let st = Ref.fresh(Static, 0.0f64);
-        let stream = DoubleStream.of(Array#{0.0f64, 1.0f64, 2.0f64, 3.0f64, 4.0f64, 5.0f64, 6.0f64, 7.0f64, 8.0f64} @ Static);
+    def testDoubleConsumer(): Unit \ { Assert, IO } = unsafe { Read[Global], Write[Global] } as IO {
+        let st = Ref.fresh(Global, 0.0f64);
+        let stream = DoubleStream.of(Array#{0.0f64, 1.0f64, 2.0f64, 3.0f64, 4.0f64, 5.0f64, 6.0f64, 7.0f64, 8.0f64} @ Global);
         stream.forEach(i -> Ref.put(i, st));
         let last = Ref.get(st);
         assertEq(expected = Some(8), Float64.tryToInt32(last))

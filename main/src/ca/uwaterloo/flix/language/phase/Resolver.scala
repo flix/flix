@@ -61,7 +61,7 @@ object Resolver {
     "Bool" -> Kind.Bool,
     "Eff" -> Kind.Eff,
     "Type" -> Kind.Star,
-    "Region" -> Kind.Eff,
+    "Region" -> Kind.Region,
     "RecordRow" -> Kind.RecordRow,
     "SchemaRow" -> Kind.SchemaRow,
     "Predicate" -> Kind.Predicate
@@ -1205,6 +1205,13 @@ object Resolver {
     case NamedAst.Expr.ArrayLength(exp, loc) =>
       val b = resolveExp(exp, scp0)
       ResolvedAst.Expr.ArrayLength(b, loc)
+
+    case NamedAst.Expr.ArraySlice(exp1, exp2, exp3, exp4, loc) =>
+      val e1 = resolveExp(exp1, scp0)
+      val e2 = resolveExp(exp2, scp0)
+      val e3 = resolveExp(exp3, scp0)
+      val e4 = resolveExp(exp4, scp0)
+      ResolvedAst.Expr.ArraySlice(e1, e2, e3, e4, loc)
 
     case NamedAst.Expr.StructGet(exp, field0, loc) =>
       lookupStructField(field0, scp0, ns0, root) match {
@@ -2514,6 +2521,7 @@ object Resolver {
         case "Array" => UnkindedType.Cst(TypeConstructor.Array, loc)
         case "Vector" => UnkindedType.Cst(TypeConstructor.Vector, loc)
         case "Region" => UnkindedType.Cst(TypeConstructor.RegionToStar, loc)
+        case "Global" => UnkindedType.Cst(TypeConstructor.Global, loc)
 
         // Disambiguate type.
         case _ => // typeName

@@ -20,9 +20,9 @@ mod Test.Assoc.Eff.Covariance {
     }
 
     instance Functor[MutList[r]] {
-        type Eff = r // Accessing a mutable list has an effect in its region.
+        type Eff = Read[r] + Write[r] // Accessing a mutable list has an effect in its region.
 
-        pub def map(f: a -> b \ ef, x: MutList[r, a]): MutList[r, b] \ (ef + r) = ???
+        pub def map(f: a -> b \ ef, x: MutList[r, a]): MutList[r, b] \ (ef + Read[r] + Write[r]) = ???
     }
 
 }

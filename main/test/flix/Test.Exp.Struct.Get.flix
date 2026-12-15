@@ -189,7 +189,7 @@ mod Test.Exp.Struct.Get {
     mod BinaryTree {
         use Assert.assertEq
 
-        def binaryTreeSum(tree: Option[BinaryTree[Int32, r]]): Int32 \ r =
+        def binaryTreeSum(tree: Option[BinaryTree[Int32, r]]): Int32 \ Read[r] =
             match tree {
                 case None => 0
                 case Some(t) => t->value + binaryTreeSum(t->left) + binaryTreeSum(t->right)

@@ -12,7 +12,7 @@ import ca.uwaterloo.flix.language.jvm.JavaClasses
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.InterfaceMethod
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{RootPackage, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.mkDescriptor
-import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, Mangle}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassMaker, JvmClass, Mangle}
 
 import java.lang.constant.ClassDesc
 
@@ -22,7 +22,7 @@ object GenRecord {
   /** The JVM class descriptor for the generated `Record` class. */
   val Desc: ClassDesc = mkDesc(RootPackage, Mangle.mkClassName("Record"))
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = ClassMaker.mkInterface(this.Desc)
 
     cm.mkInterfaceMethod(LookupFieldMethod)

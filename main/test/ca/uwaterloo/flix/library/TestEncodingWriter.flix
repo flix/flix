@@ -3,14 +3,14 @@ mod TestEncodingWriter {
     use LimitedTestWriter.mkLimitedEncodingWriter
     use TestWriter.mkEncodingWriter
 
-    enum TestWriter[t: Type, r: Eff]({
+    enum TestWriter[t: Type, r: Region]({
         stream = MutList[t, r]
     })
 
     instance Writable[TestWriter[t, r]] {
         type Elm = t
-        type Aef = r
-        pub def write(buffer: Array[t, rc], writer: TestWriter[t, r]): Result[IoError, Int32] \ rc + r = TestWriter.write(buffer, writer)
+        type Aef = Read[r] + Write[r]
+        pub def write(buffer: Array[t, rc], writer: TestWriter[t, r]): Result[IoError, Int32] \ Read[r] + Read[rc] + Write[r] = TestWriter.write(buffer, writer)
 
     }
 
@@ -25,7 +25,7 @@ mod TestEncodingWriter {
         pub def fromMutList(stream: MutList[t, r]): TestWriter[t, r] =
             TestWriter({ stream = stream })
 
-        pub def write(buffer: Array[t, rc], writer: TestWriter[t, r]): Result[IoError, Int32] \ rc + r =
+        pub def write(buffer: Array[t, rc], writer: TestWriter[t, r]): Result[IoError, Int32] \ Read[r] + Read[rc] + Write[r] =
             let TestWriter({ stream }) = writer;
             let bufferSize = Array.size(buffer);
             stream |> MutList.pushAll(buffer |> Array.toList);
@@ -33,14 +33,14 @@ mod TestEncodingWriter {
 
     }
 
-    enum LimitedTestWriter[t: Type, r: Eff]({
+    enum LimitedTestWriter[t: Type, r: Region]({
         stream = Array[t, r]
     })
 
     instance Writable[LimitedTestWriter[t, r]] {
         type Elm = t
-        type Aef = r
-        pub def write(buffer: Array[t, rc], writer: LimitedTestWriter[t, r]): Result[IoError, Int32] \ rc + r = LimitedTestWriter.write(buffer, writer)
+        type Aef = Write[r]
+        pub def write(buffer: Array[t, rc], writer: LimitedTestWriter[t, r]): Result[IoError, Int32] \ Read[rc] + Write[r] = LimitedTestWriter.write(buffer, writer)
 
     }
 
@@ -55,7 +55,7 @@ mod TestEncodingWriter {
         pub def fromMutList(stream: Array[t, r]): LimitedTestWriter[t, r] =
             LimitedTestWriter({ stream = stream })
 
-        pub def write(buffer: Array[t, rc], writer: LimitedTestWriter[t, r]): Result[IoError, Int32] \ rc + r =
+        pub def write(buffer: Array[t, rc], writer: LimitedTestWriter[t, r]): Result[IoError, Int32] \ Read[rc] + Write[r] =
             let LimitedTestWriter({ stream }) = writer;
             let bufferSize = Array.size(buffer);
             let streamSize = Array.size(stream);

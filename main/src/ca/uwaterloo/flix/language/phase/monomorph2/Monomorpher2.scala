@@ -8,7 +8,7 @@
 package ca.uwaterloo.flix.language.phase.monomorph2
 
 import ca.uwaterloo.flix.api.Flix
-import ca.uwaterloo.flix.language.ast.{MonoAst, TypedAst}
+import ca.uwaterloo.flix.language.ast.{MonoAst, Type, TypedAst}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugMonoAst
 
 /**
@@ -35,7 +35,9 @@ import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugMonoAst
 object Monomorpher2 {
 
   /** Performs constraint-based monomorphization of the given AST `root`. */
-  def run(root: TypedAst.Root)(implicit flix: Flix): MonoAst.Root = flix.phase("Monomorpher2") {
+  def run(root0: TypedAst.Root)(implicit flix: Flix): MonoAst.Root = flix.phase("Monomorpher2") {
+    // The heap effects are `IO` from here on, including those in the definitions of associated effects.
+    val root = root0.copy(eqEnv = root0.eqEnv.mapDefs(Type.eraseHeapEffects))
     val constraints = ConstraintGen.generate(root)
     NonMonomorphizableCheck.checkMonomorphizable(constraints)
     val solution = ConstraintSolver.solve(constraints, root)

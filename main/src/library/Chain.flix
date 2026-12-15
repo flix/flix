@@ -114,12 +114,12 @@ pub mod Chain {
 
     instance Collectable[Chain[a]] {
         type Elm = a
-        pub def collect(iter: Iterator[a, ef, r]): Chain[a] \ { ef, r } = Iterator.toChain(iter)
+        pub def collect(iter: Iterator[a, ef, r]): Chain[a] \ ef = Iterator.toChain(iter)
     }
 
     instance Iterable[Chain[a]] {
         type Elm = a
-        pub def iterator(rc: Region[r], c: Chain[a]): Iterator[a, r, r] \ r = Chain.iterator(rc, c)
+        pub def iterator(rc: Region[r], c: Chain[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] = Chain.iterator(rc, c)
     }
 
     instance ForEach[Chain[a]] {
@@ -796,7 +796,7 @@ pub mod Chain {
     ///
     /// Returns the chain `c` as an array.
     ///
-    pub def toArray(rc: Region[r], c: Chain[a]): Array[a, r] \ r = match head(c) {
+    pub def toArray(rc: Region[r], c: Chain[a]): Array[a, r] \ Write[r] = match head(c) {
         case None => Array#{} @ rc
         case Some(_) =>
             let arr = Array.empty(rc, length(c));
@@ -816,7 +816,7 @@ pub mod Chain {
     ///
     /// Returns an iterator over `c`.
     ///
-    pub def iterator(rc: Region[r], c: Chain[a]): Iterator[a, r, r] \ r =
+    pub def iterator(rc: Region[r], c: Chain[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let cursor = Ref.fresh(rc, viewLeft(c));
         let next = () -> match (Ref.get(cursor)) {
             case ViewLeft.NoneLeft => None

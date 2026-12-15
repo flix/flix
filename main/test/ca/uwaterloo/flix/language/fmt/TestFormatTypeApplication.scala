@@ -682,10 +682,10 @@ class TestFormatTypeApplication extends AnyFunSuite {
   )
 
   check(TypeConstructor.Union)(
-    0 -> "? + ?",
-    1 -> "a + ?",
-    2 -> "a + b",
-    3 -> "(a + b)[c]",
+    0 -> "{ ?, ? }",
+    1 -> "{ a, ? }",
+    2 -> "{ a, b }",
+    3 -> "{ a, b }[c]",
   )
 
   check(TypeConstructor.Intersection)(
@@ -767,6 +767,11 @@ class TestFormatTypeApplication extends AnyFunSuite {
     0 -> "Region",
     1 -> "Region[a]",
     2 -> "Region[a, b]",
+  )
+
+  check(TypeConstructor.Global)(
+    0 -> "Global",
+    1 -> "Global[a]",
   )
 
   check(TypeConstructor.RegionWithoutRegion)(

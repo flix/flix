@@ -1143,12 +1143,12 @@ mod TestBPlusTree {
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(i ->
                         BPlusTree.putIf(putIfPreferSome, PutIfEnum.PutIfEnum(i, 1), None, tree)
-                    ): _ \ rc) as _ \ IO) @ rc2);
+                    ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(i ->
                         BPlusTree.putIf(putIfPreferSome, PutIfEnum.PutIfEnum(i, -1), Some(1), tree)
-            ): _ \ rc) as _ \ IO) @ rc2)
+            ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2)
         };
         assertTrue(List.range(0, totalInsertNumInt32()) |> List.forAll(i -> Some((PutIfEnum.PutIfEnum(i, -1), Some(1))) == BPlusTree.getKeyAndValue(PutIfEnum.PutIfEnum(i, 1), tree)))
     }
@@ -1193,12 +1193,12 @@ mod TestBPlusTree {
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(i ->
                         BPlusTree.putWith(preferSome, i, None, tree)
-                    ): _ \ rc) as _ \ IO) @ rc2);
+                    ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(i ->
                         BPlusTree.putWith(preferSome, i, Some(1), tree)
-            ): _ \ rc) as _ \ IO) @ rc2)
+            ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2)
         };
         assertTrue(List.range(0, totalInsertNumInt32()) |> List.forAll(i -> BPlusTree.memberOfPair(i, Some(1), tree)))
     }
@@ -1269,14 +1269,14 @@ mod TestBPlusTree {
                         BPlusTree.putWithKey(k -> _ -> old -> match k {
                             case PutIfEnum.PutIfEnum(x, y) => Int32.max(old, x + y)
                         }, PutIfEnum.PutIfEnum(i, 1), -1, tree)
-                    ): _ \ rc) as _ \ IO) @ rc2);
+                    ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 keys |>
                     List.forEach(i ->
                         BPlusTree.putWithKey(k -> _ -> old -> match k {
                             case PutIfEnum.PutIfEnum(x, y) => Int32.max(old, x + y)
                         }, PutIfEnum.PutIfEnum(i, 2), -1, tree)
-            ): _ \ rc) as _ \ IO) @ rc2)
+            ): _ \ Read[rc] + Write[rc]) as _ \ IO) @ rc2)
         };
         assertTrue((keys |> List.forAll(i -> Some(i + 2) == BPlusTree.get(PutIfEnum.PutIfEnum(i, 0), tree))) and BPlusTree.assertTreeInvariant(tree))
     }
@@ -1424,22 +1424,22 @@ mod TestBPlusTree {
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(_ ->
                         Random.runWithIO(() -> BPlusTree.put(randomInt32(), randomInt32(), tree))
-            ): _ \ rc + IO) as _ \ IO) @ rc2);
+            ): _ \ Read[rc] + Write[rc] + IO) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(_ ->
                         Random.runWithIO(() -> BPlusTree.put(randomInt32(), randomInt32(), tree))
-            ): _ \ rc + IO) as _ \ IO) @ rc2);
+            ): _ \ Read[rc] + Write[rc] + IO) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(_ ->
                         Random.runWithIO(() -> BPlusTree.put(randomInt32(), randomInt32(), tree))
-            ): _ \ rc + IO) as _ \ IO) @ rc2);
+            ): _ \ Read[rc] + Write[rc] + IO) as _ \ IO) @ rc2);
             (spawn unchecked_cast((
                 List.range(0, totalInsertNumInt32()) |>
                     List.forEach(_ ->
                         Random.runWithIO(() -> BPlusTree.put(randomInt32(), randomInt32(), tree))
-            ): _ \ rc + IO) as _ \ IO) @ rc2)
+            ): _ \ Read[rc] + Write[rc] + IO) as _ \ IO) @ rc2)
         };
         assertEq(expected = BPlusTree.size(tree), BPlusTree.toList(tree) |> List.size)
     }
@@ -1499,7 +1499,7 @@ mod TestBPlusTree {
     // rangeQueryWith                                                          //
     /////////////////////////////////////////////////////////////////////////////
 
-    def rangeQueryDefaultTree(rc: Region[r]): BPlusTree[Int32, Int32, r] \ r =
+    def rangeQueryDefaultTree(rc: Region[r]): BPlusTree[Int32, Int32, r] \ Read[r] + Write[r] =
         let tree: BPlusTree[Int32, Int32, r] = BPlusTree.emptyWithArity(rc, 3);
         BPlusTree.put(0, 10, tree);
         BPlusTree.put(1, 11, tree);
@@ -1509,7 +1509,7 @@ mod TestBPlusTree {
         BPlusTree.put(5, 15, tree);
         tree
 
-    def rangeQueryMultipleValues(rc: Region[r]): BPlusTree[Int32, Int32, r] \ r =
+    def rangeQueryMultipleValues(rc: Region[r]): BPlusTree[Int32, Int32, r] \ Read[r] + Write[r] =
         let tree = BPlusTree.emptyWithArity(rc, 3);
         BPlusTree.put(0, 10, tree);
         BPlusTree.put(0, 11, tree);
@@ -2126,192 +2126,6 @@ mod TestBPlusTree {
     }
 
     /////////////////////////////////////////////////////////////////////////////
-    // isSubmapOf                                                              //
-    /////////////////////////////////////////////////////////////////////////////
-
-    @Test
-    def isSubmapOf01(): Unit \ Assert = region rc {
-        let t1: BPlusTree[Int32, Int32, rc] = BPlusTree.emptyWithArity(rc, 3);
-        let t2: BPlusTree[Int32, Int32, rc] = BPlusTree.emptyWithArity(rc, 4);
-        assertTrue(BPlusTree.isSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isSubmapOf02(): Unit \ Assert = region rc {
-        let t1: BPlusTree[Int32, Int32, rc] = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 3);
-        foreach (i <- Range.Range(1, 6)) {
-            BPlusTree.put(i, i * 10, t2)
-        };
-        assertTrue(BPlusTree.isSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isSubmapOf03(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 4);
-        BPlusTree.put(1, 10, t1);
-        BPlusTree.put(3, 30, t1);
-        BPlusTree.put(1, 10, t2);
-        BPlusTree.put(2, 20, t2);
-        BPlusTree.put(3, 30, t2);
-        BPlusTree.put(4, 40, t2);
-        assertTrue(BPlusTree.isSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isSubmapOf04(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 3);
-        BPlusTree.put(1, 10, t1);
-        BPlusTree.put(2, 99, t1);
-        BPlusTree.put(1, 10, t2);
-        BPlusTree.put(2, 20, t2);
-        assertFalse(BPlusTree.isSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isSubmapOf05(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 3);
-        BPlusTree.put(1, 10, t1);
-        BPlusTree.put(3, 30, t1);
-        BPlusTree.put(1, 10, t2);
-        BPlusTree.put(2, 20, t2);
-        BPlusTree.put(4, 40, t2);
-        assertFalse(BPlusTree.isSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isSubmapOf06(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 3);
-        foreach (i <- Range.Range(1, 5)) {
-            BPlusTree.put(i, i * 10, t1)
-        };
-        BPlusTree.put(1, 10, t2);
-        BPlusTree.put(2, 20, t2);
-        assertFalse(BPlusTree.isSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isSubmapOf07(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 11);
-        foreach (i <- Range.Range(1, 251)) {
-            BPlusTree.put(i, i * 10, t1);
-            BPlusTree.put(i, i * 10, t2)
-        };
-        foreach (i <- Range.Range(251, 401)) {
-            BPlusTree.put(i, i * 10, t2)
-        };
-        assertTrue(BPlusTree.isSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isSubmapOf08(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 4);
-        let t2 = BPlusTree.emptyWithArity(rc, 13);
-        foreach (i <- Range.Range(1, 251)) {
-            BPlusTree.put(i, i * 10, t1);
-            BPlusTree.put(i, i * 10, t2)
-        };
-        foreach (i <- Range.Range(251, 401)) {
-            BPlusTree.put(i, i * 10, t2)
-        };
-        BPlusTree.put(175, 1751, t2);
-        assertFalse(BPlusTree.isSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isSubmapOf09(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 3);
-        BPlusTree.put(5, 50, t1);
-        BPlusTree.put(1, 10, t2);
-        assertFalse(BPlusTree.isSubmapOf(t1, t2))
-    }
-
-    /////////////////////////////////////////////////////////////////////////////
-    // isProperSubmapOf                                                        //
-    /////////////////////////////////////////////////////////////////////////////
-
-    @Test
-    def isProperSubmapOf01(): Unit \ Assert = region rc {
-        let t1: BPlusTree[Int32, Int32, rc] = BPlusTree.emptyWithArity(rc, 3);
-        let t2: BPlusTree[Int32, Int32, rc] = BPlusTree.emptyWithArity(rc, 3);
-        assertFalse(BPlusTree.isProperSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isProperSubmapOf02(): Unit \ Assert = region rc {
-        let t1: BPlusTree[Int32, Int32, rc] = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 3);
-        BPlusTree.put(1, 10, t2);
-        assertTrue(BPlusTree.isProperSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isProperSubmapOf03(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 4);
-        foreach (i <- Range.Range(1, 6)) {
-            BPlusTree.put(i, i * 10, t1);
-            BPlusTree.put(i, i * 10, t2)
-        };
-        assertFalse(BPlusTree.isProperSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isProperSubmapOf04(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 3);
-        BPlusTree.put(1, 10, t1);
-        BPlusTree.put(3, 30, t1);
-        BPlusTree.put(1, 10, t2);
-        BPlusTree.put(2, 20, t2);
-        BPlusTree.put(3, 30, t2);
-        assertTrue(BPlusTree.isProperSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isProperSubmapOf05(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 3);
-        BPlusTree.put(1, 10, t1);
-        BPlusTree.put(2, 20, t1);
-        BPlusTree.put(1, 10, t2);
-        BPlusTree.put(2, 99, t2);
-        BPlusTree.put(3, 30, t2);
-        assertFalse(BPlusTree.isProperSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isProperSubmapOf06(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 11);
-        foreach (i <- Range.Range(1, 251)) {
-            BPlusTree.put(i, i * 10, t1);
-            BPlusTree.put(i, i * 10, t2)
-        };
-        foreach (i <- Range.Range(251, 401)) {
-            BPlusTree.put(i, i * 10, t2)
-        };
-        assertTrue(BPlusTree.isProperSubmapOf(t1, t2))
-    }
-
-    @Test
-    def isProperSubmapOf07(): Unit \ Assert = region rc {
-        let t1 = BPlusTree.emptyWithArity(rc, 3);
-        let t2 = BPlusTree.emptyWithArity(rc, 11);
-        foreach (i <- Range.Range(1, 251)) {
-            BPlusTree.put(i, i * 10, t1);
-            BPlusTree.put(i, i * 10, t2)
-        };
-        assertFalse(BPlusTree.isProperSubmapOf(t1, t2))
-    }
-
-    /////////////////////////////////////////////////////////////////////////////
     // getOrElsePut                                                            //
     /////////////////////////////////////////////////////////////////////////////
 
@@ -2503,7 +2317,7 @@ mod TestBPlusTree {
     // rangeQuery                                                              //
     /////////////////////////////////////////////////////////////////////////////
 
-    def treeForRangeQueryTest(rc: Region[r]): BPlusTree[Int32, Int32, r] \ r = {
+    def treeForRangeQueryTest(rc: Region[r]): BPlusTree[Int32, Int32, r] \ Read[r] + Write[r] = {
         let t: BPlusTree[Int32, Int32, r] = BPlusTree.empty(rc);
         foreach (i <- Range.Range(1, 11)) {
             BPlusTree.put(i, i * 10, t)

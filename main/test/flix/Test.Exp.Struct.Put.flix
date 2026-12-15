@@ -136,13 +136,13 @@ mod BinaryTree {
 
     use Assert.assertEq
 
-    def binaryTreeSum(tree: Option[BinaryTree[Int32, r]]): Int32 \ r =
+    def binaryTreeSum(tree: Option[BinaryTree[Int32, r]]): Int32 \ Read[r] =
         match tree {
             case None => 0
             case Some(t) => t->node_value + binaryTreeSum(t->left) + binaryTreeSum(t->right)
         }
 
-    def doubleTree(tree: Option[BinaryTree[Int32, r]]): Unit \ {r, IO} =
+    def doubleTree(tree: Option[BinaryTree[Int32, r]]): Unit \ IO + Read[r] + Write[r] =
         match tree {
             case None => ()
             case Some(t) =>
@@ -262,24 +262,24 @@ struct Lst[t, r] {
 mod Lst {
     use Assert.assertEq
 
-    def listAppend(list: Lst[t, r], rc: Region[r], value: t): Unit \ r = match list->next {
+    def listAppend(list: Lst[t, r], rc: Region[r], value: t): Unit \ Read[r] + Write[r] = match list->next {
         case Some(l) => listAppend(l, rc, value)
         case None => list->next = Some(new Lst @ rc {value = value, next = None})
     }
 
-    def listSum(list: Lst[Int32, r]): Int32 \ r =
+    def listSum(list: Lst[Int32, r]): Int32 \ Read[r] =
         list->value + match list->next {
             case Some(l) => listSum(l)
             case None => 0
         }
 
-    def listDifference(list: Lst[Int32, r]): Int32 \ r =
+    def listDifference(list: Lst[Int32, r]): Int32 \ Read[r] =
         list->value - match list->next {
             case Some(l) => listSum(l)
             case None => 0
         }
 
-    def listReverse(list: Lst[Int32, r], rc: Region[r]): Lst[Int32, r] \ r =
+    def listReverse(list: Lst[Int32, r], rc: Region[r]): Lst[Int32, r] \ Read[r] + Write[r] =
         match list->next {
             case None => list
             case Some(l) =>

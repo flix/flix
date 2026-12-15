@@ -7,7 +7,7 @@
 package ca.uwaterloo.flix.language.errors
 
 import ca.uwaterloo.flix.language.{CompilationMessage, CompilationMessageKind}
-import ca.uwaterloo.flix.language.ast.{Kind, SourceLocation, Symbol, TypedAst}
+import ca.uwaterloo.flix.language.ast.{Kind, Name, SourceLocation, Symbol, TypedAst}
 import ca.uwaterloo.flix.language.ast.shared.VarText
 import ca.uwaterloo.flix.language.errors.Highlighter.highlight
 import ca.uwaterloo.flix.language.fmt.Pretty
@@ -21,6 +21,66 @@ sealed trait KindError extends CompilationMessage {
 }
 
 object KindError {
+
+  /**
+    * An error raised when an associated type has the kind `Region`.
+    *
+    * @param sym the associated type symbol.
+    * @param loc the location of the associated type.
+    */
+  case class IllegalAssocTypeKind(sym: Symbol.AssocTypeSym, loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3456
+
+    def summary: String = s"Illegal kind 'Region' of associated type '${sym.name}'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Illegal kind '${cyan("Region")}' of associated type '${red(sym.name)}'.
+         |
+         |${highlight(loc, "associated type cannot have kind 'Region'", fmt)}
+         |
+         |${underline("Explanation:")} An associated type cannot be a region. The effect of reading
+         |from or writing to such a region cannot be checked when the trait is used
+         |at a type variable. Use an associated effect instead. For example:
+         |
+         |  trait Peek[t] {
+         |      type Aef: Eff
+         |      pub def peek(x: t): Int32 \\ Peek.Aef[t]
+         |  }
+         |
+         |  instance Peek[Box[r]] {
+         |      type Aef = Read[r]
+         |      pub def peek(x: Box[r]): Int32 \\ Read[r] = ...
+         |  }
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised when a type parameter of an effect has a kind other than `Type`.
+    *
+    * @param sym        the effect symbol.
+    * @param tparam     the name of the type parameter.
+    * @param actualKind the kind of the type parameter.
+    * @param loc        the location of the type parameter.
+    */
+  case class IllegalEffectTypeParamKind(sym: Symbol.EffSym, tparam: Name.Ident, actualKind: Kind, loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3449
+
+    def summary: String =
+      s"Illegal kind '${Pretty.kind(actualKind).plain}' of type parameter '${tparam.name}' of effect '${sym.name}'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Illegal kind '${Pretty.kind(actualKind).ansi(fmt)}' of type parameter '${red(tparam.name)}' of effect '${cyan(sym.name)}'.
+         |
+         |${highlight(loc, "type parameter must have kind 'Type'", fmt)}
+         |
+         |${underline("Explanation:")} Every type parameter of an effect must have kind 'Type'.
+         |An effect cannot be parameterized by another kind, such as 'Eff' or 'Type -> Type'.
+         |""".stripMargin
+    }
+  }
 
   /**
     * An error raised when a type variable is applied as an effect constructor.
@@ -211,6 +271,56 @@ object KindError {
   }
 
   /**
+    * An error raised when an effect is found where a region is expected.
+    *
+    * @param loc the location where the error occurred.
+    */
+  case class UnexpectedEffectAsRegion(loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3497
+
+    def summary: String = "Unexpected kind: expected a region but found an effect."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Unexpected kind: expected a ${cyan("region")} but found an ${red("effect")}.
+         |
+         |${highlight(loc, "expected a region, not an effect", fmt)}
+         |
+         |${underline("Explanation:")} An effect is not a region. A region is a region variable,
+         |the region of a 'region' scope, or the global region 'Global'. A type parameter
+         |that stands for a region has the kind 'Region', as in 'enum Box[r: Region]'.
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised when a region is found where an effect is expected.
+    *
+    * @param loc the location where the error occurred.
+    */
+  case class UnexpectedRegionAsEffect(loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3484
+
+    def summary: String = "Unexpected kind: expected an effect but found a region."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Unexpected kind: expected an ${cyan("effect")} but found a ${red("region")}.
+         |
+         |${highlight(loc, "expected an effect, not a region", fmt)}
+         |
+         |${underline("Explanation:")} A region is not an effect. The effect of reading from
+         |a region 'r' is 'Read[r]'. The effect of writing to it, or of allocating in it,
+         |is 'Write[r]'. For example:
+         |
+         |  def get(i: Int32, a: Array[a, r]): a \\ Read[r]
+         |  def put(x: a, i: Int32, a: Array[a, r]): Unit \\ Write[r]
+         |  def reverse(a: Array[a, r]): Unit \\ { Read[r], Write[r] }
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised when a type is found where an effect is expected.
     *
     * @param loc the location where the error occurred.
@@ -251,6 +361,31 @@ object KindError {
          |
          |${underline("Explanation:")} The kind of this type cannot be determined from the
          |surrounding context. Add a kind annotation to resolve the ambiguity.
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised when a region variable of a spec only occurs in effects.
+    *
+    * @param name the name of the region variable.
+    * @param loc  the location of the region variable.
+    */
+  case class UninferrableRegion(name: String, loc: SourceLocation) extends KindError {
+    def code: ErrorCode = ErrorCode.E3471
+
+    def summary: String = s"The region variable '$name' only occurs in effects."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> The region variable '${red(name)}' only occurs in effects.
+         |
+         |${highlight(loc, "region variable only occurs in effects", fmt)}
+         |
+         |${underline("Explanation:")} The region variable '$name' must occur outside effects,
+         |for example in the type of a parameter such as 'Array[a, $name]' or 'Region[$name]'.
+         |A region is determined by the types at a call, never by an effect, so no call
+         |can determine '$name'. Use an effect variable instead.
          |""".stripMargin
     }
   }

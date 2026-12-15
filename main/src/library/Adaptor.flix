@@ -58,16 +58,20 @@ pub mod Adaptor {
     ///
     /// Returns all elements in the given Java List as a Flix List.
     ///
-    pub def fromList(l: JList[a]): List[a] = region rc {
-        def iterator(x) = unsafe IO { x.iterator() };
-        iterator(l) |> fromIterator(rc, (Proxy.Proxy: Proxy[a])) |> Iterator.toList
-    }
+    pub def fromList(l: JList[a]): List[a] =
+        let iter = unsafe IO { l.iterator() };
+        def loop(acc) =
+            if (iter.hasNext())
+                loop(iter.next() :: acc)
+            else
+                List.reverse(acc);
+        unsafe IO { loop(Nil) }
 
     ///
     /// Returns a Flix Iterator of the elements in the given Java List.
     ///
-    pub def fromListToIterator(rc: Region[r], l: JList[a]): Iterator[a, r, r] \ r =
-        def iterator(x) = unsafe IO as r { x.iterator() };
+    pub def fromListToIterator(rc: Region[r], l: JList[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
+        def iterator(x) = unsafe IO as Write[r] { x.iterator() };
         iterator(l) |> fromIterator(rc, (Proxy.Proxy: Proxy[a]))
 
     ///
@@ -75,16 +79,20 @@ pub mod Adaptor {
     ///
     /// WARNING: The Flix Set will use the ordering defined on `a`.
     ///
-    pub def fromSet(s: JSet[a]): Set[a] with Order[a] = region rc {
-        def iterator(x) = unsafe IO { x.iterator() };
-        iterator(s) |> fromIterator(rc, (Proxy.Proxy: Proxy[a])) |> Iterator.toSet
-    }
+    pub def fromSet(s: JSet[a]): Set[a] with Order[a] =
+        let iter = unsafe IO { s.iterator() };
+        def loop(acc) =
+            if (iter.hasNext())
+                loop(Set.insert(iter.next(), acc))
+            else
+                acc;
+        unsafe IO { loop(Set.empty()) }
 
     ///
     /// Returns a Flix Iterator of the elements in the given Java Set.
     ///
-    pub def fromSetToIterator(rc: Region[r], s: JSet[a]): Iterator[a, r, r] \ r =
-        def iterator(x) = unsafe IO as r { x.iterator() };
+    pub def fromSetToIterator(rc: Region[r], s: JSet[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
+        def iterator(x) = unsafe IO as Write[r] { x.iterator() };
         iterator(s) |> fromIterator(rc, (Proxy.Proxy: Proxy[a]))
 
     ///
@@ -92,22 +100,24 @@ pub mod Adaptor {
     ///
     /// WARNING: The Flix Map will use the ordering defined on `k`.
     ///
-    pub def fromMap(m: JMap[k, v]): Map[k, v] with Order[k] = region rc {
-        def step(acc, entry) = {
-            let (k, v) = entry;
-            Map.insert(k, v, acc)
-        };
-        fromMapToIterator(rc, m) |> Iterator.foldLeft(step, Map.empty())
-    }
+    pub def fromMap(m: JMap[k, v]): Map[k, v] with Order[k] =
+        let iter = unsafe IO { m.entrySet().iterator() };
+        def loop(acc) =
+            if (iter.hasNext())
+                let (k, v) = fromMapEntry(iter.next());
+                loop(Map.insert(k, v, acc))
+            else
+                acc;
+        unsafe IO { loop(Map.empty()) }
 
     ///
     /// Returns a Flix Iterator of the key-value pairs in the given Java Map.
     ///
-    pub def fromMapToIterator(rc: Region[r], m: JMap[k, v]): Iterator[(k, v), r, r] \ r =
-        def entrySet(x) = unsafe IO as r { x.entrySet() };
-        def iterator(x) = unsafe IO as r { x.iterator() };
-        def hasNext(x) = unsafe IO as r { x.hasNext() };
-        def next(x) = unsafe IO as r { x.next() };
+    pub def fromMapToIterator(rc: Region[r], m: JMap[k, v]): Iterator[(k, v), { Read[r], Write[r] }, r] \ Write[r] =
+        def entrySet(x) = unsafe IO as Write[r] { x.entrySet() };
+        def iterator(x) = unsafe IO as Write[r] { x.iterator() };
+        def hasNext(x) = unsafe IO as Read[r] { x.hasNext() };
+        def next(x) = unsafe IO as { Read[r], Write[r] } { x.next() };
         let entries = entrySet(m);
         let iter = iterator(entries);
         let getNext = () -> match hasNext(iter) {
@@ -123,9 +133,9 @@ pub mod Adaptor {
     ///
     /// Returns a fresh Flix `Iterator` from the Java iterator `iter`.
     ///
-    pub def fromIterator(rc: Region[r], _: Proxy[a], iter: JIterator[a]): Iterator[a, r, r] =
-        def hasNext(x) = unsafe IO as r { x.hasNext() };
-        def next(x) = unsafe IO as r { x.next() };
+    pub def fromIterator(rc: Region[r], _: Proxy[a], iter: JIterator[a]): Iterator[a, { Read[r], Write[r] }, r] =
+        def hasNext(x) = unsafe IO as Read[r] { x.hasNext() };
+        def next(x) = unsafe IO as { Read[r], Write[r] } { x.next() };
         let step = () -> {
             match hasNext(iter) {
                 case true  => next(iter) |> Some
@@ -138,16 +148,16 @@ pub mod Adaptor {
     ///
     /// Returns a Flix Iterator of the elements in the given Java Stream.
     ///
-    pub def fromStreamToIterator(rc: Region[r], strm: Stream[a]): Iterator[a, r, r] \ r =
+    pub def fromStreamToIterator(rc: Region[r], strm: Stream[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
         let baseStream: BaseStream[a, Stream[a]] = checked_cast(strm);
-        let iter = unsafe IO as r { baseStream.iterator() };
+        let iter = unsafe IO as Write[r] { baseStream.iterator() };
         Adaptor.fromIterator(rc, (Proxy.Proxy: Proxy[a]), iter)
 
     ///
     /// Returns a Flix Iterator of the elements in the given Java Collection.
     ///
-    pub def fromCollectionToIterator(rc: Region[r], col: Collection[a]): Iterator[a, r, r] \ r =
-        let iter = unsafe IO as r { col.iterator() };
+    pub def fromCollectionToIterator(rc: Region[r], col: Collection[a]): Iterator[a, { Read[r], Write[r] }, r] \ Write[r] =
+        let iter = unsafe IO as Write[r] { col.iterator() };
         Adaptor.fromIterator(rc, (Proxy.Proxy: Proxy[a]), iter)
 
     ///
@@ -169,40 +179,46 @@ pub mod Adaptor {
     ///
     /// Alias for `toArrayList`.
     ///
-    pub def toList(ma: m[a]): JList[a] \ (IO + Foldable.Aef[m]) with Foldable[m] =
-        checked_cast(toArrayList(ma))
+    pub def toList(xs: c): JList[a] \ (IO + ForEach.Aef[c]) with ForEach[c] where ForEach.Elm[c] ~ a =
+        checked_cast(toArrayList(xs))
 
     ///
-    /// Returns the elements of the given foldable `ma` as a new Java `ArrayList`.
+    /// Returns the elements of the given collection `xs` as a new Java `ArrayList`.
     ///
-    /// Creates a fresh `ArrayList` and copies all elements in `ma` into it.
+    /// Creates a fresh `ArrayList` and copies all elements in `xs` into it.
     ///
-    pub def toArrayList(ma: m[a]): ArrayList[a] \ (IO + Foldable.Aef[m]) with Foldable[m] =
+    pub def toArrayList(xs: c): ArrayList[a] \ (IO + ForEach.Aef[c]) with ForEach[c] where ForEach.Elm[c] ~ a =
         let alist: ArrayList[a] = new ArrayList();
-        Foldable.forEach(x -> discard alist.add(x), ma);
+        foreach (x <- xs) {
+            discard alist.add(x)
+        };
         alist
 
     ///
-    /// Returns the elements of the given foldable `ma` as a new Java `LinkedList`.
+    /// Returns the elements of the given collection `xs` as a new Java `LinkedList`.
     ///
-    /// Creates a fresh `LinkedList` and copies all elements in `ma` into it.
+    /// Creates a fresh `LinkedList` and copies all elements in `xs` into it.
     ///
-    pub def toLinkedList(ma: m[a]): LinkedList[a] \ (IO + Foldable.Aef[m]) with Foldable[m] =
+    pub def toLinkedList(xs: c): LinkedList[a] \ (IO + ForEach.Aef[c]) with ForEach[c] where ForEach.Elm[c] ~ a =
         let llist: LinkedList[a] = new LinkedList();
-        Foldable.forEach(x -> discard llist.add(x), ma);
+        foreach (x <- xs) {
+            discard llist.add(x)
+        };
         llist
 
     ///
     /// Alias for `toTreeSet`.
     ///
-    pub def toSet(ma: m[a]): JSet[a] \ (IO + Foldable.Aef[m]) with Order[a], Foldable[m] = checked_cast(toTreeSet(ma))
+    pub def toSet(xs: c): JSet[a] \ (IO + ForEach.Aef[c]) with Order[a], ForEach[c] where ForEach.Elm[c] ~ a = checked_cast(toTreeSet(xs))
 
     ///
-    /// Returns the elements of the given foldable `ma` as a new `TreeSet`.
+    /// Returns the elements of the given collection `xs` as a new `TreeSet`.
     ///
-    pub def toTreeSet(ma: m[a]): TreeSet[a] \ (IO + Foldable.Aef[m]) with Order[a], Foldable[m] =
+    pub def toTreeSet(xs: c): TreeSet[a] \ (IO + ForEach.Aef[c]) with Order[a], ForEach[c] where ForEach.Elm[c] ~ a =
         let tset: TreeSet[a] = new TreeSet();
-        Foldable.forEach(x -> discard tset.add(x), ma);
+        foreach (x <- xs) {
+            discard tset.add(x)
+        };
         tset
 
     ///

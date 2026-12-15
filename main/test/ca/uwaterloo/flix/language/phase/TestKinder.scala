@@ -464,6 +464,146 @@ class TestKinder extends AnyFunSuite with TestUtils {
   }
 
   // ---------------------------------------------------------------------------
+  // --- KindError.IllegalAssocTypeKind ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.IllegalAssocTypeKind.01") {
+    // An associated type cannot be a region.
+    val input =
+      """
+        |trait C[t] {
+        |    type R: Region
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.IllegalAssocTypeKind](result)
+  }
+
+  test("KindError.IllegalAssocTypeKind.02") {
+    // The associated region is used in a heap effect, which is what cannot be checked.
+    val input =
+      """
+        |trait C[t] {
+        |    type R: Region
+        |    pub def get(x: t): Int32 \ Read[C.R[t]]
+        |}
+        |
+        |def f(x: t): Int32 \ Read[C.R[t]] with C[t] = C.get(x)
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.IllegalAssocTypeKind](result)
+  }
+
+  test("KindError.IllegalAssocTypeKind.03") {
+    // The alternative is accepted: an associated effect that the instance defines as a heap effect.
+    val input =
+      """
+        |pub trait C[t] {
+        |    type Aef: Eff
+        |    pub def get(x: t): Int32 \ C.Aef[t]
+        |}
+        |
+        |pub enum Bx[r: Region] {
+        |    case B(Ref[Int32, r])
+        |}
+        |
+        |instance C[Bx[r]] {
+        |    type Aef = Read[r]
+        |    pub def get(x: Bx[r]): Int32 \ Read[r] = match x {
+        |        case Bx.B(y) => Ref.get(y)
+        |    }
+        |}
+        |
+        |pub def f(x: t): Int32 \ C.Aef[t] with C[t] = C.get(x)
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectSuccess(result)
+  }
+
+  // ---------------------------------------------------------------------------
+  // --- KindError.IllegalEffectTypeParamKind ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.IllegalEffectTypeParamKind.Eff.01") {
+    val input =
+      """
+        |eff E[ef: Eff] {
+        |    def op(f: Unit -> Unit \ ef): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, DefaultOptions)
+    expectOneError[KindError.IllegalEffectTypeParamKind](result)
+  }
+
+  test("KindError.IllegalEffectTypeParamKind.Region.01") {
+    val input =
+      """
+        |eff E[r: Region] {
+        |    def op(a: Array[Int32, r]): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, DefaultOptions)
+    expectOneError[KindError.IllegalEffectTypeParamKind](result)
+  }
+
+  test("KindError.IllegalEffectTypeParamKind.Bool.01") {
+    val input =
+      """
+        |eff E[_b: Bool]
+        |""".stripMargin
+    val result = check(input, DefaultOptions)
+    expectOneError[KindError.IllegalEffectTypeParamKind](result)
+  }
+
+  test("KindError.IllegalEffectTypeParamKind.RecordRow.01") {
+    val input =
+      """
+        |eff E[r: RecordRow] {
+        |    def op(x: { | r }): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, DefaultOptions)
+    expectOneError[KindError.IllegalEffectTypeParamKind](result)
+  }
+
+  test("KindError.IllegalEffectTypeParamKind.Arrow.01") {
+    val input =
+      """
+        |eff E[m: Type -> Type] {
+        |    def op(x: m[Int32]): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, DefaultOptions)
+    expectOneError[KindError.IllegalEffectTypeParamKind](result)
+  }
+
+  test("KindError.IllegalEffectTypeParamKind.Mixed.01") {
+    val input =
+      """
+        |eff E[a: Type, ef: Eff] {
+        |    def op(x: a, f: Unit -> Unit \ ef): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, DefaultOptions)
+    expectOneError[KindError.IllegalEffectTypeParamKind](result)
+  }
+
+  test("KindError.IllegalEffectTypeParamKind.Use.01") {
+    val input =
+      """
+        |eff A
+        |
+        |eff E[ef: Eff] {
+        |    def op(f: Unit -> Unit \ ef): Unit
+        |}
+        |
+        |def f(g: Unit -> Unit \ A): Unit \ E[A] = E.op(g)
+        |""".stripMargin
+    val result = check(input, DefaultOptions)
+    expectOneError[KindError.IllegalEffectTypeParamKind](result)
+  }
+
+  // ---------------------------------------------------------------------------
   // --- KindError.IllegalPolymorphicEffectConstructor ---
   // ---------------------------------------------------------------------------
 
@@ -603,6 +743,23 @@ class TestKinder extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, DefaultOptions)
+    expectError[KindError.MismatchedKinds](result)
+  }
+
+  test("KindError.MismatchedKinds.Struct.02") {
+    // The struct is used: the type checker relies on the kind of its region parameter.
+    val input =
+      """
+        |struct S[r: Type] {
+        |    mut x: Int32
+        |}
+        |
+        |def f(): Unit = region rc {
+        |    let _ = new S @ rc { x = 1 };
+        |    ()
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
     expectError[KindError.MismatchedKinds](result)
   }
 
@@ -1745,6 +1902,70 @@ class TestKinder extends AnyFunSuite with TestUtils {
   }
 
   // ---------------------------------------------------------------------------
+  // --- KindError.UnexpectedEffectAsRegion ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.UnexpectedEffectAsRegion.01") {
+    // An effect is not a region.
+    val input =
+      """
+        |def f(a: Array[Int32, IO]): Int32 = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedEffectAsRegion](result)
+  }
+
+  test("KindError.UnexpectedEffectAsRegion.Struct.01") {
+    // The region parameter of a struct has the kind `Region`, not `Eff`.
+    val input =
+      """
+        |struct S[r: Eff] {
+        |    mut x: Int32
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedEffectAsRegion](result)
+  }
+
+  test("KindError.UnexpectedEffectAsRegion.Struct.02") {
+    // The struct is used: its region parameter has the kind `Region` everywhere else, so nothing else is reported.
+    val input =
+      """
+        |struct S[r: Eff] {
+        |    mut x: Int32
+        |}
+        |
+        |pub def f(rc: Region[r]): S[r] \ Write[r] = new S @ rc { x = 1 }
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectOneError[KindError.UnexpectedEffectAsRegion](result)
+  }
+
+  // ---------------------------------------------------------------------------
+  // --- KindError.UnexpectedRegionAsEffect ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.UnexpectedRegionAsEffect.01") {
+    // A region is not an effect.
+    val input =
+      """
+        |def f(a: Array[Int32, r]): Int32 \ r = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedRegionAsEffect](result)
+  }
+
+  test("KindError.UnexpectedRegionAsEffect.02") {
+    // The global region is not an effect.
+    val input =
+      """
+        |def f(): Int32 \ Global = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UnexpectedRegionAsEffect](result)
+  }
+
+  // ---------------------------------------------------------------------------
   // --- KindError.UninferrableKind ---
   // ---------------------------------------------------------------------------
 
@@ -1760,6 +1981,53 @@ class TestKinder extends AnyFunSuite with TestUtils {
         |""".stripMargin
     val result = check(input, DefaultOptions)
     expectError[KindError.UninferrableKind](result)
+  }
+
+  // ---------------------------------------------------------------------------
+  // --- KindError.UninferrableRegion ---
+  // ---------------------------------------------------------------------------
+
+  test("KindError.UninferrableRegion.01") {
+    // No call can determine `r`: a region is determined by a type, never by an effect.
+    val input =
+      """
+        |def f(g: Unit -> Unit \ Read[r]): Unit \ Read[r] = g()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UninferrableRegion](result)
+  }
+
+  test("KindError.UninferrableRegion.02") {
+    val input =
+      """
+        |def f(): Unit \ Write[r] = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UninferrableRegion](result)
+  }
+
+  test("KindError.UninferrableRegion.03") {
+    // The alias is expanded: `r` only occurs in the effect of the function type.
+    val input =
+      """
+        |type alias Thunk[r: Region] = Unit -> Unit \ Read[r] + Write[r]
+        |def f(g: Thunk[r]): Unit \ Read[r] + Write[r] = g()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UninferrableRegion](result)
+  }
+
+  test("KindError.UninferrableRegion.04") {
+    // An associated type is not injective, so its argument does not determine `r`.
+    val input =
+      """
+        |trait C[t] {
+        |    type T: Type
+        |}
+        |def f(x: C.T[Array[Int32, r]]): Unit \ Read[r] = ???
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[KindError.UninferrableRegion](result)
   }
 
   test("KindError.RecordRowExtensionAlias.01") {

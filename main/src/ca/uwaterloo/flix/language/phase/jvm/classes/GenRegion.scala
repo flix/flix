@@ -16,7 +16,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, Insta
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{DevFlixRuntime, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.mkVoidDescriptor
-import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, Mangle, MethodTypeDescs}
+import ca.uwaterloo.flix.language.phase.jvm.{ClassConstants, JvmClass, Mangle, MethodTypeDescs}
 import org.objectweb.asm.MethodVisitor
 
 import java.lang.constant.ClassDesc
@@ -31,7 +31,7 @@ object GenRegion {
   val Desc: ClassDesc = mkDesc(DevFlixRuntime, Mangle.mkClassName("Region"))
 
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = mkClass(this.Desc, IsFinal)
 
     cm.mkField(ThreadsField, IsPrivate, IsFinal, NotVolatile)

@@ -99,7 +99,7 @@ pub mod String {
     /// Splits the string `s` around matches of the regular expression `regex`.
     ///
     pub def split(regex: {regex = String}, s: String): List[String] =
-        unsafe IO { Array.toList(s.split(regex#regex)) }
+        unsafe { Read[Global], IO } { Array.toList(s.split(regex#regex)) }
 
     ///
     /// Returns the lower case version of the string `s`.
@@ -134,7 +134,7 @@ pub mod String {
     ///
     /// Returns the given string `s` as an array of characters.
     ///
-    pub def toArray(rc: Region[r], s: String): Array[Char, r] \ r =
+    pub def toArray(rc: Region[r], s: String): Array[Char, r] \ Write[r] =
         Array.init(rc, i -> charAt(i, s), length(s))
 
     ///
@@ -149,7 +149,7 @@ pub mod String {
     /// Returns the given string `s` as a vector of UTF-8 bytes.
     ///
     pub def toBytes(s: String): Vector[Int8] =
-        unsafe IO { Array.toVector(s.getBytes(StandardCharsets.UTF_8)) }
+        unsafe { Read[Global], IO } { Array.toVector(s.getBytes(StandardCharsets.UTF_8)) }
 
     ///
     /// Returns a string from the given vector of UTF-8 bytes `v`.
@@ -236,8 +236,7 @@ pub mod String {
     ///
     pub def intercalate(sep: String, xs: List[String]): String = region rc {
         let sb = StringBuilder.empty(rc);
-        let arr = List.toArray(rc, xs);
-        StringBuilder.intercalate(sep, arr, sb);
+        StringBuilder.intercalate(sep, xs, sb);
         StringBuilder.toString(sb)
     }
 
@@ -1180,7 +1179,7 @@ pub mod String {
     ///
     /// Helper function for `levenshteinDistance`.
     ///
-    def arraySwap(a: Array[Int32, r1], b: Array[Int32, r2]): Unit \ { r2, r1 } =
+    def arraySwap(a: Array[Int32, r1], b: Array[Int32, r2]): Unit \ { Read[r2], Write[r1] } =
         forIndex(0, Array.length(a) - 1, { i -> Array.put(Array.get(i, b), i, a) })
 
     ///
@@ -1416,7 +1415,7 @@ pub mod String {
     ///
     /// Returns an iterator over `s`.
     ///
-    pub def iterator(rc: Region[r], s: String): Iterator[Char, r, r] \ r =
+    pub def iterator(rc: Region[r], s: String): Iterator[Char, { Read[r], Write[r] }, r] \ Write[r] =
         Iterator.range(rc, 0, length(s)) |> Iterator.map(i -> charAt(i, s))
 
 }

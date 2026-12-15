@@ -157,6 +157,8 @@ object WeededAst {
 
     case class ArrayStore(exp1: Expr, exp2: Expr, exp3: Expr, loc: SourceLocation) extends DataExpr
 
+    case class ArraySlice(exp1: Expr, exp2: Expr, exp3: Expr, exp4: Expr, loc: SourceLocation) extends DataExpr
+
     case class StructGet(exp: Expr, label: Name.Label, loc: SourceLocation) extends DataExpr
 
     case class StructPut(exp1: Expr, label: Name.Label, exp2: Expr, loc: SourceLocation) extends DataExpr
@@ -210,7 +212,7 @@ object WeededAst {
 
     case class AmbiguousNew(tpe: Type, region: Option[Expr], fields: List[(Name.Label, Expr)], constructors: List[JvmConstructor], methods: List[JvmMethod], loc: SourceLocation) extends Expr
 
-    case class Static(loc: SourceLocation) extends Expr
+    case class Global(loc: SourceLocation) extends Expr
 
     case class NewChannel(exp: Expr, loc: SourceLocation) extends ChannelExpr
 

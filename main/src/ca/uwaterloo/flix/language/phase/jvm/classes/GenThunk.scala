@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{DefaultMethod, Interface
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.Mangle.{DevFlixRuntime, mkDesc}
 import ca.uwaterloo.flix.language.phase.jvm.MethodTypeDescs.{mkDescriptor, mkVoidDescriptor}
-import ca.uwaterloo.flix.language.phase.jvm.Mangle
+import ca.uwaterloo.flix.language.phase.jvm.{JvmClass, Mangle}
 import ca.uwaterloo.flix.language.jvm.{ClassDescs, JavaClasses}
 import org.objectweb.asm.MethodVisitor
 
@@ -29,7 +29,7 @@ object GenThunk {
   /** The JVM class descriptor for the generated `Thunk` class. */
   val Desc: ClassDesc = mkDesc(DevFlixRuntime, Mangle.mkClassName("Thunk"))
 
-  def genByteCode()(implicit flix: Flix): Array[Byte] = {
+  def gen()(implicit flix: Flix): JvmClass = {
     val cm = mkInterface(this.Desc, interfaces = List(GenResult.Desc, JavaClasses.Runnable))
 
     cm.mkInterfaceMethod(InvokeMethod)

@@ -124,6 +124,28 @@ object GenExpression {
     case Expr.ApplySelfTail(sym, exps, _, _, _) =>
       compileApplySelfTail(sym, exps)
 
+    case Expr.IfThenElse(exp1, exp2, Expr.JumpTo(sym, _, _, _), _, _, _) =>
+      // The else-branch only jumps, so we jump straight to its target when the condition is
+      // false and fall through into the then-branch. This leaves no unreachable `goto` behind.
+      val target = ctx.lenv(sym)
+      exp1 match {
+        case Expr.ApplyAtomic(AtomicOp.Is(caseSym), List(e), _, _, _) =>
+          // The condition is a tag test. We compare the ordinals and jump if they differ,
+          // without materializing a Bool.
+          compileExpr(e) // tag
+          CHECKCAST(GenTagged.Desc) // tag
+          GETFIELD(GenTagged.OrdinalField) // ordinal
+          pushInt(caseSym.ordinal) // ordinal, expected ordinal
+          mv.visitJumpInsn(Opcodes.IF_ICMPNE, target)
+
+        case _ =>
+          // Any other condition leaves a Bool on the stack. We jump if it is false.
+          compileExpr(exp1) // Bool
+          mv.visitJumpInsn(Opcodes.IFEQ, target)
+      }
+      // The condition holds, so we continue with the then-branch.
+      compileExpr(exp2)
+
     case Expr.IfThenElse(exp1, exp2, exp3, _, _, _) =>
       compileExpr(exp1)
       branch(Condition.Bool) {
@@ -481,7 +503,7 @@ object GenExpression {
     case Constant.RecordEmpty =>
       GETSTATIC(GenRecordEmpty.SingletonField)
 
-    case Constant.Static =>
+    case Constant.Global =>
       //!TODO: For now, just emit null
       ACONST_NULL()
       CHECKCAST(GenRegion.Desc)
@@ -689,8 +711,8 @@ object GenExpression {
     case AtomicOp.Spawn =>
       val List(exp1, exp2) = exps
       exp2 match {
-        // The expression represents the `Static` region, just start a thread directly
-        case Expr.Cst(Constant.Static, _) =>
+        // The expression represents the `Global` region, just start a thread directly
+        case Expr.Cst(Constant.Global, _) =>
           addLoc(loc)
           compileExpr(exp1)
           CHECKCAST(JavaClasses.Runnable)
@@ -881,6 +903,23 @@ object GenExpression {
       val List(exp) = exps
       compileExpr(exp)
       ARRAYLENGTH()
+
+    case AtomicOp.ArraySlice =>
+      val List(exp1, exp2, exp3) = exps
+      // We get the inner type of the array
+      val innerType = tpe.asInstanceOf[SimpleType.Array].tpe
+      val erasedElmTpe = TypeDescs.toErasedClassDesc(innerType)
+      val erasedArrTpe = erasedElmTpe.arrayType()
+      val copyOfRangeMethod = ClassMaker.StaticMethod(JavaClasses.Arrays, "copyOfRange", MethodTypeDesc.of(erasedArrTpe, erasedArrTpe, CD_int, CD_int))
+
+      // Add source line number for debugging (can fail with out of bounds).
+      addLoc(loc)
+      compileExpr(exp1) // Evaluating the array
+      compileExpr(exp2) // Evaluating the begin index
+      compileExpr(exp3) // Evaluating the end index
+      INVOKESTATIC(copyOfRangeMethod)
+      // The method for reference arrays returns `Object[]`, but the new array has the runtime class of the given array.
+      if (!erasedElmTpe.isPrimitive) CHECKCAST(TypeDescs.toClassDesc(tpe))
 
     case AtomicOp.StructNew(sym, mutability, _) =>
       val structElms = getStructType(root.structs(sym))

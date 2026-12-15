@@ -11,7 +11,7 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.shared.SymUse.{AssocTypeSymUse, TypeAliasSymUse}
 import ca.uwaterloo.flix.language.fmt.{FormatOptions, Pretty}
-import ca.uwaterloo.flix.util.collection.{CofiniteSet, Nel}
+import ca.uwaterloo.flix.util.collection.{CofiniteSet, ListOps, Nel}
 import ca.uwaterloo.flix.util.{InternalCompilerException, Result}
 
 import java.lang.constant.ClassDesc
@@ -395,6 +395,11 @@ object Type {
     * Represents the universal effect set.
     */
   val Univ: Type = Type.Cst(TypeConstructor.Univ, SourceLocation.Unknown)
+
+  /**
+    * Represents the global region.
+    */
+  val Global: Type = Type.Cst(TypeConstructor.Global, SourceLocation.Unknown)
 
   /**
     * Represents the Complement type constructor.
@@ -1273,6 +1278,76 @@ object Type {
   }
 
   /**
+    * Returns the effect `Read[r]` of reading from the region `r`.
+    */
+  def mkRead(r: Type, loc: SourceLocation): Type =
+    Type.Apply(Type.Cst(TypeConstructor.Effect(Symbol.Read, Kind.RegionToEff), loc), r, loc)
+
+  /**
+    * Returns the effect `Write[r]` of writing to the region `r`. Allocating in `r` is a write.
+    */
+  def mkWrite(r: Type, loc: SourceLocation): Type =
+    Type.Apply(Type.Cst(TypeConstructor.Effect(Symbol.Write, Kind.RegionToEff), loc), r, loc)
+
+  /**
+    * Returns the heap effects in `tpe` whose region is a flexible variable, each with that variable.
+    *
+    * For example, where `x` and `y` are flexible variables and `r` is a rigid variable:
+    *   - `flexibleHeapEffects(Read[x])` returns `(x, Read[x])`.
+    *   - `flexibleHeapEffects(ef + Read[x] + Write[y])` returns `(x, Read[x])` and `(y, Write[y])`.
+    *   - `flexibleHeapEffects(Read[x] + Write[x])` returns `(x, Read[x])` and `(x, Write[x])`:
+    *     there is one entry per effect, not per variable.
+    *   - `flexibleHeapEffects(Read[r] + Write[Global] + IO)` returns nothing, because no region
+    *     is a flexible variable.
+    */
+  def flexibleHeapEffects(tpe: Type)(implicit scope: RegionScope, renv: RigidityEnv): List[(Symbol.KindedTypeVarSym, Type)] = tpe match {
+    case Type.Var(_, _) => Nil
+    case Type.Cst(_, _) => Nil
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), _), r, _) if Symbol.isHeapEff(sym) =>
+      Type.eraseTopAliases(r) match {
+        case Type.Var(x, _) if renv.isFlexible(x) => List((x, tpe))
+        case _ => Nil
+      }
+    case Type.Apply(tpe1, tpe2, _) => flexibleHeapEffects(tpe1) ::: flexibleHeapEffects(tpe2)
+    case Type.Alias(_, _, t, _) => flexibleHeapEffects(t)
+    case Type.AssocType(_, _, _, _) => Nil
+    case Type.JvmToType(_, _) => Nil
+    case Type.JvmToEff(_, _) => Nil
+    case Type.UnresolvedJvmType(_, _) => Nil
+  }
+
+  /**
+    * Replaces every heap effect in `t`, i.e. `Read[r]` and `Write[r]` for any region `r`, with `IO`.
+    *
+    * The distinction between reading, writing, and other side effects only exists in the type checker.
+    * The backend treats a heap effect as `IO`.
+    *
+    * Performance: Returns `t` itself if it has no heap effects.
+    */
+  def eraseHeapEffects(t: Type): Type = t match {
+    case Type.Var(_, _) => t
+    case Type.Cst(_, _) => t
+    case Type.Apply(Type.Cst(TypeConstructor.Effect(sym, _), loc), _, _) if Symbol.isHeapEff(sym) =>
+      Type.Cst(TypeConstructor.Effect(Symbol.IO, Kind.Eff), loc)
+    case app@Type.Apply(tpe1, tpe2, loc) =>
+      app.renew(eraseHeapEffects(tpe1), eraseHeapEffects(tpe2), loc)
+    case Type.Alias(cst, args, tpe, loc) =>
+      val as = ListOps.mapWithReuse(args)(eraseHeapEffects)
+      val inner = eraseHeapEffects(tpe)
+      if ((as eq args) && (inner eq tpe)) t else Type.Alias(cst, as, inner, loc)
+    case Type.AssocType(cst, arg, kind, loc) =>
+      val a = eraseHeapEffects(arg)
+      if (a eq arg) t else Type.AssocType(cst, a, kind, loc)
+    case Type.JvmToType(tpe, loc) =>
+      val inner = eraseHeapEffects(tpe)
+      if (inner eq tpe) t else Type.JvmToType(inner, loc)
+    case Type.JvmToEff(tpe, loc) =>
+      val inner = eraseHeapEffects(tpe)
+      if (inner eq tpe) t else Type.JvmToEff(inner, loc)
+    case Type.UnresolvedJvmType(_, _) => t
+  }
+
+  /**
     * Replace type aliases with the types they represent.
     * In general, this function should be used in back-end phases
     * to clear all aliases for easier processing.
@@ -1363,16 +1438,26 @@ object Type {
     case Constant.Str(_) => Type.Str
     case Constant.Regex(_) => Type.Regex
     case Constant.RecordEmpty => Type.mkRecord(Type.RecordRowEmpty, SourceLocation.Unknown)
-    case Constant.Static => Type.Apply(Type.Cst(TypeConstructor.RegionToStar, SourceLocation.Unknown), Type.IO, SourceLocation.Unknown)
+    case Constant.Global => Type.Apply(Type.Cst(TypeConstructor.RegionToStar, SourceLocation.Unknown), Type.Global, SourceLocation.Unknown)
   }
 
   /**
-    * Replaces the given region in the type with the Pure effect.
+    * Returns `tpe0` with the heap effects of the region `sym` replaced by `Pure`.
+    *
+    * The region `sym` is the constant of a `region` scope, not a region variable.
+    *
+    * For example, where `rc` is the region `sym` and `r` is a region variable:
+    *   - `purifyRegion(Read[rc] + Write[rc] + IO, rc)` returns `Pure + Pure + IO`.
+    *   - `purifyRegion(Read[r] + Write[Global], rc)` returns `Read[r] + Write[Global]`,
+    *     because neither `r` nor `Global` is the region `rc`.
+    *   - `purifyRegion(Array[Int32, rc], rc)` returns `Array[Int32, rc]`, because the region
+    *     is not the argument of a heap effect.
     */
   def purifyRegion(tpe0: Type, sym: Symbol.RegionSym): Type = tpe0 match {
-    case Cst(TypeConstructor.Region(sym1), _) if sym == sym1 => Type.Pure
     case t: Cst => t
     case t: Var => t
+    case Apply(Cst(TypeConstructor.Effect(effSym, _), _), Cst(TypeConstructor.Region(sym1), _), _) if sym == sym1 && Symbol.isHeapEff(effSym) =>
+      Type.Pure
     case Apply(tpe1, tpe2, loc) =>
       val t1 = purifyRegion(tpe1, sym)
       val t2 = purifyRegion(tpe2, sym)

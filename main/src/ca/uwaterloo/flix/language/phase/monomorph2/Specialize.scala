@@ -129,16 +129,16 @@ private[monomorph2] object Specialize {
 
   private[monomorph2] case class StrictSubstitution(s: Substitution) {
     /** Applies this substitution to `tpe0`, defaulting any free type variable to its kind's default type. */
-    def apply(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = applySubst(MonomorphHelpers.rewriteRegionToIO(tpe0))
+    def apply(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = applySubst(MonomorphHelpers.eraseRegionsAndHeapEffects(tpe0))
 
-    /** N.B. `tpe0` must already have every `Region` rewritten to `IO`. */
+    /** N.B. `tpe0` must already have every `Region` rewritten to `Global`. */
     private def applySubst(tpe0: Type)(implicit root: TypedAst.Root, flix: Flix): Type = tpe0 match {
       case Type.Var(sym, _)                         => s.m.get(sym) match {
         case None    => Canonicalization.default(tpe0)
         case Some(t) => t
       }
 
-      case Type.Cst(TypeConstructor.Region(_), loc) => throw InternalCompilerException("unexpected Region: should have been rewritten to IO already", loc)
+      case Type.Cst(TypeConstructor.Region(_), loc) => throw InternalCompilerException("unexpected Region: should have been rewritten to Global already", loc)
       case Type.Cst(_, _)                           => tpe0
       case app@Type.Apply(_, _, _)                  => Canonicalization.normalizeApply(applySubst, app, isGround = true)
       case Type.Alias(_, _, t, _)                   => applySubst(t)
@@ -170,23 +170,26 @@ private[monomorph2] object Specialize {
         TypedAst.Op(sym, spec, loc)
     }
 
-  /** Returns the sym to use for a call to signature `sym`'s instance implementation (or trait-level default) at ground arrow type `groundArrowTpe`. */
+  /**
+    * Returns the def that a call to signature `sym` resolves to at ground arrow type `groundArrowTpe`, i.e. the
+    * instance implementation or the trait-level default, together with the sym to use for the call.
+    */
   private[monomorph2] def resolveSigSym(sym: Symbol.SigSym, groundArrowTpe: Type)
-                            (implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): Symbol.DefnSym = {
+                            (implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): (TypedAst.Def, Symbol.DefnSym) = {
     val sig = root.sigs(sym)
     val trt = root.traits(sym.trt)
-    val subst = ConstraintSolver2.fullyUnify(sig.spec.declaredScheme.base, groundArrowTpe, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix).get
+    val subst = ConstraintSolver2.fullyUnify(Type.eraseHeapEffects(sig.spec.declaredScheme.base), groundArrowTpe, RegionScope.Top, RigidityEnv.empty)(root.eqEnv, flix).get
     val traitType = subst.m(trt.tparam.sym)
     // traitType is ground (groundArrowTpe has no free vars), so it always has a type constructor.
     val tyCon = traitType.typeConstructor.get
     val instance = tables.instances((sym.trt, tyCon))
     val defns = instance.defs.filter(_.sym.text == sig.sym.name)
-    val (resolvedSym, isParametric) = (sig.exp, defns) match {
+    val (resolvedDef, isParametric) = (sig.exp, defns) match {
       // An instance implementation exists. Use it.
-      case (_, defn :: Nil) => (defn.sym, defn.spec.tparams.nonEmpty || instance.tparams.nonEmpty)
+      case (_, defn :: Nil) => (defn, defn.spec.tparams.nonEmpty || instance.tparams.nonEmpty)
 
       // No instance implementation, but a default implementation exists. Use it.
-      case (Some(_), Nil)   => (MonomorphHelpers.defaultSigImplSym(sig), true)
+      case (Some(exp), Nil) => (TypedAst.Def(MonomorphHelpers.defaultSigImplSym(sig), sig.spec, exp, sig.sym.loc), true)
 
       // Multiple matching defs. Should have been caught previously.
       case (_, _ :: _ :: _) => throw InternalCompilerException(s"Expected at most one matching definition for '$sym', but found ${defns.size} signatures.", sym.loc)
@@ -194,9 +197,10 @@ private[monomorph2] object Specialize {
       // No matching defs and no default. Should have been caught previously.
       case (None, Nil)      => throw InternalCompilerException(s"No default or matching definition found for '$sym'.", sym.loc)
     }
+    val resolvedSym = resolvedDef.sym
     tables.defTable.get((resolvedSym, groundArrowTpe)) match {
-      case Some(specializedSym) => specializedSym
-      case None if !isParametric => resolvedSym
+      case Some(specializedSym) => (resolvedDef, specializedSym)
+      case None if !isParametric => (resolvedDef, resolvedSym)
       case None => throw InternalCompilerException(s"No specialization for $resolvedSym at type $groundArrowTpe.", sym.loc)
     }
   }
@@ -442,7 +446,7 @@ private[monomorph2] object Specialize {
           !defaultSigDefs.contains(sym)
     }
     val nonParametricDefs =
-      ParOps.parMapWithPriority(nonParametricDefEntries, sortBy = ({ case (_, defn) => negativeLineCount(defn) }: ((Symbol.DefnSym, TypedAst.Def)) => Int)) {
+      ParOps.parMapWithPriority(nonParametricDefEntries, priorityOf = ({ case (_, defn) => negativeLineCount(defn) }: ((Symbol.DefnSym, TypedAst.Def)) => Int)) {
 
         case (sym, defn) => sym -> flix.profile(defn.sym, defn.loc) {
           SpecializeAndLower.visitDef(sym, defn, StrictSubstitution.empty)
@@ -450,7 +454,7 @@ private[monomorph2] object Specialize {
       }.toMap
 
     val specializedDefs =
-      ParOps.parMapWithPriority(entries, sortBy = ({ case (_, defn, _, _) => negativeLineCount(defn) }: ((Symbol.DefnSym, TypedAst.Def, StrictSubstitution, Type)) => Int)) {
+      ParOps.parMapWithPriority(entries, priorityOf = ({ case (_, defn, _, _) => negativeLineCount(defn) }: ((Symbol.DefnSym, TypedAst.Def, StrictSubstitution, Type)) => Int)) {
         case (freshSym, defn, subst, _) => freshSym -> flix.profile(defn.sym, defn.loc) {
           SpecializeAndLower.visitDef(freshSym, defn, subst)
         }
