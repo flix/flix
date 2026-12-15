@@ -30,7 +30,7 @@ object flix extends ScalaModule with NativeImageModule {
     mvn"org.commonmark:commonmark:0.24.0",
     mvn"org.commonmark:commonmark-ext-gfm-tables:0.24.0",
     mvn"com.github.scopt::scopt:4.1.0",
-    mvn"io.get-coursier::coursier:2.1.24",
+    mvn"io.get-coursier::coursier:2.1.26",
     mvn"org.tomlj:tomlj:1.1.1",            // determines antlr version
     mvn"org.antlr:antlr4-runtime:4.11.1",
     mvn"org.slf4j:slf4j-nop:2.0.17",       // silence JLine logger
