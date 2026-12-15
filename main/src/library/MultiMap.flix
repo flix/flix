@@ -238,25 +238,43 @@ pub mod MultiMap {
     /// Optionally returns the first mapping of `m` that satisfies the predicate `f` when searching from left to right.
     ///
     pub def findLeft(f: (k, v) -> Bool \ ef, m: MultiMap[k, v]): Option[(k, v)] \ ef =
-        let MultiMap(m1) = m;
-        let findGroup = (k, s) -> Set.exists(f(k), s);
-        let findItem = (k, s) -> Set.findLeft(f(k), s) |> Option.map(v1 -> (k, v1));
-        match Map.findLeft(findGroup, m1) {
-            case None          => None
-            case Some((k, vs)) => findItem(k, vs)
-        }
+        def f1(k, v) = if (f(k, v)) Some((k, v)) else None;
+        findMapLeft(f1, m)
 
     ///
     /// Optionally returns the first mapping of `m` that satisfies the predicate `f` when searching from right to left.
     ///
     pub def findRight(f: (k, v) -> Bool \ ef, m: MultiMap[k, v]): Option[(k, v)] \ ef =
+        def f1(k, v) = if (f(k, v)) Some((k, v)) else None;
+        findMapRight(f1, m)
+
+    ///
+    /// Alias for `findMapLeft`.
+    ///
+    pub def findMap(f: (k, v) -> Option[b] \ ef, m: MultiMap[k, v]): Option[b] \ ef = findMapLeft(f, m)
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each `(k, v)` pair of `m`
+    /// going from left to right.
+    ///
+    /// Returns `None` if every `(k, v)` pair of `m` produces `None`.
+    ///
+    pub def findMapLeft(f: (k, v) -> Option[b] \ ef, m: MultiMap[k, v]): Option[b] \ ef = 
+        def f1(k, s) = Set.findMapLeft(x -> f(k, x), s);
         let MultiMap(m1) = m;
-        let findGroup = (k, s) -> Set.exists(f(k), s);
-        let findItem = (k, s) -> Set.findRight(f(k), s) |> Option.map(v1 -> (k, v1));
-        match Map.findRight(findGroup, m1) {
-            case None          => None
-            case Some((k, vs)) => findItem(k, vs)
-        }
+        Map.findMapLeft(f1, m1)
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each `(k, v)` pair of `m`
+    /// going from right to left.
+    ///
+    /// Returns `None` if every `(k, v)` pair of `m` produces `None`.
+    ///
+    pub def findMapRight(f: (k, v) -> Option[b] \ ef, m: MultiMap[k, v]): Option[b] \ ef = 
+        def f1(k, s) = Set.findMapRight(x -> f(k, x), s);
+        let MultiMap(m1) = m;
+        Map.findMapRight(f1, m1)
+
 
     ///
     /// Returns a MultiMap of all mappings `k => v` in `m` where `v` satisfies the predicate `f`.

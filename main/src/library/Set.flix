@@ -286,7 +286,7 @@ pub mod Set {
     /// Returns the first non-None result of applying the partial function `f` to each element of `s`
     /// going from left to right.
     ///
-    /// Returns `None` if every element of `s` is `None`.
+    /// Returns `None` if every element of `s` produces `None`.
     ///
     pub def findMapLeft(f: a -> Option[b] \ ef, s: Set[a]): Option[b] \ ef =
         let Set(t) = s;
@@ -296,7 +296,7 @@ pub mod Set {
     /// Returns the first non-None result of applying the partial function `f` to each element of `s`
     /// going from right to left.
     ///
-    /// Returns `None` if every element of `s` is `None`.
+    /// Returns `None` if every element of `s` produces `None`.
     ///
     pub def findMapRight(f: a -> Option[b] \ ef, s: Set[a]): Option[b] \ ef =
         let Set(t) = s;

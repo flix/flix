@@ -1270,7 +1270,7 @@ pub mod List {
     /// Returns the first non-None result of applying the partial function `f` to each element of `l`
     /// going from left to right.
     ///
-    /// Returns `None` if every element of `l` is `None`.
+    /// Returns `None` if every element of `l` produces `None`.
     ///
     @Terminates @Tailrec
     pub def findMapLeft(f: a -> Option[b] \ ef, l: List[a]): Option[b] \ ef = match l {
@@ -1286,7 +1286,7 @@ pub mod List {
     /// Returns the first non-None result of applying the partial function `f` to each element of `l`
     /// going from right to left.
     ///
-    /// Returns `None` if every element of `l` is `None`.
+    /// Returns `None` if every element of `l` produces `None`.
     ///
     pub def findMapRight(f: a -> Option[b] \ ef, l: List[a]): Option[b] \ ef = 
         @Tailrec
