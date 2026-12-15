@@ -1432,4 +1432,22 @@ mod TestMultiMap {
             assertEq(expected = 3, Ref.get(rv))
         }
 
+    /////////////////////////////////////////////////////////////////////////////
+    // iterator                                                                //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def iterator01(): Unit \ Assert =
+        region rc {
+            let m = (empty(): MultiMap[Int32, Int32]);
+            assertEq(expected = Nil, MultiMap.iterator(rc, m) |> Iterator.toList)
+        }
+
+    @Test
+    def iterator02(): Unit \ Assert =
+        region rc {
+            let m = singleton(1, 4) |> insert(2, 4) |> insert(1, 1);
+            assertEq(expected = (1, 1) :: (1, 4) :: (2, 4) :: Nil, MultiMap.iterator(rc, m) |> Iterator.toList)
+        }
+
 }

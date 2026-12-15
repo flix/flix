@@ -55,9 +55,9 @@ pub mod ForEach {
     }
 
     ///
-    /// Returns a view for `m` that wraps each element with its index.
+    /// Returns a view for `xs` that wraps each element with its index.
     ///
-    pub def withIndex(m: t): WithIndex[t] with ForEach[t] = WithIndex.WithIndex(m)
+    pub def withIndex(xs: c): WithIndex[c] with ForEach[c] = WithIndex.WithIndex(xs)
 
     ///
     /// Type of `ForEach` views that filter out elements that do not match a predicate.
@@ -73,9 +73,9 @@ pub mod ForEach {
     }
 
     ///
-    /// Returns a view for `m` that filters out elements that don't match `p`.
+    /// Returns a view for `xs` that filters out elements that don't match `p`.
     ///
-    pub def withFilter(p: a -> Bool, m: t): WithFilter[t, a] with ForEach[t] where ForEach.Elm[t] ~ a = WithFilter.WithFilter(p, m)
+    pub def withFilter(p: a -> Bool, xs: c): WithFilter[c, a] with ForEach[c] where ForEach.Elm[c] ~ a = WithFilter.WithFilter(p, xs)
 
     ///
     /// Type of `ForEach` views that apply a mapping function to each element.
@@ -91,9 +91,9 @@ pub mod ForEach {
     }
 
     ///
-    /// Returns a view for `m` that applies `f` to each element.
+    /// Returns a view for `xs` that applies `f` to each element.
     ///
-    pub def withMap(f: a -> b, m: t): WithMap[t, a, b] with ForEach[t] = WithMap.WithMap(f, m)
+    pub def withMap(f: a -> b, xs: c): WithMap[c, a, b] with ForEach[c] = WithMap.WithMap(f, xs)
 
     ///
     /// Type of views that zip two `Iterable` instances together.

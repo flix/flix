@@ -298,7 +298,7 @@ mod Test.Exp.Foreach {
     def testForeach34(): Unit \ Assert = region rc {
         let z = Ref.fresh(rc, 0);
         foreach(  x <-  1 :: 2 :: Nil  ;   if x > 1 ;   y  <-   3 :: 4 :: Nil;if y > 3)Ref.put(Ref.get(z) + (x * y), z);
-        // ForEach.forEach(match x -> if (x > 1) Iterator.foreach(match y -> if (y > 3) Ref.put(Ref.get(z) + (x * y), z) else (), Iterable.iterator(List.iterator(rc, 3 :: 4 :: Nil))) else (), 1 :: 2 :: Nil)
+        // ForEach.forEach(match x -> if (x > 1) ForEach.forEach(match y -> if (y > 3) Ref.put(Ref.get(z) + (x * y), z) else (), 3 :: 4 :: Nil) else (), 1 :: 2 :: Nil)
         assertEq(expected = 4 * 2, Ref.get(z))
     }
 

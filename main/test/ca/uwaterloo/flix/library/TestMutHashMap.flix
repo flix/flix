@@ -323,6 +323,26 @@ mod TestMutHashMap {
         assertEq(expected = Some(30), MutHashMap.get(3, m))
     }
 
+    @Test
+    def putAll07(): Unit \ Assert = region rc {
+        let m = MutHashMap.empty(rc);
+        MutHashMap.putAll(Map#{ 1 => "one", 2 => "two", 3 => "three" }, m);
+        assertEq(expected = 3, MutHashMap.size(m));
+        assertEq(expected = Some("one"), MutHashMap.get(1, m));
+        assertEq(expected = Some("two"), MutHashMap.get(2, m));
+        assertEq(expected = Some("three"), MutHashMap.get(3, m))
+    }
+
+    @Test
+    def putAll08(): Unit \ Assert = region rc {
+        // Duplicate keys - last occurrence wins
+        let m = MutHashMap.empty(rc);
+        MutHashMap.putAll((1, "one") :: (2, "two") :: (1, "ONE") :: Nil, m);
+        assertEq(expected = 2, MutHashMap.size(m));
+        assertEq(expected = Some("ONE"), MutHashMap.get(1, m));
+        assertEq(expected = Some("two"), MutHashMap.get(2, m))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // get                                                                     //
     /////////////////////////////////////////////////////////////////////////////
@@ -1038,7 +1058,7 @@ mod TestMutHashMap {
         MutHashMap.put(3, "three", m);
         MutHashMap.put(7, "seven", m);
         MutHashMap.put(1, "one", m);
-        let keys = MutHashMap.iteratorKeys(rc, m) |> Iterator.toList;
+        let keys = MutHashMap.toList(m) |> List.map(fst);
         assertEq(expected = 5 :: 3 :: 7 :: 1 :: Nil, keys)
     }
 
@@ -1049,7 +1069,7 @@ mod TestMutHashMap {
         MutHashMap.put(2, "two", m);
         MutHashMap.put(3, "three", m);
         MutHashMap.put(2, "TWO", m);  // Update existing key
-        let result = MutHashMap.iterator(rc, m) |> Iterator.toList;
+        let result = MutHashMap.toList(m);
         // Order should remain 1, 2, 3 even though 2 was updated
         assertEq(expected = (1, "one") :: (2, "TWO") :: (3, "three") :: Nil, result)
     }
@@ -1061,7 +1081,7 @@ mod TestMutHashMap {
         MutHashMap.put(2, "two", m);
         MutHashMap.put(3, "three", m);
         MutHashMap.remove(2, m);  // Remove middle element
-        let keys = MutHashMap.iteratorKeys(rc, m) |> Iterator.toList;
+        let keys = MutHashMap.toList(m) |> List.map(fst);
         assertEq(expected = 1 :: 3 :: Nil, keys)
     }
 
@@ -1097,7 +1117,7 @@ mod TestMutHashMap {
         MutHashMap.put(2, 20, m);
         let result = MutHashMap.map(rc, x -> x / 10, m);
         // Verify insertion order is preserved
-        let keys = MutHashMap.iteratorKeys(rc, result) |> Iterator.toList;
+        let keys = MutHashMap.toList(result) |> List.map(fst);
         assertEq(expected = 3 :: 1 :: 2 :: Nil, keys)
     }
 
@@ -1146,7 +1166,7 @@ mod TestMutHashMap {
         MutHashMap.put(8, 30, m);
         let result = MutHashMap.mapWithKey(rc, (k, v) -> k * v, m);
         // Verify insertion order is preserved
-        let keys = MutHashMap.iteratorKeys(rc, result) |> Iterator.toList;
+        let keys = MutHashMap.toList(result) |> List.map(fst);
         assertEq(expected = 5 :: 2 :: 8 :: Nil, keys);
         assertEq(expected = Some(50), MutHashMap.get(5, result));
         assertEq(expected = Some(40), MutHashMap.get(2, result));
@@ -1782,66 +1802,6 @@ mod TestMutHashMap {
         MutHashMap.put(1, "one", m);
         let expected = Map#{ 1 => "one" };
         assertEq(expected = expected, MutHashMap.toMap(m))
-    }
-
-    /////////////////////////////////////////////////////////////////////////////
-    // fromMap                                                                 //
-    /////////////////////////////////////////////////////////////////////////////
-
-    @Test
-    def fromMap01(): Unit \ Assert = region rc {
-        let m: Map[Int32, String] = Map.empty();
-        let result = MutHashMap.fromMap(rc, m);
-        assertEq(expected = 0, MutHashMap.size(result))
-    }
-
-    @Test
-    def fromMap02(): Unit \ Assert = region rc {
-        let m = Map#{ 1 => "one", 2 => "two", 3 => "three" };
-        let result = MutHashMap.fromMap(rc, m);
-        assertEq(expected = 3, MutHashMap.size(result));
-        assertEq(expected = Some("one"), MutHashMap.get(1, result));
-        assertEq(expected = Some("two"), MutHashMap.get(2, result));
-        assertEq(expected = Some("three"), MutHashMap.get(3, result))
-    }
-
-    @Test
-    def fromMap03(): Unit \ Assert = region rc {
-        let m = Map#{ 1 => "one" };
-        let result = MutHashMap.fromMap(rc, m);
-        assertEq(expected = 1, MutHashMap.size(result));
-        assertEq(expected = Some("one"), MutHashMap.get(1, result))
-    }
-
-    /////////////////////////////////////////////////////////////////////////////
-    // fromList                                                                //
-    /////////////////////////////////////////////////////////////////////////////
-
-    @Test
-    def fromList01(): Unit \ Assert = region rc {
-        let l: List[(Int32, String)] = Nil;
-        let result = MutHashMap.fromList(rc, l);
-        assertEq(expected = 0, MutHashMap.size(result))
-    }
-
-    @Test
-    def fromList02(): Unit \ Assert = region rc {
-        let l = (1, "one") :: (2, "two") :: (3, "three") :: Nil;
-        let result = MutHashMap.fromList(rc, l);
-        assertEq(expected = 3, MutHashMap.size(result));
-        assertEq(expected = Some("one"), MutHashMap.get(1, result));
-        assertEq(expected = Some("two"), MutHashMap.get(2, result));
-        assertEq(expected = Some("three"), MutHashMap.get(3, result))
-    }
-
-    @Test
-    def fromList03(): Unit \ Assert = region rc {
-        // Duplicate keys - last occurrence wins
-        let l = (1, "one") :: (2, "two") :: (1, "ONE") :: Nil;
-        let result = MutHashMap.fromList(rc, l);
-        assertEq(expected = 2, MutHashMap.size(result));
-        assertEq(expected = Some("ONE"), MutHashMap.get(1, result));
-        assertEq(expected = Some("two"), MutHashMap.get(2, result))
     }
 
     /////////////////////////////////////////////////////////////////////////////

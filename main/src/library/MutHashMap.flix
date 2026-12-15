@@ -320,7 +320,7 @@ pub mod MutHashMap {
     ///
     /// Adds all key-value pairs in the collection `kvs` to the mutable map `m`.
     ///
-    pub def putAll(kvs: t, m: MutHashMap[k, v, r]): Unit \ { ForEach.Aef[t], Read[r], Write[r] } with Eq[k], Hash[k], ForEach[t] where ForEach.Elm[t] ~ (k, v) =
+    pub def putAll(kvs: c, m: MutHashMap[k, v, r]): Unit \ { ForEach.Aef[c], Read[r], Write[r] } with Eq[k], Hash[k], ForEach[c] where ForEach.Elm[c] ~ (k, v) =
         foreach ((k, v) <- kvs) {
             put(k, v, m)
         }
@@ -842,23 +842,6 @@ pub mod MutHashMap {
         let arr = toArray(rc, m);
         Array.toVector(arr)
     }
-
-    ///
-    /// Returns a new mutable hash map containing all key-value pairs from list `l`.
-    /// If the list contains duplicate keys, the last occurrence wins.
-    ///
-    pub def fromList(rc: Region[r], l: List[(k, v)]): MutHashMap[k, v, r] \ { Read[r], Write[r] } with Eq[k], Hash[k] =
-        let result = empty(rc);
-        List.forEach(match (k, v) -> put(k, v, result), l);
-        result
-
-    ///
-    /// Returns a new mutable hash map containing all key-value pairs from immutable map `m`.
-    ///
-    pub def fromMap(rc: Region[r], m: Map[k, v]): MutHashMap[k, v, r] \ { Read[r], Write[r] } with Order[k], Hash[k] =
-        let result = empty(rc);
-        Map.forEach((k, v) -> put(k, v, result), m);
-        result
 
     ///
     /// Returns a string formed by joining all keys in `m` with `sep`.

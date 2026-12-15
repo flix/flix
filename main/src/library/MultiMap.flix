@@ -537,10 +537,12 @@ pub mod MultiMap {
     }
 
     ///
-    /// Returns an iterator over all key-value pairs in `m` i.e. `k => Set#{v_1, ..., v_n}`.
+    /// Returns an iterator over all key-value pairs in `m`.
     ///
-    pub def iterator(rc: Region[r], m: MultiMap[k, v]): Iterator[(k, Set[v]), { Read[r], Write[r] }, r] \ Write[r] =
+    /// A key with several values occurs in one pair for each of its values.
+    ///
+    pub def iterator(rc: Region[r], m: MultiMap[k, v]): Iterator[(k, v), { Read[r], Write[r] }, r] \ Write[r] =
         let MultiMap(m1) = m;
-        Map.iterator(rc, m1)
+        Map.iterator(rc, m1) |> Iterator.flatMap(match (k, s) -> Set.iterator(rc, s) |> Iterator.map(v -> (k, v)))
 
 }

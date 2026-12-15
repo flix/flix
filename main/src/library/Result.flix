@@ -41,6 +41,11 @@ pub mod Result {
         pub def flatMap(f: a -> Result[e, b] \ ef, x: Result[e, a]): Result[e, b] \ ef = Result.flatMap(f, x)
     }
 
+    instance ForEach[Result[e, t]] {
+        type Elm = t
+        pub def forEach(f: t -> Unit \ ef, r: Result[e, t]): Unit \ ef = Result.forEach(f, r)
+    }
+
     instance Formattable[Result[e, t]] with Formattable[e], Formattable[t] {
         type Aef = Formattable.Aef[e] + Formattable.Aef[t]
 
