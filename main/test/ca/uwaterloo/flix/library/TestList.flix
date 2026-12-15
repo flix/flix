@@ -2043,7 +2043,7 @@ mod TestList {
         let sb = StringBuilder.empty(rc);
         def f(x) = {
             StringBuilder.append("${x};", sb);
-            if (x == 7) Some(17) else None
+            if (x == 7) Some("7") else None
         };
         assertEq(expected = None, List.findMapLeft(f, List#{}));
         assertEq(expected = "", StringBuilder.toString(sb))
@@ -2054,9 +2054,9 @@ mod TestList {
         let sb = StringBuilder.empty(rc);
         def f(x) = {
             StringBuilder.append("${x};", sb);
-            if (x == 7) Some(17) else None
+            if (x == 7) Some("7") else None
         };
-        assertEq(expected = Some(17), List.findMapLeft(f, List#{1, 2, 3, 4, 5, 6, 7}));
+        assertEq(expected = Some("7"), List.findMapLeft(f, List#{1, 2, 3, 4, 5, 6, 7}));
         assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
     }
 
@@ -2065,9 +2065,9 @@ mod TestList {
         let sb = StringBuilder.empty(rc);
         def f(x) = {
             StringBuilder.append("${x};", sb);
-            if (x == 1) Some(11) else None
+            if (x == 1) Some("1") else None
         };
-        assertEq(expected = Some(11), List.findMapLeft(f, List#{1, 2, 3, 4, 5, 6, 7}));
+        assertEq(expected = Some("1"), List.findMapLeft(f, List#{1, 2, 3, 4, 5, 6, 7}));
         assertEq(expected = "1;", StringBuilder.toString(sb))
     }
 
@@ -2076,7 +2076,7 @@ mod TestList {
         let sb = StringBuilder.empty(rc);
         def f(x) = {
             StringBuilder.append("${x};", sb);
-            if (x == 0) Some(-1) else None
+            if (x == 0) Some("0") else None
         };
         assertEq(expected = None, List.findMapLeft(f, List#{1, 2, 3, 4, 5, 6, 7}));
         assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
@@ -2090,7 +2090,7 @@ mod TestList {
         let sb = StringBuilder.empty(rc);
         def f(x) = {
             StringBuilder.append("${x};", sb);
-            if (x == 7) Some(17) else None
+            if (x == 7) Some("7") else None
         };
         assertEq(expected = None, List.findMapRight(f, List#{}));
         assertEq(expected = "", StringBuilder.toString(sb))
@@ -2101,9 +2101,9 @@ mod TestList {
         let sb = StringBuilder.empty(rc);
         def f(x) = {
             StringBuilder.append("${x};", sb);
-            if (x == 7) Some(17) else None
+            if (x == 7) Some("7") else None
         };
-        assertEq(expected = Some(17), List.findMapRight(f, List#{1, 2, 3, 4, 5, 6, 7}));
+        assertEq(expected = Some("7"), List.findMapRight(f, List#{1, 2, 3, 4, 5, 6, 7}));
         assertEq(expected = "7;", StringBuilder.toString(sb))
     }
 
@@ -2112,9 +2112,9 @@ mod TestList {
         let sb = StringBuilder.empty(rc);
         def f(x) = {
             StringBuilder.append("${x};", sb);
-            if (x == 1) Some(11) else None
+            if (x == 1) Some("1") else None
         };
-        assertEq(expected = Some(11), List.findMapRight(f, List#{1, 2, 3, 4, 5, 6, 7}));
+        assertEq(expected = Some("1"), List.findMapRight(f, List#{1, 2, 3, 4, 5, 6, 7}));
         assertEq(expected = "7;6;5;4;3;2;1;", StringBuilder.toString(sb))
     }
 
@@ -2123,7 +2123,7 @@ mod TestList {
         let sb = StringBuilder.empty(rc);
         def f(x) = {
             StringBuilder.append("${x};", sb);
-            if (x == 0) Some(-1) else None
+            if (x == 0) Some("0") else None
         };
         assertEq(expected = None, List.findMapRight(f, List#{1, 2, 3, 4, 5, 6, 7}));
         assertEq(expected = "7;6;5;4;3;2;1;", StringBuilder.toString(sb))
