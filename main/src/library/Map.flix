@@ -429,6 +429,26 @@ pub mod Map {
         RedBlackTree.findRight(f, t)
 
     ///
+    /// Alias for `findMapLeft`.
+    ///
+    pub def findMap(f: (k, v) -> Option[b] \ ef, m: Map[k, v]): Option[b] \ ef = findMapLeft(f, m)
+
+    ///
+    /// Optionally returns the first mapping of `m` that satisfies the predicate `f` when searching from left to right.
+    ///
+    pub def findMapLeft(f: (k, v) -> Option[b] \ ef, m: Map[k, v]): Option[b] \ ef =
+        let Map(t) = m;
+        RedBlackTree.findMapLeft(f, t)
+
+    ///
+    /// Optionally returns the first mapping of `m` that satisfies the predicate `f` when searching from right to left.
+    ///
+    pub def findMapRight(f: (k, v) -> Option[b] \ ef, m: Map[k, v]): Option[b] \ ef =
+        let Map(t) = m;
+        RedBlackTree.findMapRight(f, t)
+
+
+    ///
     /// Returns a map of all mappings `k => v` in `m` where `v` satisfies the predicate `f`.
     ///
     pub def filter(f: v -> Bool \ ef, m: Map[k, v]): Map[k, v] \ ef with Order[k] = filterWithKey((_, v) -> f(v), m)
