@@ -1221,11 +1221,17 @@ pub mod Array {
             |> List.toArray(rc)
 
     ///
-    /// Returns the first non-None result of applying the partial function `f` to each element of `xs`.
+    /// Alias for `findMapLeft`.
+    ///
+    pub def findMap(f: a -> Option[b] \ ef, a: Array[a, r]): Option[b] \ { ef, Read[r] } = findMapLeft(f, a)
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each element of `a`
+    /// going from left to right.
     ///
     /// Returns `None` if every element of `xs` is `None`.
     ///
-    pub def findMap(f: a -> Option[b] \ ef, a: Array[a, r]): Option[b] \ { ef, Read[r] } =
+    pub def findMapLeft(f: a -> Option[b] \ ef, a: Array[a, r]): Option[b] \ { ef, Read[r] } =
         let len = length(a);
         def loop(i) = {
             if (i >= len)
@@ -1238,6 +1244,26 @@ pub mod Array {
                 }
         };
         loop(0)
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each element of `a`
+    /// going from right to left.
+    ///
+    /// Returns `None` if every element of `xs` is `None`.
+    ///
+    pub def findMapRight(f: a -> Option[b] \ ef, a: Array[a, r]): Option[b] \ { ef, Read[r] } =
+        let len = length(a);
+        def loop(i) = {
+            if (i < 0)
+                None
+            else
+                let x = f(get(i, a));
+                match x {
+                    case Some(v) => Some(v)
+                    case None    => loop(i - 1)
+                }
+        };
+        loop(len - 1)
 
     ///
     /// Returns the array `a` as a set.
