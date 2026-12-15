@@ -43,11 +43,11 @@ object MavenPackageManager {
         val cache: Cache[Task] = FileCache().withLocation(cacheString)
 
         val res = deps.foldLeft(Resolve())((res, dep) => res.addDependencies(dep))
-        val resolution = res.withCache(cache).run()
+        val resolution = res.copy(cache = cache).run()
 
         val fetch = resolution.dependencies.foldLeft(Fetch())(
           (f, dep) => {
-            out.println(s"  Adding `${formatter.blue(dep.module.toString)}' (${formatter.cyan(s"v${dep.version}")}).")
+            out.println(s"  Adding `${formatter.blue(dep.module.toString)}' (${formatter.cyan(s"v${dep.versionConstraint.asString}")}).")
             f.addDependencies(dep)
         })
         out.println("  Running Maven dependency resolver.")
