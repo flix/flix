@@ -99,11 +99,6 @@ object ConstraintSolverInterface {
       // Note: The solver applies the initial substitution to all the constraints.
       val initialTree = SubstitutionTree.shallow(initialSubst)
 
-      ///////////////////////////////////////////////////////////////////
-      //             This is where the stuff happens!                  //
-      // We resolve the constraints under the environments we created. //
-      ///////////////////////////////////////////////////////////////////
-
       solveWithDebugRetry(constrs, constrsWithDebug, initialTree, maxEffVars, renv, tenv, eenv, root)
   }
 
