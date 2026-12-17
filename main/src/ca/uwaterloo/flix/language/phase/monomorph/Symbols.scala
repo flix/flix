@@ -9,6 +9,7 @@
 package ca.uwaterloo.flix.language.phase.monomorph
 
 import ca.uwaterloo.flix.language.ast.{Kind, SourceLocation, Symbol, Type, TypeConstructor}
+import ca.uwaterloo.flix.language.jvm.JavaClasses
 import ca.uwaterloo.flix.util.collection.Nel
 
 object Symbols {
@@ -41,7 +42,6 @@ object Symbols {
   protected[monomorph] object Enums {
     lazy val ChannelMpmc: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc")
     lazy val ChannelMpmcAdmin: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc.MpmcAdmin")
-    lazy val ChannelReentrantLock: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc.ReentrantLock")
     lazy val FList: Symbol.EnumSym = Symbol.mkEnumSym("List")
 
     lazy val Datalog: Symbol.EnumSym = Symbol.mkEnumSym(s"Fixpoint${Defs.version}.Ast.Datalog")
@@ -68,9 +68,9 @@ object Symbols {
   }
 
   protected[monomorph] object Types {
-    lazy val ChannelMpmc: Type = Type.Cst(TypeConstructor.Enum(Enums.ChannelMpmc, Kind.Star ->: Kind.Region ->: Kind.Star), SourceLocation.Unknown)
+    lazy val ChannelMpmc: Type = Type.Cst(TypeConstructor.Enum(Enums.ChannelMpmc, Kind.Star ->: Kind.Star), SourceLocation.Unknown)
     lazy val ChannelMpmcAdmin: Type = Type.mkEnum(Enums.ChannelMpmcAdmin, Nil, SourceLocation.Unknown)
-    lazy val ChannelReentrantLock: Type = Type.mkEnum(Enums.ChannelReentrantLock, Nil, SourceLocation.Unknown)
+    lazy val ChannelReentrantLock: Type = Type.mkNative(JavaClasses.ReentrantLock, 0, SourceLocation.Unknown)
 
     def mkList(t: Type, loc: SourceLocation): Type = Type.mkEnum(Enums.FList, List(t), loc)
 

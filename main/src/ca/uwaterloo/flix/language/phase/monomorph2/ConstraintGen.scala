@@ -490,9 +490,9 @@ private[monomorph2] object ConstraintGen {
 
     case Expr.ParYield(frags, exp, _, _, _) =>
       // Generates, for each non-last fragment (element type `a`):
-      //   Channel.Mpmc.newChannel(bufferSize: Int32): Mpmc[a, Global] \ IO
-      //   Channel.Mpmc.put(e: a, c: Mpmc[a, Global]): Unit \ IO
-      //   Channel.Mpmc.get(c: Mpmc[a, Global]): a \ IO
+      //   Channel.Mpmc.newChannel(bufferSize: Int32): Mpmc[a] \ IO
+      //   Channel.Mpmc.put(e: a, c: Mpmc[a]): Unit \ IO
+      //   Channel.Mpmc.get(c: Mpmc[a]): a \ IO
       for (f <- frags) {
         visitPat(f.pat)
         visitExp(f.exp)
@@ -550,26 +550,26 @@ private[monomorph2] object ConstraintGen {
       }
 
     case Expr.GetChannel(exp, tpe, _, _) =>
-      // Generates: Channel.Mpmc.get(c: Mpmc[a, Global]): a \ IO
+      // Generates: Channel.Mpmc.get(c: Mpmc[a]): a \ IO
       visitExp(exp)
       sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(tpe)))), MonoVar.Def(Defs.Channel.Mpmc.Get)))
 
     case Expr.PutChannel(exp1, exp2, _, _, _) =>
-      // Generates: Channel.Mpmc.put(e: a, c: Mpmc[a, Global]): Unit \ IO
+      // Generates: Channel.Mpmc.put(e: a, c: Mpmc[a]): Unit \ IO
       visitExp(exp1)
       visitExp(exp2)
       sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(exp2.tpe)))), MonoVar.Def(Defs.Channel.Mpmc.Put)))
 
     case Expr.NewChannel(exp, tpe, _, _) =>
-      // Generates: Channel.Mpmc.newChannelTuple(bufferSize: Int32): (Mpmc[a, Global], Mpmc[a, Global]) \ IO
+      // Generates: Channel.Mpmc.newChannelTuple(bufferSize: Int32): (Mpmc[a], Mpmc[a]) \ IO
       val elmType = extractChannelElm(tpe)
       visitExp(exp)
       sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(elmType)))), MonoVar.Def(Defs.Channel.Mpmc.NewChannelTuple)))
 
     case Expr.SelectChannel(rules, default, _, _, _) =>
       // Generates, per rule (element type `a`, not a Channel.get call):
-      //   Channel.Mpmc.unsafeGetAndUnlock(c: Mpmc[a, Global], locks: List[ReentrantLock]): a \ IO
-      //   Channel.Mpmc.mpmcAdmin(c: Mpmc[a, Global]): MpmcAdmin
+      //   Channel.Mpmc.unsafeGetAndUnlock(c: Mpmc[a], locks: List[ReentrantLock]): a \ IO
+      //   Channel.Mpmc.mpmcAdmin(c: Mpmc[a]): MpmcAdmin
       // Plus one fixed `List[MpmcAdmin]` value, built via mkTag/mkList.
       for (rule <- rules) {
         val elmType = rule.chan.tpe match {
