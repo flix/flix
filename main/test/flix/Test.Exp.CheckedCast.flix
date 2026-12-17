@@ -39,34 +39,34 @@ mod Test.Exp.CheckedTypeCast {
     }
 
     @CompileTest
-    def testCheckedTypeCast10(): Object = checked_cast(Box.box(42i8))
+    def testCheckedTypeCast10(): Object = checked_cast(Int8.valueOf(42i8))
 
     @CompileTest
-    def testCheckedTypeCast11(): Object = checked_cast(Box.box(42i16))
+    def testCheckedTypeCast11(): Object = checked_cast(Int16.valueOf(42i16))
 
     @CompileTest
-    def testCheckedTypeCast12(): Object = checked_cast(Box.box(42i32))
+    def testCheckedTypeCast12(): Object = checked_cast(Int32.valueOf(42i32))
 
     @CompileTest
-    def testCheckedTypeCast13(): Object = checked_cast(Box.box(42i64))
+    def testCheckedTypeCast13(): Object = checked_cast(Int64.valueOf(42i64))
 
     @CompileTest
-    def testCheckedTypeCast14(): Object = checked_cast(Box.box(42.0f32))
+    def testCheckedTypeCast14(): Object = checked_cast(Float32.valueOf(42.0f32))
 
     @CompileTest
-    def testCheckedTypeCast15(): Object = checked_cast(Box.box(42.0f64))
+    def testCheckedTypeCast15(): Object = checked_cast(Float64.valueOf(42.0f64))
 
     @CompileTest
-    def testCheckedTypeCast16(): Object = checked_cast(Box.box('c'))
+    def testCheckedTypeCast16(): Object = checked_cast(Char.valueOf('c'))
 
     @CompileTest
-    def testCheckedTypeCast17(): Object = checked_cast(Box.box(true))
+    def testCheckedTypeCast17(): Object = checked_cast(Bool.valueOf(true))
 
     @CompileTest
     def testCheckedTypeCast18(): Object = upcast(42)
 
     type alias Num = Int32
 
-    def upcast(x: Num): Object = checked_cast(Box.box(x))
+    def upcast(x: Num): Object = checked_cast(Int32.valueOf(x))
 
 }

@@ -52,7 +52,6 @@ object Library {
     "Assert.flix" -> LocalResource.get("/src/library/Assert.flix"),
     "BigDecimal.flix" -> LocalResource.get("/src/library/BigDecimal.flix"),
     "BigInt.flix" -> LocalResource.get("/src/library/BigInt.flix"),
-    "Box.flix" -> LocalResource.get("/src/library/Box.flix"),
     "BPlusTree.flix" -> LocalResource.get("/src/library/BPlusTree.flix"),
     "BPlusTree/Lock.flix" -> LocalResource.get("/src/library/BPlusTree/Lock.flix"),
     "BPlusTree/Node.flix" -> LocalResource.get("/src/library/BPlusTree/Node.flix"),
