@@ -1,5 +1,8 @@
 # Changelog
 
+Version 0.82.1:
+- Library: Minor changes to the Standard Library (thanks Magnus!)
+
 Version 0.82.0:
 - Language: Added the `Read[r]` and `Write[r]` effects to track heap access. A region is no longer an effect (thanks Magnus!)
 - Library: Generalized `pushAll`, `putAll`, `addAll`, and similar functions to take any `ForEach` collection (thanks Magnus!)
