@@ -283,6 +283,26 @@ pub mod Set {
         RedBlackTree.findRight((x, _) -> f(x), t) |> Option.map(fst)
 
     ///
+    /// Returns the first non-None result of applying the partial function `f` to each element of `s`
+    /// going from left to right.
+    ///
+    /// Returns `None` if every element of `s` produces `None`.
+    ///
+    pub def findMapLeft(f: a -> Option[b] \ ef, s: Set[a]): Option[b] \ ef =
+        let Set(t) = s;
+        RedBlackTree.findMapLeft((x, _) -> f(x), t)
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each element of `s`
+    /// going from right to left.
+    ///
+    /// Returns `None` if every element of `s` produces `None`.
+    ///
+    pub def findMapRight(f: a -> Option[b] \ ef, s: Set[a]): Option[b] \ ef =
+        let Set(t) = s;
+        RedBlackTree.findMapRight((x, _) -> f(x), t)
+
+    ///
     /// Returns the result of applying `combine` to all the elements in `s`, using `empty` as the initial value.
     ///
     pub def fold(s: Set[a]): a with Monoid[a] = Foldable.fold(s)

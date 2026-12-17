@@ -4121,6 +4121,102 @@ mod TestArray {
     }
 
     /////////////////////////////////////////////////////////////////////////////
+    // findMapLeft                                                             //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def findMapLeft01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 7) Some("7") else None
+        };
+        assertEq(expected = None, Array.findMapLeft(f, Array#{} @ rc));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 7) Some("7") else None
+        };
+        assertEq(expected = Some("7"), Array.findMapLeft(f, Array#{1, 2, 3, 4, 5, 6, 7} @ rc));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 1) Some("1") else None
+        };
+        assertEq(expected = Some("1"), Array.findMapLeft(f, Array#{1, 2, 3, 4, 5, 6, 7} @ rc));
+        assertEq(expected = "1;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft04(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 0) Some("0") else None
+        };
+        assertEq(expected = None, Array.findMapLeft(f, Array#{1, 2, 3, 4, 5, 6, 7} @ rc));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // findMapRight                                                            //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def findMapRight01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 7) Some("7") else None
+        };
+        assertEq(expected = None, Array.findMapRight(f, Array#{} @ rc));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 7) Some("7") else None
+        };
+        assertEq(expected = Some("7"), Array.findMapRight(f, Array#{1, 2, 3, 4, 5, 6, 7} @ rc));
+        assertEq(expected = "7;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 1) Some("1") else None
+        };
+        assertEq(expected = Some("1"), Array.findMapRight(f, Array#{1, 2, 3, 4, 5, 6, 7} @ rc));
+        assertEq(expected = "7;6;5;4;3;2;1;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight04(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 0) Some("0") else None
+        };
+        assertEq(expected = None, Array.findMapRight(f, Array#{1, 2, 3, 4, 5, 6, 7} @ rc));
+        assertEq(expected = "7;6;5;4;3;2;1;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
     // toSet                                                                   //
     /////////////////////////////////////////////////////////////////////////////
 

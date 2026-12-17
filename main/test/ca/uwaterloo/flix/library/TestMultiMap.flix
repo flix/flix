@@ -506,6 +506,98 @@ mod TestMultiMap {
         assertEq(expected = Some((3, 3)), MultiMap.findRight((k, v) -> k == v, singleton(1, 4) |> insert(2, 2) |> insert(3, 3)))
 
     /////////////////////////////////////////////////////////////////////////////
+    // findMapLeft                                                             //
+    /////////////////////////////////////////////////////////////////////////////
+    
+    @Test
+    def findMapLeft01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if (k == 1 and v == 'a') Some("1a") else None
+        };
+        let t:MultiMap[Int32, Char] = MultiMap.empty();
+        assertEq(expected = None, MultiMap.findMapLeft(f, t));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if (k == 1 and v == 'a') Some("1a") else None
+        };
+        let t = MultiMap.empty() 
+                    |> MultiMap.insert(1, 'a') |> MultiMap.insert(1, 'b')
+                    |> MultiMap.insert(2, 'b') |> MultiMap.insert(2, 'c') 
+                    |> MultiMap.insert(3, 'c') |> MultiMap.insert(3, 'd');
+        assertEq(expected = Some("1a"), MultiMap.findMapLeft(f, t));
+        assertEq(expected = "1,a;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 3 and v == 'c') Some("3c") else None
+        };
+        let t = MultiMap.empty() 
+                    |> MultiMap.insert(1, 'a') |> MultiMap.insert(1, 'b')
+                    |> MultiMap.insert(2, 'b') |> MultiMap.insert(2, 'c') 
+                    |> MultiMap.insert(3, 'c') |> MultiMap.insert(3, 'd');
+        assertEq(expected = Some("3c"), MultiMap.findMapLeft(f, t));
+        assertEq(expected = "1,a;1,b;2,b;2,c;3,c;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // findMapRight                                                            //
+    /////////////////////////////////////////////////////////////////////////////
+    
+    @Test
+    def findMapRight01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 1 and v == 'a') Some("1a") else None
+        };
+        let t:MultiMap[Int32, Char] = MultiMap.empty();
+        assertEq(expected = None, MultiMap.findMapRight(f, t));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 1 and v == 'a') Some("1a") else None
+        };
+        let t = MultiMap.empty() 
+                    |> MultiMap.insert(1, 'a') |> MultiMap.insert(1, 'b')
+                    |> MultiMap.insert(2, 'b') |> MultiMap.insert(2, 'c') 
+                    |> MultiMap.insert(3, 'c') |> MultiMap.insert(3, 'd');
+        assertEq(expected = Some("1a"), MultiMap.findMapRight(f, t));
+        assertEq(expected = "3,d;3,c;2,c;2,b;1,b;1,a;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 3 and v == 'c') Some("3c") else None
+        };
+        let t = MultiMap.empty() 
+                    |> MultiMap.insert(1, 'a') |> MultiMap.insert(1, 'b')
+                    |> MultiMap.insert(2, 'b') |> MultiMap.insert(2, 'c') 
+                    |> MultiMap.insert(3, 'c') |> MultiMap.insert(3, 'd');
+        assertEq(expected = Some("3c"), MultiMap.findMapRight(f, t));
+        assertEq(expected = "3,d;3,c;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
     // filter                                                                  //
     /////////////////////////////////////////////////////////////////////////////
 

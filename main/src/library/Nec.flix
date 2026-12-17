@@ -626,15 +626,36 @@ pub mod Nec {
         loop(c, identity)
 
     ///
-    /// Returns the first non-None result of applying the partial function `f` to each element of `c`.
+    /// Alias for `findMapLeft`.
     ///
-    /// Returns `None` if f(c) for every element of c is `None`.
+    pub def findMap(f: a -> Option[b] \ ef, c: Nec[a]): Option[b] \ ef = findMapLeft(f, c)
+
+
     ///
-    pub def findMap(f: a -> Option[b] \ ef, c: Nec[a]): Option[b] \ ef = match viewLeft(c) {
+    /// Returns the first non-None result of applying the partial function `f` to each element of `c`
+    /// going from left to right.
+    ///
+    /// Returns `None` if f(c) for every element of c produces `None`.
+    ///
+    pub def findMapLeft(f: a -> Option[b] \ ef, c: Nec[a]): Option[b] \ ef = match viewLeft(c) {
         case ViewLeft.OneLeft(x) => f(x)
         case ViewLeft.SomeLeft(x, rs) => match f(x) {
             case Some(v) => Some(v)
-            case None    => findMap(f, rs)
+            case None    => findMapLeft(f, rs)
+        }
+    }
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each element of `c`
+    /// going from right to left.
+    ///
+    /// Returns `None` if f(c) for every element of c produces `None`.
+    ///
+    pub def findMapRight(f: a -> Option[b] \ ef, c: Nec[a]): Option[b] \ ef = match viewRight(c) {
+        case ViewRight.OneRight(x) => f(x)
+        case ViewRight.SomeRight(rs, x) => match f(x) {
+            case Some(v) => Some(v)
+            case None    => findMapRight(f, rs)
         }
     }
 

@@ -1261,19 +1261,45 @@ pub mod List {
         reverse(loop(l, Nil))
 
     ///
-    /// Returns the first non-None result of applying the partial function `f` to each element of `l`.
+    /// Alias for `findMapLeft`
     ///
-    /// Returns `None` if every element of `l` is `None`.
+    pub def findMap(f: a -> Option[b] \ ef, l: List[a]): Option[b] \ ef = findMapLeft(f, l)
+
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each element of `l`
+    /// going from left to right.
+    ///
+    /// Returns `None` if every element of `l` produces `None`.
     ///
     @Terminates @Tailrec
-    pub def findMap(f: a -> Option[b] \ ef, l: List[a]): Option[b] \ ef = match l {
+    pub def findMapLeft(f: a -> Option[b] \ ef, l: List[a]): Option[b] \ ef = match l {
         case Nil => None
         case x :: xs =>
             match f(x) {
-                case None    => findMap(f, xs)
+                case None    => findMapLeft(f, xs)
                 case Some(v) => Some(v)
             }
     }
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each element of `l`
+    /// going from right to left.
+    ///
+    /// Returns `None` if every element of `l` produces `None`.
+    ///
+    pub def findMapRight(f: a -> Option[b] \ ef, l: List[a]): Option[b] \ ef = 
+        @Tailrec
+        def loop(xs, k) = match xs {
+            case Nil     => k(None)
+            case x :: rs => 
+                loop(rs, v1 -> 
+                    match v1 {
+                        case Some(_) => k(v1)
+                        case None    => k(f(x))
+                    })
+        };
+        loop(l, eidentity)
 
     ///
     /// Returns the concatenation of the string representation
