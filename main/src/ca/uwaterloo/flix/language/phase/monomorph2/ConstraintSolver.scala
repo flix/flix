@@ -47,7 +47,7 @@ private[monomorph2] object ConstraintSolver {
     def enqueue(dst: MonoVar, inst0: GroundInstantiation): Unit = {
       val inst = dst match {
         case MonoVar.Def(sym) =>
-          if (Defs.Concurrent.Channel.NeedsRelowering.contains(sym)) {
+          if (Defs.Channel.Mpmc.NeedsRelowering.contains(sym)) {
             GroundInstantiation(inst0.args.map(lowerChannelType))
           } else {
             inst0

@@ -66,8 +66,6 @@ object Library {
     "CommutativeGroup.flix" -> LocalResource.get("/src/library/CommutativeGroup.flix"),
     "CommutativeMonoid.flix" -> LocalResource.get("/src/library/CommutativeMonoid.flix"),
     "CommutativeSemiGroup.flix" -> LocalResource.get("/src/library/CommutativeSemiGroup.flix"),
-    "Concurrent.flix" -> LocalResource.get("/src/library/Concurrent.flix"),
-    "Concurrent/Channel.flix" -> LocalResource.get("/src/library/Concurrent/Channel.flix"),
     "Sys/Console.flix" -> LocalResource.get("/src/library/Sys/Console.flix"),
     "Debug.flix" -> LocalResource.get("/src/library/Debug.flix"),
     "DecodingReader.flix" -> LocalResource.get("/src/library/DecodingReader.flix"),

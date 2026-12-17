@@ -56,12 +56,12 @@ private[monomorph2] object SpecializeAndLower {
     case Type.Cst(_, _) => tpe0 // Reuse tpe0.
     case Type.Var(_, _) => tpe0
 
-    // Sender[t] -> Concurrent.Channel.Mpmc[t, IO]
+    // Sender[t] -> Channel.Mpmc[t, IO]
     case Type.Apply(Type.Cst(TypeConstructor.Sender, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
 
-    // Receiver[t] -> Concurrent.Channel.Mpmc[t, IO]
+    // Receiver[t] -> Channel.Mpmc[t, IO]
     case Type.Apply(Type.Cst(TypeConstructor.Receiver, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
@@ -1067,20 +1067,20 @@ private[monomorph2] object SpecializeAndLower {
     * The type of a channel which can transmit variables of type `tpe`.
     */
   private def mkChannelTpe(tpe: Type, loc: SourceLocation): Type = {
-    Type.Apply(Type.Apply(Types.Concurrent.Channel.Mpmc, tpe, loc), Type.Global, loc)
+    Type.Apply(Type.Apply(Types.Channel.Mpmc.Mpmc, tpe, loc), Type.Global, loc)
   }
 
   /**
     * Returns a new channel tuple (sender, receiver) expression:
     * {{{ %%CHANNEL_NEW%%(m) }}}
     * becomes a call to the standard library function:
-    * {{{ Concurrent/Channel.newChannel(10) }}}
+    * {{{ Channel.Mpmc.newChannel(10) }}}
     *
     * @param tpe The specialized type of the result.
     */
   private def lowerNewChannel(exp: MonoAst.Expr, tpe: Type, eff: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root): MonoAst.Expr = {
     val groundArrowTpe = lowerType(Type.mkIoArrow(exp.tpe, tpe, loc))
-    val defnSym = lookupSym(Defs.Concurrent.Channel.NewChannelTuple, groundArrowTpe)
+    val defnSym = lookupSym(Defs.Channel.Mpmc.NewChannelTuple, groundArrowTpe)
     MonoAst.Expr.ApplyDef(defnSym, exp :: Nil, Specialize.rewriteEnumStructType(groundArrowTpe), visitTypeSubstituted(tpe), eff, loc)
   }
 
@@ -1088,11 +1088,11 @@ private[monomorph2] object SpecializeAndLower {
     * Returns a channel get expression:
     * {{{ <- c }}}
     * becomes a call to the standard library function:
-    * {{{ Concurrent/Channel.get(c) }}}
+    * {{{ Channel.Mpmc.get(c) }}}
     */
   private def mkGetChannel(exp: MonoAst.Expr, chanTpe: Type, tpe: Type, eff: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root): MonoAst.Expr = {
     val groundArrowTpe = lowerType(Type.mkIoArrow(chanTpe, tpe, loc))
-    val defnSym = lookupSym(Defs.Concurrent.Channel.Get, groundArrowTpe)
+    val defnSym = lookupSym(Defs.Channel.Mpmc.Get, groundArrowTpe)
     MonoAst.Expr.ApplyDef(defnSym, exp :: Nil, Specialize.rewriteEnumStructType(groundArrowTpe), visitTypeSubstituted(tpe), eff, loc)
   }
 
@@ -1100,7 +1100,7 @@ private[monomorph2] object SpecializeAndLower {
     * Returns a channel put expression:
     * {{{ c <- 42 }}}
     * becomes a call to the standard library function:
-    * {{{ let chan = c; let value = 42; Concurrent/Channel.put(value, chan) }}}
+    * {{{ let chan = c; let value = 42; Channel.Mpmc.put(value, chan) }}}
     *
     * Here `exp1` is the channel and `exp2` is the value (i.e. `exp1 <- exp2`). In source order
     * the channel is evaluated before the value, but `Channel.put` takes the value before the
@@ -1110,7 +1110,7 @@ private[monomorph2] object SpecializeAndLower {
     */
   private def mkPutChannel(exp1: MonoAst.Expr, exp2: MonoAst.Expr, chanTpe: Type, valTpe: Type, eff: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
     val groundArrowTpe = lowerType(Type.mkIoUncurriedArrow(Nel.of(valTpe, chanTpe), Type.Unit, loc))
-    val defnSym = lookupSym(Defs.Concurrent.Channel.Put, groundArrowTpe)
+    val defnSym = lookupSym(Defs.Channel.Mpmc.Put, groundArrowTpe)
     val chanSym = mkLetSym("chan", loc)
     val valueSym = mkLetSym("value", loc)
     val chanVar = MonoAst.Expr.Var(chanSym, exp1.tpe, loc)
@@ -1567,11 +1567,11 @@ private[monomorph2] object SpecializeAndLower {
   private def mkChannelAdminList(rs: List[(Symbol.VarSym, MonoAst.Expr, MonoAst.Expr, Type)], channels: List[(Symbol.VarSym, MonoAst.Expr)], loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root): MonoAst.Expr = {
     val admins = ListOps.zip(rs, channels) map {
       case ((_, _, _, rawChanTpe), (chanSym, _)) =>
-        val groundArrowTpe = lowerType(Type.mkPureArrow(rawChanTpe, Types.Concurrent.Channel.MpmcAdmin, loc))
-        val defnSym = lookupSym(Defs.Concurrent.Channel.MpmcAdmin, groundArrowTpe)
-        MonoAst.Expr.ApplyDef(defnSym, List(MonoAst.Expr.Var(chanSym, visitTypeSubstituted(rawChanTpe), loc)), Specialize.rewriteEnumStructType(groundArrowTpe), Types.Concurrent.Channel.MpmcAdmin, Type.Pure, loc)
+        val groundArrowTpe = lowerType(Type.mkPureArrow(rawChanTpe, Types.Channel.Mpmc.MpmcAdmin, loc))
+        val defnSym = lookupSym(Defs.Channel.Mpmc.MpmcAdmin, groundArrowTpe)
+        MonoAst.Expr.ApplyDef(defnSym, List(MonoAst.Expr.Var(chanSym, visitTypeSubstituted(rawChanTpe), loc)), Specialize.rewriteEnumStructType(groundArrowTpe), Types.Channel.Mpmc.MpmcAdmin, Type.Pure, loc)
     }
-    mkList(admins, Types.Concurrent.Channel.MpmcAdmin, loc)
+    mkList(admins, Types.Channel.Mpmc.MpmcAdmin, loc)
   }
 
   /**
@@ -1585,7 +1585,7 @@ private[monomorph2] object SpecializeAndLower {
     * The second parameter is `true` (blocking) when `default` is `None`, `false` otherwise.
     */
   private def mkChannelSelect(admins: MonoAst.Expr, default: Option[MonoAst.Expr], loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root): MonoAst.Expr = {
-    val locksType = Types.List.mkList(Types.Concurrent.Channel.ReentrantLock, loc)
+    val locksType = Types.List.mkList(Types.Channel.Mpmc.ReentrantLock, loc)
 
     val selectRetTpe = Type.mkTuple(List(Type.Int32, locksType), loc)
     val groundArrowTpe = Type.mkIoUncurriedArrow(Nel.of(admins.tpe, Type.Bool), selectRetTpe, loc)
@@ -1593,7 +1593,7 @@ private[monomorph2] object SpecializeAndLower {
       case Some(_) => MonoAst.Expr.Cst(Constant.Bool(false), Type.Bool, loc)
       case None => MonoAst.Expr.Cst(Constant.Bool(true), Type.Bool, loc)
     }
-    val defnSym = lookupSym(Defs.Concurrent.Channel.SelectFrom, groundArrowTpe)
+    val defnSym = lookupSym(Defs.Channel.Mpmc.SelectFrom, groundArrowTpe)
     MonoAst.Expr.ApplyDef(defnSym, List(admins, blocking), Specialize.rewriteEnumStructType(lowerType(groundArrowTpe)), Specialize.rewriteEnumStructType(selectRetTpe), Type.IO, loc)
   }
 
@@ -1610,7 +1610,7 @@ private[monomorph2] object SpecializeAndLower {
     * }}}
     */
   private def mkChannelCases(rs: List[(Symbol.VarSym, MonoAst.Expr, MonoAst.Expr, Type)], channels: List[(Symbol.VarSym, MonoAst.Expr)], eff: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): List[MonoAst.MatchRule] = {
-    val locksTypeRaw = Types.List.mkList(Types.Concurrent.Channel.ReentrantLock, loc)
+    val locksTypeRaw = Types.List.mkList(Types.Channel.Mpmc.ReentrantLock, loc)
     val locksType = Specialize.rewriteEnumStructType(locksTypeRaw)
 
     ListOps.zip(rs, channels).zipWithIndex map {
@@ -1620,7 +1620,7 @@ private[monomorph2] object SpecializeAndLower {
         val getTpe = extractChannelTpe(rawChanTpe)
         val groundArrowTpe = lowerType(Type.mkIoUncurriedArrow(Nel.of(rawChanTpe, locksTypeRaw), getTpe, loc))
         val args = List(MonoAst.Expr.Var(chSym, visitTypeSubstituted(rawChanTpe), loc), MonoAst.Expr.Var(locksSym, locksType, loc))
-        val defnSym = lookupSym(Defs.Concurrent.Channel.UnsafeGetAndUnlock, groundArrowTpe)
+        val defnSym = lookupSym(Defs.Channel.Mpmc.UnsafeGetAndUnlock, groundArrowTpe)
         val getExp = MonoAst.Expr.ApplyDef(defnSym, args, Specialize.rewriteEnumStructType(groundArrowTpe), visitTypeSubstituted(getTpe), eff, loc)
         val e = MonoAst.Expr.Let(sym, getExp, exp, exp.tpe, eff, Occur.Unknown, loc)
         MonoAst.MatchRule(pat, None, e)
@@ -1629,7 +1629,7 @@ private[monomorph2] object SpecializeAndLower {
 
   /**
     * Construct additional MatchRule to handle the (optional) default case
-    * NB: Does not need to unlock because that is handled inside Concurrent/Channel.selectFrom.
+    * NB: Does not need to unlock because that is handled inside Channel.Mpmc.selectFrom.
     *
     * If `default` is `None` returns an empty list. Otherwise produces
     * {{{ case (-1, _) => ?default }}}
@@ -1637,7 +1637,7 @@ private[monomorph2] object SpecializeAndLower {
   private def mkSelectDefaultCase(default: Option[MonoAst.Expr], loc: SourceLocation)(implicit tables: SpecializationTables): List[MonoAst.MatchRule] = {
     default match {
       case Some(defaultExp) =>
-        val locksType = Specialize.rewriteEnumStructType(Types.List.mkList(Types.Concurrent.Channel.ReentrantLock, loc))
+        val locksType = Specialize.rewriteEnumStructType(Types.List.mkList(Types.Channel.Mpmc.ReentrantLock, loc))
         val pat = mkTuplePattern(Nel(MonoAst.Pattern.Cst(Constant.Int32(-1), Type.Int32, loc), List(MonoAst.Pattern.Wild(locksType, loc))), loc)
         val defaultMatch = MonoAst.MatchRule(pat, None, defaultExp)
         List(defaultMatch)
@@ -1701,7 +1701,7 @@ private[monomorph2] object SpecializeAndLower {
     */
   private def mkNewChannel(exp: MonoAst.Expr, tpe: Type, eff: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root): MonoAst.Expr = {
     val groundArrowTpe = lowerType(Type.mkIoArrow(exp.tpe, tpe, loc))
-    val defnSym = lookupSym(Defs.Concurrent.Channel.NewChannel, groundArrowTpe)
+    val defnSym = lookupSym(Defs.Channel.Mpmc.NewChannel, groundArrowTpe)
     MonoAst.Expr.ApplyDef(defnSym, exp :: Nil, Specialize.rewriteEnumStructType(groundArrowTpe), Specialize.rewriteEnumStructType(tpe), eff, loc)
   }
 
@@ -1796,12 +1796,12 @@ private[monomorph2] object SpecializeAndLower {
   }
 
   /**
-    * Returns `(t1, t2)` where `tpe = Concurrent.Channel.Mpmc[t1, t2]`.
+    * Returns `(t1, t2)` where `tpe = Channel.Mpmc[t1, t2]`.
     *
     * @param tpe is assumed to be specialized, but not lowered.
     */
   private def extractChannelTpe(tpe: Type): Type = tpe match {
-    case Type.Apply(Type.Apply(Types.Concurrent.Channel.Mpmc, elmType, _), _, _) => elmType
+    case Type.Apply(Type.Apply(Types.Channel.Mpmc.Mpmc, elmType, _), _, _) => elmType
     case _ => throw InternalCompilerException(s"Cannot interpret '$tpe' as a channel type", tpe.loc)
   }
 
