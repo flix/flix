@@ -210,7 +210,8 @@ mod Fs.FsLayer {
     /// Returns the lines of the file `f`.
     pub def readLines(f: String): Result[IoError, List[String]] \ IO =
         try {
-            Ok(ToFlix.toFlix(Files.readAllLines(Paths.get(f))))
+            let iter = Files.readAllLines(Paths.get(f)).iterator();
+            Ok(List.unfoldWithIter(() -> if (iter.hasNext()) Some(iter.next()) else None))
         } catch {
             case ex: InvalidPathException     => Err(IoError(ErrorKind.InvalidPath, ex.getMessage()))
             case ex: NoSuchFileException      => Err(IoError(ErrorKind.NotFound, ex.getMessage()))
