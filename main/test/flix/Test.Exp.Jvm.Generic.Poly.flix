@@ -187,4 +187,52 @@ mod Test.Exp.Jvm.Generic.Poly {
         polyPut(m, "x", 1);
         assertEq(expected = 1, polyGet2(m, "x"))
 
+    @Test
+    def testPolyIsNull28(): Unit \ Assert =
+        assertTrue(not polyIsNull(true))
+
+    @Test
+    def testPolyIsNull29(): Unit \ Assert =
+        assertTrue(not polyIsNull('a'))
+
+    @Test
+    def testPolyIsNull30(): Unit \ Assert =
+        assertTrue(not polyIsNull(123.0f32))
+
+    @Test
+    def testPolyIsNull31(): Unit \ Assert =
+        assertTrue(not polyIsNull(123.0f64))
+
+    @Test
+    def testPolyIsNull32(): Unit \ Assert =
+        assertTrue(not polyIsNull(123i8))
+
+    @Test
+    def testPolyIsNull33(): Unit \ Assert =
+        assertTrue(not polyIsNull(123i16))
+
+    @Test
+    def testPolyIsNull34(): Unit \ Assert =
+        assertTrue(not polyIsNull(123i32))
+
+    @Test
+    def testPolyIsNull35(): Unit \ Assert =
+        assertTrue(not polyIsNull(123i64))
+
+    @Test
+    def testPolyIsNull36(): Unit \ Assert =
+        assertTrue(polyIsNull((checked_cast(null): String)))
+
+    @Test
+    def testPolyIsNull37(): Unit \ Assert =
+        assertTrue(polyIsNull((checked_cast(null): BigInt)))
+
+    @Test
+    def testPolyIsNull38(): Unit \ Assert =
+        assertTrue(polyIsNull(unchecked_cast(null as Unit)))
+
+    @Test
+    def testPolyIsNull39(): Unit \ Assert =
+        assertTrue(polyIsNull(unchecked_cast(null as List[Int32])))
+
 }
