@@ -290,6 +290,26 @@ mod TestAdaptor {
         let l = Adaptor.toList(List#{"hello", "world"});
         assertTrue(JList.of("hello", "world").equals(l))
 
+    @Test
+    def toList04(): Unit \ Assert + IO =
+        let l = Adaptor.toList(Chain.cons("hello", Chain.singleton("world")));
+        assertTrue(JList.of("hello", "world").equals(l))
+
+    @Test
+    def toList05(): Unit \ Assert + IO =
+        let l = Adaptor.toList(Nec.cons("hello", Nec.singleton("world")));
+        assertTrue(JList.of("hello", "world").equals(l))
+
+    @Test
+    def toList06(): Unit \ Assert + IO =
+        let l = Adaptor.toList(Nel.cons("hello", Nel.singleton("world")));
+        assertTrue(JList.of("hello", "world").equals(l))
+
+    @Test
+    def toList07(): Unit \ Assert + IO =
+        let l = Adaptor.toList(Vector#{"hello", "world"});
+        assertTrue(JList.of("hello", "world").equals(l))
+
     /////////////////////////////////////////////////////////////////////////////
     // toArrayList                                                             //
     /////////////////////////////////////////////////////////////////////////////

@@ -249,8 +249,6 @@ object Library {
     "Time/Duration.flix" -> LocalResource.get("/src/library/Time/Duration.flix"),
     "Time/Sleep.flix" -> LocalResource.get("/src/library/Time/Sleep.flix"),
     "Time/TimeUnit.flix" -> LocalResource.get("/src/library/Time/TimeUnit.flix"),
-    "ToFlix.flix" -> LocalResource.get("/src/library/ToFlix.flix"),
-    "ToJava.flix" -> LocalResource.get("/src/library/ToJava.flix"),
     "Traversable.flix" -> LocalResource.get("/src/library/Traversable.flix"),
     "UnorderedFoldable.flix" -> LocalResource.get("/src/library/UnorderedFoldable.flix"),
     "Validation.flix" -> LocalResource.get("/src/library/Validation.flix"),
