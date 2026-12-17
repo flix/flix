@@ -4012,4 +4012,13 @@ class TestTyper extends AnyFunSuite with TestUtils {
     expectError[TypeError](result)
   }
 
+  test("TypeError.UnexpectedType.Val.01") {
+    val input =
+      """
+        |val x: Int32 = true
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[TypeError.UnexpectedType](result)
+  }
+
 }
