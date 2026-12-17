@@ -35,6 +35,7 @@
 ///
 pub mod Fixpoint3.Boxing {
     import java.lang.{Float, Double, Object, Character, Runtime}
+    import java.util.concurrent.locks.{StampedLock => JStampedLock}
 
     use Fixpoint3.Ast.Datalog.Datalog
     use Fixpoint3.Ast.ExecutableRam.{Facts => EFacts}
@@ -122,7 +123,7 @@ pub mod Fixpoint3.Boxing {
         let max = 1 + Vector.map(v -> Option.getWithDefault(0, Vector.maximum(v)), typeInfo) |> Vector.maximum |> Option.getWithDefault(-1);
         let intToBox = Vector.init(_ -> MutList.empty(rc), max);
         let boxToInt = Vector.init(_ -> BPlusTree.empty(rc), max);
-        let locks = Vector.init(_ -> ReadWriteLock.mkLock(rc), max);
+        let locks = Vector.init(_ -> mkLock(rc), max);
         let posToIndex = Array.repeat(rc, max, Types.TyUnknown);
         let info = (intToBox, boxToInt, posToIndex, locks);
         let relSyms = fullRelSymsOfProgram(program);
@@ -150,9 +151,9 @@ pub mod Fixpoint3.Boxing {
     def deMarshalObject(value: Int64, index: UnifiedTypePos, info: Boxing[r]): Boxed \ { Read[r], Write[r] } = {
         let (objectList, _, _, locks) = info;
         let lock = Vector.get(index, locks);
-        ReadWriteLock.readLock(lock);
+        readLock(lock);
         let res = MutList.get(getOrCrash(Int64.tryToInt32(value)), Vector.get(index, objectList));
-        ReadWriteLock.unlockRead(lock);
+        unlockRead(lock);
         res
     }
 
@@ -169,16 +170,40 @@ pub mod Fixpoint3.Boxing {
         let lock = Vector.get(index, locks);
         BPlusTree.computeIfAbsent(
             () -> {
-                ReadWriteLock.writeLock(lock);
+                writeLock(lock);
                 let id = getNextIndex(objectList);
                 MutList.insert(box, id, objectList);
-                ReadWriteLock.unlockWrite(lock);
+                unlockWrite(lock);
                 Int32.toInt64(id)
             },
             box,
             objectMap
         )
     }
+
+    /// Returns a fresh read-write lock in the given region.
+    def mkLock(_: Region[r]): ReadWriteLock[r] \ Write[r] =
+        ReadWriteLock.ReadWriteLock(unsafe IO as Write[r] { new JStampedLock().asReadWriteLock() })
+
+    /// Acquires the read lock of `lock`, blocking until it is available.
+    def readLock(lock: ReadWriteLock[r]): Unit \ Write[r] =
+        let ReadWriteLock.ReadWriteLock(l) = lock;
+        unsafe IO as Write[r] { l.readLock().lock() }
+
+    /// Acquires the write lock of `lock`, blocking until it is available.
+    def writeLock(lock: ReadWriteLock[r]): Unit \ Write[r] =
+        let ReadWriteLock.ReadWriteLock(l) = lock;
+        unsafe IO as Write[r] { l.writeLock().lock() }
+
+    /// Releases the read lock of `lock`.
+    def unlockRead(lock: ReadWriteLock[r]): Unit \ Write[r] =
+        let ReadWriteLock.ReadWriteLock(l) = lock;
+        unsafe IO as Write[r] { l.readLock().unlock() }
+
+    /// Releases the write lock of `lock`.
+    def unlockWrite(lock: ReadWriteLock[r]): Unit \ Write[r] =
+        let ReadWriteLock.ReadWriteLock(l) = lock;
+        unsafe IO as Write[r] { l.writeLock().unlock() }
 
     ///
     /// Return the position that the next value inserted in `list` will get.
