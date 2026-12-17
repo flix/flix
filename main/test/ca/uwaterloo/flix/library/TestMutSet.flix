@@ -296,6 +296,156 @@ mod TestMutSet {
         assertEq(expected = "123", MutSet.foldMap(Int32.toString, s))
     }
 
+    /////////////////////////////////////////////////////////////////////////////
+    // exists                                                                  //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def exists01(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        assertFalse(MutSet.exists(x -> x >= 7, s))
+    }
+
+    @Test
+    def exists02(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(5, s);
+        assertFalse(MutSet.exists(x -> x >= 7, s))
+    }
+
+    @Test
+    def exists03(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(7, s);
+        assertTrue(MutSet.exists(x -> x >= 7, s))
+    }
+
+    @Test
+    def exists04(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(15, s);
+        assertTrue(MutSet.exists(x -> x >= 7, s))
+    }
+
+    @Test
+    def exists05(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(1, s);
+        MutSet.add(4, s);
+        assertFalse(MutSet.exists(x -> x >= 7, s))
+    }
+
+    @Test
+    def exists06(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(11, s);
+        MutSet.add(71, s);
+        assertTrue(MutSet.exists(x -> x >= 7, s))
+    }
+
+    @Test
+    def exists07(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            x >= 7
+        };
+        let s = MutSet.empty(rc);
+        MutSet.add(1, s);
+        MutSet.add(2, s);
+        MutSet.add(3, s);
+        MutSet.add(4, s);
+        MutSet.add(5, s);
+        MutSet.add(6, s);
+        MutSet.add(7, s);
+        assertTrue(MutSet.exists(f, s));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // forAll                                                                  //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def forAll01(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        assertTrue(MutSet.forAll(x -> x >= 7, s))
+    }
+
+    @Test
+    def forAll02(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(5, s);
+        assertFalse(MutSet.forAll(x -> x >= 7, s))
+    }
+
+    @Test
+    def forAll03(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(7, s);
+        assertTrue(MutSet.forAll(x -> x >= 7, s))
+    }
+
+    @Test
+    def forAll04(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(15, s);
+        assertTrue(MutSet.forAll(x -> x >= 7, s))
+    }
+
+    @Test
+    def forAll05(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(1, s);
+        MutSet.add(4, s);
+        assertFalse(MutSet.forAll(x -> x >= 7, s))
+    }
+
+    @Test
+    def forAll06(): Unit \ Assert = region rc {
+        let s = MutSet.empty(rc);
+        MutSet.add(11, s);
+        MutSet.add(71, s);
+        assertTrue(MutSet.forAll(x -> x >= 7, s))
+    }
+
+    @Test
+    def forAll07(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            x >= 7
+        };
+        let s = MutSet.empty(rc);
+        MutSet.add(11, s);
+        MutSet.add(12, s);
+        MutSet.add(13, s);
+        MutSet.add(14, s);
+        MutSet.add(15, s);
+        MutSet.add(16, s);
+        MutSet.add(17, s);
+        assertTrue(MutSet.forAll(f, s));
+        assertEq(expected = "11;12;13;14;15;16;17;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def forAll08(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            x >= 7
+        };
+        let s = MutSet.empty(rc);
+        MutSet.add(4, s);
+        MutSet.add(5, s);
+        MutSet.add(6, s);
+        MutSet.add(14, s);
+        MutSet.add(15, s);
+        MutSet.add(16, s);
+        MutSet.add(17, s);
+        assertFalse(MutSet.forAll(f, s));
+        assertEq(expected = "4;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // toArray                                                                 //
