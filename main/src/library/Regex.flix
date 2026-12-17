@@ -27,6 +27,7 @@ pub mod Regex {
     import java.util.regex.{Matcher => JMatcher}
     import java.lang.IllegalStateException
     import java.lang.IndexOutOfBoundsException
+    import java.util.Objects
 
     use Regex.Flag
     use Regex.Flag.{
@@ -711,7 +712,8 @@ pub mod Regex {
     def matcherGroup(m: Matcher[r], i: Int32): Result[String, String] \ Read[r] =
         try {
             let Matcher(m1) = m;
-            Ok(unsafe IO as Read[r] { if (not Object.isNull(m1.group(i))) m1.group(i) else "" })
+            let s = unsafe IO as Read[r] { m1.group(i) };
+            Ok(if (Objects.isNull(s)) "" else s)
         } catch {
             case e: IllegalStateException     => Err(e.getMessage())
             case e: IndexOutOfBoundsException => Err(e.getMessage())

@@ -4,6 +4,7 @@ mod TestReflect {
 
     import java.lang.{Object => JObject}
     import java.util.Arrays
+    import java.util.Objects
 
     @Test
     def defaultUnit01(): Unit \ Assert =
@@ -27,7 +28,7 @@ mod TestReflect {
 
     @Test
     def defaultBigDecimal01(): Unit \ Assert =
-        assertTrue(Object.isNull((Reflect.default(): BigDecimal)))
+        assertTrue(Objects.isNull((Reflect.default(): BigDecimal)))
 
     @Test
     def defaultInt801(): Unit \ Assert =
@@ -47,11 +48,11 @@ mod TestReflect {
 
     @Test
     def defaultBigInt01(): Unit \ Assert =
-        assertTrue(Object.isNull((Reflect.default(): BigInt)))
+        assertTrue(Objects.isNull((Reflect.default(): BigInt)))
 
     @Test
     def defaultList01(): Unit \ Assert =
-        assertTrue(Object.isNull((Reflect.default(): List[String])))
+        assertTrue(Objects.isNull((Reflect.default(): List[String])))
 
     @Test
     def reflectTypeBool01(): Unit \ Assert = region rc {

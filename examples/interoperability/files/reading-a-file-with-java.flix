@@ -1,9 +1,10 @@
 import java.io.BufferedReader
 import java.io.FileReader
+import java.util.Objects
 
 def readAllLines(reader: BufferedReader): List[String] \ IO =
     let line = reader.readLine();
-    if (Object.isNull(line))
+    if (Objects.isNull(line))
         Nil
     else
         line :: readAllLines(reader)

@@ -18,6 +18,7 @@ pub mod CodePoint {
 
     import java.lang.Character
     import java.lang.IllegalArgumentException
+    import java.util.Objects
 
     ///
     /// Returns the minimum integer value of a Unicode code point.
@@ -186,7 +187,8 @@ pub mod CodePoint {
     ///
     pub def getName(cp: Int32): Option[String] =
         try {
-            Character.getName(cp) |> Object.toOption
+            let name = Character.getName(cp);
+            if (Objects.isNull(name)) None else Some(name)
         } catch {
             case _: IllegalArgumentException => None
         }
