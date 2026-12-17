@@ -57,12 +57,12 @@ object Lowering {
 
     case Type.Var(_, _) => tpe0
 
-    // Rewrite Sender[t] to Concurrent.Channel.Mpmc[t, Global]
+    // Rewrite Sender[t] to Channel.Mpmc[t, Global]
     case Type.Apply(Type.Cst(TypeConstructor.Sender, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
 
-    // Rewrite Receiver[t] to Concurrent.Channel.Mpmc[t, Global]
+    // Rewrite Receiver[t] to Channel.Mpmc[t, Global]
     case Type.Apply(Type.Cst(TypeConstructor.Receiver, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
@@ -1157,7 +1157,7 @@ object Lowering {
     * New channel expressions are rewritten as follows:
     * {{{ %%CHANNEL_NEW%%(m) }}}
     * becomes a call to the standard library function:
-    * {{{ Concurrent/Channel.newChannel(10) }}}
+    * {{{ Channel.Mpmc.newChannel(10) }}}
     *
     * @param tpe The specialized type of the result
     */
@@ -1173,7 +1173,7 @@ object Lowering {
     * Channel get expressions are rewritten as follows:
     * {{{ <- c }}}
     * becomes a call to the standard library function:
-    * {{{ Concurrent/Channel.get(c) }}}
+    * {{{ Channel.Mpmc.get(c) }}}
     */
   private def mkGetChannel(exp: MonoAst.Expr, tpe: Type, eff: Type, loc: SourceLocation)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
     val itpe = lowerType(Type.mkIoArrow(exp.tpe, tpe, loc))
@@ -1187,7 +1187,7 @@ object Lowering {
     * Channel put expressions are rewritten as follows:
     * {{{ c <- 42 }}}
     * becomes a call to the standard library function:
-    * {{{ let chan = c; let value = 42; Concurrent/Channel.put(value, chan) }}}
+    * {{{ let chan = c; let value = 42; Channel.Mpmc.put(value, chan) }}}
     *
     * Here `exp1` is the channel and `exp2` is the value (i.e. `exp1 <- exp2`). In source order
     * the channel is evaluated before the value, but `Channel.put` takes the value before the
@@ -1322,7 +1322,7 @@ object Lowering {
 
   /**
     * Construct additional MatchRule to handle the (optional) default case
-    * NB: Does not need to unlock because that is handled inside Concurrent/Channel.selectFrom.
+    * NB: Does not need to unlock because that is handled inside Channel.Mpmc.selectFrom.
     *
     * If `default` is `None` returns an empty list. Otherwise produces
     * {{{ case (-1, _) => ?default }}}
@@ -1486,7 +1486,7 @@ object Lowering {
   }
 
   /**
-    * Returns `(t1, t2)` where `tpe = Concurrent.Channel.Mpmc[t1, t2]`.
+    * Returns `(t1, t2)` where `tpe = Channel.Mpmc[t1, t2]`.
     *
     * @param tpe is assumed to be specialized, but not lowered.
     */

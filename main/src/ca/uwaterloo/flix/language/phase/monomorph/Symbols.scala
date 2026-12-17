@@ -14,13 +14,13 @@ import ca.uwaterloo.flix.util.collection.Nel
 object Symbols {
   protected[monomorph] object Defs {
 
-    lazy val ChannelGet: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.get")
-    lazy val ChannelNew: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.newChannel")
-    lazy val ChannelPut: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.put")
-    lazy val ChannelMpmcAdmin: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.mpmcAdmin")
-    lazy val ChannelNewTuple: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.newChannelTuple")
-    lazy val ChannelSelectFrom: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.selectFrom")
-    lazy val ChannelUnsafeGetAndUnlock: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.unsafeGetAndUnlock")
+    lazy val ChannelGet: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.get")
+    lazy val ChannelNew: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.newChannel")
+    lazy val ChannelPut: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.put")
+    lazy val ChannelMpmcAdmin: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.mpmcAdmin")
+    lazy val ChannelNewTuple: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.newChannelTuple")
+    lazy val ChannelSelectFrom: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.selectFrom")
+    lazy val ChannelUnsafeGetAndUnlock: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.unsafeGetAndUnlock")
 
     val version: String = "3"
     lazy val Box: Symbol.DefnSym = Symbol.mkDefnSym(s"Fixpoint$version.Boxable.box")
@@ -39,9 +39,9 @@ object Symbols {
   }
 
   protected[monomorph] object Enums {
-    lazy val ChannelMpmc: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.Channel.Mpmc")
-    lazy val ChannelMpmcAdmin: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.Channel.MpmcAdmin")
-    lazy val ChannelReentrantLock: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.Channel.ReentrantLock")
+    lazy val ChannelMpmc: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc")
+    lazy val ChannelMpmcAdmin: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc.MpmcAdmin")
+    lazy val ChannelReentrantLock: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc.ReentrantLock")
     lazy val FList: Symbol.EnumSym = Symbol.mkEnumSym("List")
 
     lazy val Datalog: Symbol.EnumSym = Symbol.mkEnumSym(s"Fixpoint${Defs.version}.Ast.Datalog")

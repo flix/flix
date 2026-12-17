@@ -490,9 +490,9 @@ private[monomorph2] object ConstraintGen {
 
     case Expr.ParYield(frags, exp, _, _, _) =>
       // Generates, for each non-last fragment (element type `a`):
-      //   Concurrent.Channel.newChannel(bufferSize: Int32): Mpmc[a, Global] \ IO
-      //   Concurrent.Channel.put(e: a, c: Mpmc[a, Global]): Unit \ IO
-      //   Concurrent.Channel.get(c: Mpmc[a, Global]): a \ IO
+      //   Channel.Mpmc.newChannel(bufferSize: Int32): Mpmc[a, Global] \ IO
+      //   Channel.Mpmc.put(e: a, c: Mpmc[a, Global]): Unit \ IO
+      //   Channel.Mpmc.get(c: Mpmc[a, Global]): a \ IO
       for (f <- frags) {
         visitPat(f.pat)
         visitExp(f.exp)
@@ -501,9 +501,9 @@ private[monomorph2] object ConstraintGen {
       for (frag <- frags.init) {
         val elmType = frag.exp.tpe
         val elmArg = typeToMonoArg(MonomorphHelpers.lowerChannelType(elmType))
-        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Concurrent.Channel.NewChannel)))
-        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Concurrent.Channel.Put)))
-        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Concurrent.Channel.Get)))
+        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Channel.Mpmc.NewChannel)))
+        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Channel.Mpmc.Put)))
+        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Channel.Mpmc.Get)))
       }
 
     case Expr.InvokeConstructor(_, exps, _, _, _) =>
@@ -550,26 +550,26 @@ private[monomorph2] object ConstraintGen {
       }
 
     case Expr.GetChannel(exp, tpe, _, _) =>
-      // Generates: Concurrent.Channel.get(c: Mpmc[a, Global]): a \ IO
+      // Generates: Channel.Mpmc.get(c: Mpmc[a, Global]): a \ IO
       visitExp(exp)
-      sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(tpe)))), MonoVar.Def(Defs.Concurrent.Channel.Get)))
+      sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(tpe)))), MonoVar.Def(Defs.Channel.Mpmc.Get)))
 
     case Expr.PutChannel(exp1, exp2, _, _, _) =>
-      // Generates: Concurrent.Channel.put(e: a, c: Mpmc[a, Global]): Unit \ IO
+      // Generates: Channel.Mpmc.put(e: a, c: Mpmc[a, Global]): Unit \ IO
       visitExp(exp1)
       visitExp(exp2)
-      sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(exp2.tpe)))), MonoVar.Def(Defs.Concurrent.Channel.Put)))
+      sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(exp2.tpe)))), MonoVar.Def(Defs.Channel.Mpmc.Put)))
 
     case Expr.NewChannel(exp, tpe, _, _) =>
-      // Generates: Concurrent.Channel.newChannelTuple(bufferSize: Int32): (Mpmc[a, Global], Mpmc[a, Global]) \ IO
+      // Generates: Channel.Mpmc.newChannelTuple(bufferSize: Int32): (Mpmc[a, Global], Mpmc[a, Global]) \ IO
       val elmType = extractChannelElm(tpe)
       visitExp(exp)
-      sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(elmType)))), MonoVar.Def(Defs.Concurrent.Channel.NewChannelTuple)))
+      sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(MonomorphHelpers.lowerChannelType(elmType)))), MonoVar.Def(Defs.Channel.Mpmc.NewChannelTuple)))
 
     case Expr.SelectChannel(rules, default, _, _, _) =>
       // Generates, per rule (element type `a`, not a Channel.get call):
-      //   Concurrent.Channel.unsafeGetAndUnlock(c: Mpmc[a, Global], locks: List[ReentrantLock]): a \ IO
-      //   Concurrent.Channel.mpmcAdmin(c: Mpmc[a, Global]): MpmcAdmin
+      //   Channel.Mpmc.unsafeGetAndUnlock(c: Mpmc[a, Global], locks: List[ReentrantLock]): a \ IO
+      //   Channel.Mpmc.mpmcAdmin(c: Mpmc[a, Global]): MpmcAdmin
       // Plus one fixed `List[MpmcAdmin]` value, built via mkTag/mkList.
       for (rule <- rules) {
         val elmType = rule.chan.tpe match {
@@ -580,13 +580,13 @@ private[monomorph2] object ConstraintGen {
         val elmArg = typeToMonoArg(MonomorphHelpers.lowerChannelType(elmType))
         visitExp(rule.chan)
         visitExp(rule.exp)
-        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Concurrent.Channel.UnsafeGetAndUnlock)))
-        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Concurrent.Channel.MpmcAdmin)))
+        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Channel.Mpmc.UnsafeGetAndUnlock)))
+        sctx.addFlowConstraint(FlowConstraint(Instantiation(List(elmArg)), MonoVar.Def(Defs.Channel.Mpmc.MpmcAdmin)))
       }
       for (exp <- default) {
         visitExp(exp)
       }
-      sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(Types.Concurrent.Channel.MpmcAdmin))), MonoVar.Enum(Enums.List.List)))
+      sctx.addFlowConstraint(FlowConstraint(Instantiation(List(typeToMonoArg(Types.Channel.Mpmc.MpmcAdmin))), MonoVar.Enum(Enums.List.List)))
 
     case Expr.FixpointConstraintSet(cs, _, _) =>
       // Generates the Box/Unbox/liftN/lattice/Facts/ProjectInto/ProvenanceOf calls for Datalog

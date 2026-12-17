@@ -19,15 +19,15 @@ private[monomorph2] object Symbols {
   val fixpointVersion: String = "3"
 
   object Defs {
-    object Concurrent {
-      object Channel {
-        lazy val Get: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.get")
-        lazy val NewChannel: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.newChannel")
-        lazy val Put: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.put")
-        lazy val MpmcAdmin: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.mpmcAdmin")
-        lazy val NewChannelTuple: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.newChannelTuple")
-        lazy val SelectFrom: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.selectFrom")
-        lazy val UnsafeGetAndUnlock: Symbol.DefnSym = Symbol.mkDefnSym("Concurrent.Channel.unsafeGetAndUnlock")
+    object Channel {
+      object Mpmc {
+        lazy val Get: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.get")
+        lazy val NewChannel: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.newChannel")
+        lazy val Put: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.put")
+        lazy val MpmcAdmin: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.mpmcAdmin")
+        lazy val NewChannelTuple: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.newChannelTuple")
+        lazy val SelectFrom: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.selectFrom")
+        lazy val UnsafeGetAndUnlock: Symbol.DefnSym = Symbol.mkDefnSym("Channel.Mpmc.unsafeGetAndUnlock")
 
         /**
           * Defs whose instantiation args may contain a raw Sender/Receiver reintroduced by
@@ -74,11 +74,11 @@ private[monomorph2] object Symbols {
   }
 
   object Enums {
-    object Concurrent {
-      object Channel {
-        lazy val Mpmc: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.Channel.Mpmc")
-        lazy val MpmcAdmin: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.Channel.MpmcAdmin")
-        lazy val ReentrantLock: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.Channel.ReentrantLock")
+    object Channel {
+      object Mpmc {
+        lazy val Mpmc: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc")
+        lazy val MpmcAdmin: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc.MpmcAdmin")
+        lazy val ReentrantLock: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc.ReentrantLock")
       }
     }
 
@@ -117,11 +117,11 @@ private[monomorph2] object Symbols {
   }
 
   object Types {
-    object Concurrent {
-      object Channel {
-        lazy val Mpmc: Type = Type.Cst(TypeConstructor.Enum(Enums.Concurrent.Channel.Mpmc, Kind.Star ->: Kind.Region ->: Kind.Star), SourceLocation.Unknown)
-        lazy val MpmcAdmin: Type = Type.mkEnum(Enums.Concurrent.Channel.MpmcAdmin, Nil, SourceLocation.Unknown)
-        lazy val ReentrantLock: Type = Type.mkEnum(Enums.Concurrent.Channel.ReentrantLock, Nil, SourceLocation.Unknown)
+    object Channel {
+      object Mpmc {
+        lazy val Mpmc: Type = Type.Cst(TypeConstructor.Enum(Enums.Channel.Mpmc.Mpmc, Kind.Star ->: Kind.Region ->: Kind.Star), SourceLocation.Unknown)
+        lazy val MpmcAdmin: Type = Type.mkEnum(Enums.Channel.Mpmc.MpmcAdmin, Nil, SourceLocation.Unknown)
+        lazy val ReentrantLock: Type = Type.mkEnum(Enums.Channel.Mpmc.ReentrantLock, Nil, SourceLocation.Unknown)
       }
     }
 
