@@ -11,6 +11,7 @@
 ///
 pub mod BPlusTree {
     import java.lang.Runtime
+    import java.util.concurrent.atomic.{LongAdder => JLongAdder}
 
     ///
     /// Type of mutable concurrent B+ trees.
@@ -62,12 +63,20 @@ pub mod BPlusTree {
         arity:    Int32,
         rootLock: BPlusTree.Lock[r],
         rc:       Region[r],
-        counter:  BPlusTree.AtomicCounter[r],
+        counter:  AtomicCounter[r],
         search:   BPlusTree.Search
     }
 
     /// Describes the order in which the elements of vector keys are compared; empty for non-vector keys.
     pub type alias Search = Vector[Int32]
+
+    ///
+    /// Type of thread-safe `Int32` counters.
+    ///
+    /// A `LongAdder` is used as `AtomicInteger`/`AtomicLong` appeared to perform
+    /// badly under high contention.
+    ///
+    enum AtomicCounter[_: Region](JLongAdder)
 
     instance ForEach[BPlusTree[k, v, r]] {
         type Elm = (k, v)
@@ -120,9 +129,9 @@ pub mod BPlusTree {
     ///
     @Parallel
     pub def count(f: k -> v -> Bool, t: BPlusTree[k, v, r]): Int32 \ { Read[r], Write[r] } with Order[k] = {
-        let c = AtomicCounter.mkCounter(t->rc, 0);
-        parForEach(k -> v -> if (f(k, v)) AtomicCounter.increment(c) else (), t);
-        AtomicCounter.get(c)
+        let c = mkCounter(t->rc, 0);
+        parForEach(k -> v -> if (f(k, v)) incrementCounter(c) else (), t);
+        getCounter(c)
     }
 
     ///
@@ -235,7 +244,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    def incrementSize(t: BPlusTree[k, v, r]): Unit \ Write[r] = AtomicCounter.increment(t->counter)
+    def incrementSize(t: BPlusTree[k, v, r]): Unit \ Write[r] = incrementCounter(t->counter)
 
     ///
     /// Returns `true` if and only if `t` contains the mapping `k => v`.
@@ -370,7 +379,7 @@ pub mod BPlusTree {
             rootLock = Lock.mkLock(rc),
             rc = rc,
             search = search,
-            counter = AtomicCounter.mkCounter(rc, 0)
+            counter = mkCounter(rc, 0)
         }
 
     ///
@@ -885,7 +894,7 @@ pub mod BPlusTree {
     ///
     /// Thread-safe.
     ///
-    pub def size(t: BPlusTree[k, v, r]): Int32 \ Read[r] = AtomicCounter.get(t->counter)
+    pub def size(t: BPlusTree[k, v, r]): Int32 \ Read[r] = getCounter(t->counter)
 
     ///
     /// Returns the number of threads to use for parallel evaluation.
@@ -932,5 +941,29 @@ pub mod BPlusTree {
     ///
     def unlockRootPointer(stamp: Int64, t: BPlusTree[k, v, r]): Unit \ Write[r] =
         Lock.unlockWrite(stamp, t->rootLock)
+
+    ///
+    /// Returns a fresh counter initialized to `initialValue`.
+    ///
+    def mkCounter(_: Region[r], initialValue: Int32): AtomicCounter[r] \ Write[r] =
+        unsafe IO as Write[r] {
+            let adder = new JLongAdder();
+            adder.add(Int32.toInt64(initialValue));
+            AtomicCounter.AtomicCounter(adder)
+        }
+
+    ///
+    /// Increments `counter` by `1`.
+    ///
+    def incrementCounter(counter: AtomicCounter[r]): Unit \ Write[r] =
+        let AtomicCounter.AtomicCounter(c) = counter;
+        unsafe IO as Write[r] { c.increment() }
+
+    ///
+    /// Returns the current state of `counter`.
+    ///
+    def getCounter(counter: AtomicCounter[r]): Int32 \ Read[r] =
+        let AtomicCounter.AtomicCounter(c) = counter;
+        unsafe IO as Read[r] { c.intValue() }
 
 }

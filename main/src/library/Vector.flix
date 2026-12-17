@@ -1318,11 +1318,17 @@ pub mod Vector {
             |> List.toVector
 
     ///
-    /// Returns the first non-None result of applying the partial function `f` to each element of `v`.
+    /// Alias for `findMapLeft`.
     ///
-    /// Returns `None` if every element of `xs` is `None`.
+    pub def findMap(f: a -> Option[b] \ ef, v: Vector[a]): Option[b] \ ef = findMapLeft(f, v)
+
     ///
-    pub def findMap(f: a -> Option[b] \ ef, v: Vector[a]): Option[b] \ ef =
+    /// Returns the first non-None result of applying the partial function `f` to each element of `v`
+    /// going from left to right.
+    ///
+    /// Returns `None` if every element of `v` produces `None`.
+    ///
+    pub def findMapLeft(f: a -> Option[b] \ ef, v: Vector[a]): Option[b] \ ef =
         let len = length(v);
         def loop(i) = {
             if (i >= len)
@@ -1335,6 +1341,26 @@ pub mod Vector {
                 }
         };
         loop(0)
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each element of `v`
+    /// going from right to left.
+    ///
+    /// Returns `None` if every element of `v` produces `None`.
+    ///
+    pub def findMapRight(f: a -> Option[b] \ ef, v: Vector[a]): Option[b] \ ef =
+        let len = length(v);
+        def loop(i) = {
+            if (i < 0)
+                None
+            else
+                let x = f(get(i, v));
+                match x {
+                    case Some(a) => Some(a)
+                    case None    => loop(i - 1)
+                }
+        };
+        loop(len - 1)
 
     ///
     /// Returns the vector `v` as a set.

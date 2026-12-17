@@ -664,15 +664,36 @@ pub mod Chain {
         foldLeft(step, empty(), c)
 
     ///
-    /// Returns the first non-None result of applying the partial function `f` to each element of `c`.
+    /// Alias for `findMapLeft`.
     ///
-    /// Returns `None` if every element of `c` is `None`.
+    pub def findMap(f: a -> Option[b] \ ef, c: Chain[a]): Option[b] \ ef = findMapLeft(f, c)
+
     ///
-    pub def findMap(f: a -> Option[b] \ ef, c: Chain[a]): Option[b] \ ef = match viewLeft(c) {
+    /// Returns the first non-None result of applying the partial function `f` to each element of `c`
+    /// going from left to right.
+    ///
+    /// Returns `None` if every element of `c` produces `None`.
+    ///
+    pub def findMapLeft(f: a -> Option[b] \ ef, c: Chain[a]): Option[b] \ ef = match viewLeft(c) {
         case ViewLeft.NoneLeft => None
         case ViewLeft.SomeLeft(x, xs) =>
             match f(x) {
-                case None    => findMap(f, xs)
+                case None    => findMapLeft(f, xs)
+                case Some(v) => Some(v)
+            }
+    }
+
+    ///
+    /// Returns the first non-None result of applying the partial function `f` to each element of `c`
+    /// going from right to left.
+    ///
+    /// Returns `None` if every element of `c` produces `None`.
+    ///
+    pub def findMapRight(f: a -> Option[b] \ ef, c: Chain[a]): Option[b] \ ef = match viewRight(c) {
+        case ViewRight.NoneRight => None
+        case ViewRight.SomeRight(xs, x) =>
+            match f(x) {
+                case None    => findMapRight(f, xs)
                 case Some(v) => Some(v)
             }
     }

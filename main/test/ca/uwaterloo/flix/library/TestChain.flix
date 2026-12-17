@@ -1306,6 +1306,102 @@ mod TestChain {
     def findMap08(): Unit \ Assert = assertEq(expected = Some(0), Chain.findMap(i -> if (i `Int32.remainder` 2 == 0) Some(i/2) else None, List.toChain(0 :: 1 :: 2 :: 3 :: 4 :: 5 :: 10 :: Nil)))
 
     /////////////////////////////////////////////////////////////////////////////
+    // findMapLeft                                                             //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def findMapLeft01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 7) Some("7") else None
+        };
+        assertEq(expected = None, Chain.findMapLeft(f, Chain.empty()));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 7) Some("7") else None
+        };
+        assertEq(expected = Some("7"), Chain.findMapLeft(f, List#{1, 2, 3, 4, 5, 6, 7} |> List.toChain));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 1) Some("1") else None
+        };
+        assertEq(expected = Some("1"), Chain.findMapLeft(f, List#{1, 2, 3, 4, 5, 6, 7} |> List.toChain));
+        assertEq(expected = "1;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft04(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 0) Some("0") else None
+        };
+        assertEq(expected = None, Chain.findMapLeft(f, List#{1, 2, 3, 4, 5, 6, 7} |> List.toChain));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // findMapRight                                                            //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def findMapRight01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 7) Some("7") else None
+        };
+        assertEq(expected = None, Chain.findMapRight(f, Chain.empty()));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 7) Some("7") else None
+        };
+        assertEq(expected = Some("7"), Chain.findMapRight(f, List#{1, 2, 3, 4, 5, 6, 7} |> List.toChain));
+        assertEq(expected = "7;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 1) Some("1") else None
+        };
+        assertEq(expected = Some("1"), Chain.findMapRight(f, List#{1, 2, 3, 4, 5, 6, 7} |> List.toChain));
+        assertEq(expected = "7;6;5;4;3;2;1;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight04(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x == 0) Some("0") else None
+        };
+        assertEq(expected = None, Chain.findMapRight(f, List#{1, 2, 3, 4, 5, 6, 7} |> List.toChain));
+        assertEq(expected = "7;6;5;4;3;2;1;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
     // zip                                                                     //
     /////////////////////////////////////////////////////////////////////////////
 

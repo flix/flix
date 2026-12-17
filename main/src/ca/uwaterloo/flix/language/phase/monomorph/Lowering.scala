@@ -57,12 +57,12 @@ object Lowering {
 
     case Type.Var(_, _) => tpe0
 
-    // Rewrite Sender[t] to Concurrent.Channel.Mpmc[t, Global]
+    // Rewrite Sender[t] to Channel.Mpmc[t]
     case Type.Apply(Type.Cst(TypeConstructor.Sender, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
 
-    // Rewrite Receiver[t] to Concurrent.Channel.Mpmc[t, Global]
+    // Rewrite Receiver[t] to Channel.Mpmc[t]
     case Type.Apply(Type.Cst(TypeConstructor.Receiver, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
@@ -1157,7 +1157,7 @@ object Lowering {
     * New channel expressions are rewritten as follows:
     * {{{ %%CHANNEL_NEW%%(m) }}}
     * becomes a call to the standard library function:
-    * {{{ Concurrent/Channel.newChannel(10) }}}
+    * {{{ Channel.Mpmc.newChannel(10) }}}
     *
     * @param tpe The specialized type of the result
     */
@@ -1173,7 +1173,7 @@ object Lowering {
     * Channel get expressions are rewritten as follows:
     * {{{ <- c }}}
     * becomes a call to the standard library function:
-    * {{{ Concurrent/Channel.get(c) }}}
+    * {{{ Channel.Mpmc.get(c) }}}
     */
   private def mkGetChannel(exp: MonoAst.Expr, tpe: Type, eff: Type, loc: SourceLocation)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
     val itpe = lowerType(Type.mkIoArrow(exp.tpe, tpe, loc))
@@ -1187,7 +1187,7 @@ object Lowering {
     * Channel put expressions are rewritten as follows:
     * {{{ c <- 42 }}}
     * becomes a call to the standard library function:
-    * {{{ let chan = c; let value = 42; Concurrent/Channel.put(value, chan) }}}
+    * {{{ let chan = c; let value = 42; Channel.Mpmc.put(value, chan) }}}
     *
     * Here `exp1` is the channel and `exp2` is the value (i.e. `exp1 <- exp2`). In source order
     * the channel is evaluated before the value, but `Channel.put` takes the value before the
@@ -1279,7 +1279,7 @@ object Lowering {
     * When `default` is `Some` the second parameter will be `true`.
     */
   private def mkChannelSelect(admins: MonoAst.Expr, default: Option[MonoAst.Expr], loc: SourceLocation)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
-    val locksType = Types.mkList(Types.ConcurrentReentrantLock, loc)
+    val locksType = Types.mkList(Types.ChannelReentrantLock, loc)
 
     val selectRetTpe = Type.mkTuple(List(Type.Int32, locksType), loc)
     val itpe = Type.mkIoUncurriedArrow(Nel.of(admins.tpe, Type.Bool), selectRetTpe, loc)
@@ -1304,7 +1304,7 @@ object Lowering {
     * }}}
     */
   private def mkChannelCases(rs: List[(Symbol.VarSym, MonoAst.Expr, MonoAst.Expr)], channels: List[(Symbol.VarSym, MonoAst.Expr)], eff: Type, loc: SourceLocation)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): List[MonoAst.MatchRule] = {
-    val locksType = Types.mkList(Types.ConcurrentReentrantLock, loc)
+    val locksType = Types.mkList(Types.ChannelReentrantLock, loc)
 
     ListOps.zip(rs, channels).zipWithIndex map {
       case (((sym, chan, exp), (chSym, _)), i) =>
@@ -1322,7 +1322,7 @@ object Lowering {
 
   /**
     * Construct additional MatchRule to handle the (optional) default case
-    * NB: Does not need to unlock because that is handled inside Concurrent/Channel.selectFrom.
+    * NB: Does not need to unlock because that is handled inside Channel.Mpmc.selectFrom.
     *
     * If `default` is `None` returns an empty list. Otherwise produces
     * {{{ case (-1, _) => ?default }}}
@@ -1330,7 +1330,7 @@ object Lowering {
   private def mkSelectDefaultCase(default: Option[MonoAst.Expr], loc: SourceLocation): List[MonoAst.MatchRule] = {
     default match {
       case Some(defaultExp) =>
-        val locksType = Types.mkList(Types.ConcurrentReentrantLock, loc)
+        val locksType = Types.mkList(Types.ChannelReentrantLock, loc)
         val pat = mkTuplePattern(Nel.of(MonoAst.Pattern.Cst(Constant.Int32(-1), Type.Int32, loc), MonoAst.Pattern.Wild(locksType, loc)), loc)
         val defaultMatch = MonoAst.MatchRule(pat, None, defaultExp)
         List(defaultMatch)
@@ -1486,12 +1486,12 @@ object Lowering {
   }
 
   /**
-    * Returns `(t1, t2)` where `tpe = Concurrent.Channel.Mpmc[t1, t2]`.
+    * Returns `t` where `tpe = Channel.Mpmc[t]`.
     *
     * @param tpe is assumed to be specialized, but not lowered.
     */
   private def extractChannelTpe(tpe: Type): Type = tpe match {
-    case Type.Apply(Type.Apply(Types.ChannelMpmc, elmType, _), _, _) => elmType
+    case Type.Apply(Types.ChannelMpmc, elmType, _) => elmType
     case _ => throw InternalCompilerException(s"Cannot interpret '$tpe' as a channel type", tpe.loc)
   }
 
@@ -1518,14 +1518,7 @@ object Lowering {
     * The type of a channel which can transmit variables of type `tpe`.
     */
   private def mkChannelTpe(tpe: Type, loc: SourceLocation): Type = {
-    mkChannelTpe(tpe, Type.Global, loc)
-  }
-
-  /**
-    * The type of a channel which can transmit variables of type `tpe1` in region `tpe2`.
-    */
-  private def mkChannelTpe(tpe1: Type, tpe2: Type, loc: SourceLocation): Type = {
-    Type.Apply(Type.Apply(Types.ChannelMpmc, tpe1, loc), tpe2, loc)
+    Type.Apply(Types.ChannelMpmc, tpe, loc)
   }
 
   /*

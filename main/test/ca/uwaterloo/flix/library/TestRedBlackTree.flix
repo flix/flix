@@ -853,4 +853,180 @@ mod TestRedBlackTree {
         assertEq(expected = List.map(i -> (i, i+100), List.range(1, 100)), RedBlackTree.iterator(rc, t) |> Iterator.toList)
     }
 
+    /////////////////////////////////////////////////////////////////////////////
+    // findLeft                                                                //
+    /////////////////////////////////////////////////////////////////////////////
+    
+    @Test
+    def findLeft01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            k == 1 and v == 'a'
+        };
+        let t:RedBlackTree[Int32, Char] = RedBlackTree.empty();
+        assertEq(expected = None, RedBlackTree.findLeft(f, t));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findLeft02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            k == 1 and v == 'a'
+        };
+        let t = RedBlackTree.empty()
+                            |> RedBlackTree.insert(1, 'a')
+                            |> RedBlackTree.insert(2, 'b') |> RedBlackTree.insert(3, 'c');
+        assertEq(expected = Some((1, 'a')), RedBlackTree.findLeft(f, t));
+        assertEq(expected = "1,a;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findLeft03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            k == 3 and v == 'c'
+        };
+        let t = RedBlackTree.empty()
+                            |> RedBlackTree.insert(1, 'a')
+                            |> RedBlackTree.insert(2, 'b') |> RedBlackTree.insert(3, 'c');
+        assertEq(expected = Some((3, 'c')), RedBlackTree.findLeft(f, t));
+        assertEq(expected = "1,a;2,b;3,c;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // findRight                                                               //
+    /////////////////////////////////////////////////////////////////////////////
+    
+    @Test
+    def findRight01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            k == 1 and v == 'a'
+        };
+        let t:RedBlackTree[Int32, Char] = RedBlackTree.empty();
+        assertEq(expected = None, RedBlackTree.findRight(f, t));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findRight02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            k == 1 and v == 'a'
+        };
+        let t = RedBlackTree.empty()
+                            |> RedBlackTree.insert(1, 'a')
+                            |> RedBlackTree.insert(2, 'b') |> RedBlackTree.insert(3, 'c');
+        assertEq(expected = Some((1, 'a')), RedBlackTree.findRight(f, t));
+        assertEq(expected = "3,c;2,b;1,a;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findRight03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            k == 3 and v == 'c'
+        };
+        let t = RedBlackTree.empty()
+                            |> RedBlackTree.insert(1, 'a')
+                            |> RedBlackTree.insert(2, 'b') |> RedBlackTree.insert(3, 'c');
+        assertEq(expected = Some((3, 'c')), RedBlackTree.findRight(f, t));
+        assertEq(expected = "3,c;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // findMapLeft                                                             //
+    /////////////////////////////////////////////////////////////////////////////
+    
+    @Test
+    def findMapLeft01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if (k == 1 and v == 'a') Some("1a") else None
+        };
+        let t:RedBlackTree[Int32, Char] = RedBlackTree.empty();
+        assertEq(expected = None, RedBlackTree.findMapLeft(f, t));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if (k == 1 and v == 'a') Some("1a") else None
+        };
+        let t = RedBlackTree.empty()
+                            |> RedBlackTree.insert(1, 'a')
+                            |> RedBlackTree.insert(2, 'b') |> RedBlackTree.insert(3, 'c');
+        assertEq(expected = Some("1a"), RedBlackTree.findMapLeft(f, t));
+        assertEq(expected = "1,a;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 3 and v == 'c') Some("3c") else None
+        };
+        let t = RedBlackTree.empty()
+                            |> RedBlackTree.insert(1, 'a')
+                            |> RedBlackTree.insert(2, 'b') |> RedBlackTree.insert(3, 'c');
+        assertEq(expected = Some("3c"), RedBlackTree.findMapLeft(f, t));
+        assertEq(expected = "1,a;2,b;3,c;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // findMapRight                                                            //
+    /////////////////////////////////////////////////////////////////////////////
+    
+    @Test
+    def findMapRight01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 1 and v == 'a') Some("1a") else None
+        };
+        let t:RedBlackTree[Int32, Char] = RedBlackTree.empty();
+        assertEq(expected = None, RedBlackTree.findMapRight(f, t));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 1 and v == 'a') Some("1a") else None
+        };
+        let t = RedBlackTree.empty()
+                            |> RedBlackTree.insert(1, 'a')
+                            |> RedBlackTree.insert(2, 'b') |> RedBlackTree.insert(3, 'c');
+        assertEq(expected = Some("1a"), RedBlackTree.findMapRight(f, t));
+        assertEq(expected = "3,c;2,b;1,a;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 3 and v == 'c') Some("3c") else None
+        };
+        let t = RedBlackTree.empty()
+                            |> RedBlackTree.insert(1, 'a')
+                            |> RedBlackTree.insert(2, 'b') |> RedBlackTree.insert(3, 'c');
+        assertEq(expected = Some("3c"), RedBlackTree.findMapRight(f, t));
+        assertEq(expected = "3,c;", StringBuilder.toString(sb))
+    }
+
 }

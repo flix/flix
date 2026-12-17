@@ -263,35 +263,49 @@ pub mod RedBlackTree {
         case _ => false
     }
 
+
     ///
     /// Optionally returns the first key-value pair in `t` that satisfies the predicate `f` when searching from left to right.
     ///
-    pub def findLeft(f: (k, v) -> Bool \ ef, t: RedBlackTree[k, v]): Option[(k, v)] \ ef = match t {
-        case Leaf => None
-        case DoubleBlackLeaf => None
-        case Node(_, a, k, v, b) => match findLeft(f, a) {
-            case Some((ka, va)) => Some((ka, va))
-            case None =>
-                if (f(k, v))
-                    Some((k, v))
-                else
-                    findLeft(f, b)
+    pub def findLeft(f: (k, v) -> Bool \ ef, t: RedBlackTree[k, v]): Option[(k, v)] \ ef = 
+        def f1(k, v) = if (f(k, v)) Some((k, v)) else None;
+        findMapLeft(f1, t)
+    
+    ///
+    /// Optionally returns the first non-None value applying the function `f` to `(k, v)` when searching from left to right.
+    ///
+    pub def findMapLeft(f: (k, v) -> Option[b] \ ef, t: RedBlackTree[k, v]): Option[b] \ ef = match t {
+        case Leaf                => None
+        case DoubleBlackLeaf     => None
+        case Node(_, a, k, v, b) => match findMapLeft(f, a) {
+            case Some(ans) => Some(ans)
+            case None      => match f(k, v) {
+                case Some(ans) => Some(ans)
+                case None      => findMapLeft(f, b)
+            }
         }
     }
 
     ///
     /// Optionally returns the first key-value pair in `t` that satisfies the predicate `f` when searching from right to left.
     ///
-    pub def findRight(f: (k, v) -> Bool \ ef, t: RedBlackTree[k, v]): Option[(k, v)] \ ef = match t {
-        case Leaf => None
-        case DoubleBlackLeaf => None
-        case Node(_, a, k, v, b) => match findRight(f, b) {
-            case Some((kb, vb)) => Some((kb, vb))
-            case None =>
-                if (f(k, v))
-                    Some((k, v))
-                else
-                    findRight(f, a)
+    pub def findRight(f: (k, v) -> Bool \ ef, t: RedBlackTree[k, v]): Option[(k, v)] \ ef =
+        def f1(k, v) = if (f(k, v)) Some((k, v)) else None;
+        findMapRight(f1, t)
+
+
+    ///
+    /// Optionally returns the first non-None value applying the function `f` to `(k, v)` when searching from right to left.
+    ///
+    pub def findMapRight(f: (k, v) -> Option[b] \ ef, t: RedBlackTree[k, v]): Option[b] \ ef = match t {
+        case Leaf                => None
+        case DoubleBlackLeaf     => None
+        case Node(_, a, k, v, b) => match findMapRight(f, b) {
+            case Some(ans) => Some(ans)
+            case None      => match f(k, v) {
+                case Some(ans) => Some(ans)
+                case None      => findMapRight(f, a)
+            }
         }
     }
 

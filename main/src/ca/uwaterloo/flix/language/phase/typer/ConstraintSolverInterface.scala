@@ -35,19 +35,25 @@ object ConstraintSolverInterface {
 
   /**
     * Resolves constraints in the given val using the given inference result.
-    * TODO: declaration-level checking (type/purity) is not yet implemented; the follow-up on `feat/val-typer-constraints` adds it.
+    *
+    * A val is monomorphic (no type parameters), so unlike a def's scheme, there is nothing to generalize over.
     */
-  def visitVal(v: KindedAst.Val, infResult: InfResult, tenv0: TraitEnv, eqEnv0: EqualityEnv, root: KindedAst.Root)(implicit flix: Flix): (SubstitutionTree, List[TypeError]) = {
-    val InfResult(infConstrs, _, _) = infResult
-    // A val has no type parameters, so there are no rigid variables to carry in.
-    val renv = RigidityEnv.empty
-    // The limit on the variables of an effect equation is the default unless the val is annotated with `@MaxEffVars`.
-    val maxEffVars = v.ann.maxEffVars.getOrElse(CompilerConstants.MaxEffUnificationVars)
-    val (leftovers, subst) = ConstraintSolver2.solveAll(infConstrs, SubstitutionTree.empty, maxEffVars)(RegionScope.Top, renv, tenv0, eqEnv0, flix)
-    leftovers match {
-      case Nil => (subst, Nil)
-      case _ => (subst, mkTypeErrors(leftovers, subst, root))
-    }
+  def visitVal(v: KindedAst.Val, infResult: InfResult, tenv0: TraitEnv, eqEnv0: EqualityEnv, root: KindedAst.Root)(implicit flix: Flix): (SubstitutionTree, List[TypeError]) = v match {
+    case KindedAst.Val(_, _, ann, _, tpe, _, loc) =>
+      val InfResult(infConstrs, infTpe, infEff) = infResult
+
+      // A val has no type parameters, so there are no rigid variables to carry in.
+      val renv = RigidityEnv.empty
+
+      // The limit on the variables of an effect equation is the default unless the val is annotated with `@MaxEffVars`.
+      val maxEffVars = ann.maxEffVars.getOrElse(CompilerConstants.MaxEffUnificationVars)
+
+      // A val has no syntax for an effect annotation, so it is implicitly pure (like a def with no effect annotation).
+      val (declaredTpeConstr, declaredEffConstr, declaredEffConstrDebug) = mkDeclaredConstraints(tpe, None, infTpe, infEff, loc)
+      val constrs = declaredTpeConstr :: declaredEffConstr :: infConstrs
+      val constrsWithDebug = declaredTpeConstr :: declaredEffConstrDebug :: infConstrs
+
+      solveWithDebugRetry(constrs, constrsWithDebug, SubstitutionTree.empty, maxEffVars, renv, tenv0, eqEnv0, root)
   }
 
   /**
@@ -91,57 +97,86 @@ object ConstraintSolverInterface {
       val tenv = expandTraitEnv(tenv0, tconstrs ++ tconstrs0)
       val eenv = expandEqualityEnv(eqEnv0, econstrs ++ econstrs0)
 
-      // We add extra constraints for the declared type and effect
-      val declaredTpeConstr = TypeConstraint.Equality(tpe, infTpe, Provenance.ExpectType(expected = tpe, actual = infTpe, loc))
-      val declaredEffConstr = eff match {
-        case Some(e) => TypeConstraint.Equality(e, infEff, Provenance.ExpectEffect(expected = e, actual = infEff, loc))
-        case None => {
-          // No effect annotation. The function is implicitly true.
-          // We use the source location immediately to the right of the return type
-          val tpos = moveRight(tpe.loc.end)
-          val loc1 = SourceLocation(true, tpe.loc.source, tpe.loc.end, tpos)
-          TypeConstraint.Equality(Type.Pure, infEff, Provenance.ExpectEffect(expected = Type.Pure, actual = infEff, loc1))
-        }
-      }
+      // We add extra constraints for the declared type and effect.
+      val (declaredTpeConstr, declaredEffConstr, declaredEffConstrDebug) = mkDeclaredConstraints(tpe, eff, infTpe, infEff, loc)
       val constrs = declaredTpeConstr :: declaredEffConstr :: infConstrs
+      val constrsWithDebug = declaredTpeConstr :: declaredEffConstrDebug :: infConstrs
 
       // Note: The solver applies the initial substitution to all the constraints.
       val initialTree = SubstitutionTree.shallow(initialSubst)
 
-      ///////////////////////////////////////////////////////////////////
-      //             This is where the stuff happens!                  //
-      // We resolve the constraints under the environments we created. //
-      ///////////////////////////////////////////////////////////////////
+      solveWithDebugRetry(constrs, constrsWithDebug, initialTree, maxEffVars, renv, tenv, eenv, root)
+  }
 
-      val (leftovers, subst) = ConstraintSolver2.solveAll(constrs, initialTree, maxEffVars)(RegionScope.Top, renv, tenv, eenv, flix)
-      leftovers match {
-        case Nil =>
-          // All constraints solved. Yay!
-          (subst, Nil)
-        case _ =>
-          // We have one or more type errors. We check whether we are in development or production mode.
-          flix.options.build match {
-            case Build.Production =>
-              // We are in production mode, so we have to return immediately with the *original* type error(s).
-              (subst, mkTypeErrors(leftovers, subst, root))
+  /**
+    * A [[KindedAst.Spec]] gives rise to two sets of constraints: `constrs` and `constrsWithDebug`.
+    * `constrsWithDebug` should be `constrs` with its effect signature widened to allow [[Type.Debug]].
+    * The [[Type.Debug]] effect enables print debugging and is implicitly allowed only when development mode is enabled.
+    * `constrs` are always solved first, and type errors are built from any unsolved constraints.
+    * If the constraints are fully solvable or the build is in production mode, this result is returned immediately.
+    * If the constraints are not fully solvable and the build is in development mode, `constrsWithDebug` is solved next.
+    * If those constraints are still not solvable, the original type errors are returned.
+    */
+  private def solveWithDebugRetry(constrs: List[TypeConstraint], constrsWithDebug: List[TypeConstraint], initialTree: SubstitutionTree, maxEffVars: Int, renv: RigidityEnv, tenv: TraitEnv, eenv: EqualityEnv, root: KindedAst.Root)(implicit flix: Flix): (SubstitutionTree, List[TypeError]) = {
+    val (leftovers, subst) = ConstraintSolver2.solveAll(constrs, initialTree, maxEffVars)(RegionScope.Top, renv, tenv, eenv, flix)
+    leftovers match {
+      case Nil =>
+        // All constraints solved. Yay!
+        (subst, Nil)
+      case _ =>
+        // We have one or more type errors. We check whether we are in development or production mode.
+        flix.options.build match {
+          case Build.Production =>
+            // We are in production mode, so we have to return immediately with the *original* type error(s).
+            (subst, mkTypeErrors(leftovers, subst, root))
 
-            case Build.Development =>
-              // Otherwise we have special logic for the [[Debug]] effect: We solve a new constraint system where [[Debug]] is allowed by the effect signature.
-              val declaredEffWithDebug = Type.mkUnion(eff.getOrElse(Type.Pure), Type.Debug, loc)
-              val declaredEffConstrWithDebug = TypeConstraint.Equality(declaredEffWithDebug, infEff, Provenance.ExpectEffect(expected = declaredEffWithDebug, actual = infEff, loc))
-              val constrsWithDebug = declaredTpeConstr :: declaredEffConstrWithDebug :: infConstrs
-              val (leftovers2, subst2) = ConstraintSolver2.solveAll(constrsWithDebug, initialTree, maxEffVars)(RegionScope.Top, renv, tenv, eenv, flix)
+          case Build.Development =>
+            // Otherwise we have special logic for the [[Debug]] effect: We solve a new constraint system where [[Debug]] is allowed by the effect signature.
+            val (leftovers2, subst2) = ConstraintSolver2.solveAll(constrsWithDebug, initialTree, maxEffVars)(RegionScope.Top, renv, tenv, eenv, flix)
 
-              leftovers2 match {
-                case Nil =>
-                  // Success -- We can type check with [[Debug]].
-                  (subst2, Nil)
-                case _ =>
-                  // Failure -- We report the *original* type error(s). We report the original errors to avoid spurious occurrences of the [[Debug]] effect.
-                  (subst, mkTypeErrors(leftovers, subst, root))
-              }
-          }
-      }
+            leftovers2 match {
+              case Nil =>
+                // Success -- We can type check with [[Debug]].
+                (subst2, Nil)
+              case _ =>
+                // Failure -- We report the *original* type error(s). We report the original errors to avoid spurious occurrences of the [[Debug]] effect.
+                (subst, mkTypeErrors(leftovers, subst, root))
+            }
+        }
+    }
+  }
+
+  /**
+    * Returns three type constraints `(declaredTpeConstr, declaredEffConstr, declaredEffConstrDebug)` such that:
+    * 1. `[declaredTpeConstr, declaredEffConstr]` is the set of constraints arising from the type/effect declaration,
+    * for use in production mode.
+    * 2. `[declaredTpeConstr, declaredEffConstrDebug]` is like 1, but with `declaredEffConstr` widened to include
+    * [[Type.Debug]], for use in development mode.
+    *
+    * See [[solveWithDebugRetry]].
+    */
+  private def mkDeclaredConstraints(declaredTpe: Type, declaredEff: Option[Type], infTpe: Type, infEff: Type, loc: SourceLocation): (TypeConstraint, TypeConstraint, TypeConstraint) = {
+    val tpeConstr = TypeConstraint.Equality(declaredTpe, infTpe, Provenance.ExpectType(expected = declaredTpe, actual = infTpe, loc))
+
+    val (eff, effLoc) = declaredEff match {
+      case Some(e) => (e, loc)
+      case None => (Type.Pure, rightOf(declaredTpe))
+    }
+    val effConstr = TypeConstraint.Equality(eff, infEff, Provenance.ExpectEffect(expected = eff, actual = infEff, effLoc))
+
+    val effWithDebug = Type.mkUnion(eff, Type.Debug, effLoc)
+    val effConstrDebug = TypeConstraint.Equality(effWithDebug, infEff, Provenance.ExpectEffect(expected = effWithDebug, actual = infEff, effLoc))
+
+    (tpeConstr, effConstr, effConstrDebug)
+  }
+
+  /**
+    * Returns a zero-width [[SourceLocation]] immediately to the right of `tpe`, used to point at an
+    * implicitly-[[Type.Pure]] effect that has no annotation syntax of its own to point at.
+    */
+  private def rightOf(tpe: Type): SourceLocation = {
+    val pos = moveRight(tpe.loc.end)
+    SourceLocation(true, tpe.loc.source, tpe.loc.end, pos)
   }
 
   /**

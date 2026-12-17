@@ -1,70 +1,49 @@
 mod TestChannel {
 
     use Assert.{assertEq, assertTrue, fail}
-    use Concurrent.Channel.Mpmc
-    use Concurrent.Channel.unsafeGetAndUnlock
-    use Concurrent.Channel.get
-    use Concurrent.Channel.mpmcAdmin
-    use Concurrent.Channel.newChannel
-    use Concurrent.Channel.put
-    use Concurrent.Channel.selectFrom
 
     @Test
-    def getPut01(): Unit \ Assert + IO =
-        let c = newChannel(1);
-        put(true, c);
-        assertTrue(get(c))
+    def sendRecv01(): Unit \ { Assert, Chan, NonDet } =
+        let (tx, rx) = Channel.buffered(1);
+        Channel.send(true, tx);
+        assertTrue(Channel.recv(rx))
 
     @Test
-    def getPut02(): Unit \ Assert + IO =
-        let c = newChannel(1);
-        put(123, c);
-        assertEq(expected = 123, get(c))
+    def sendRecv02(): Unit \ { Assert, Chan, NonDet } =
+        let (tx, rx) = Channel.buffered(1);
+        Channel.send(123, tx);
+        assertEq(expected = 123, Channel.recv(rx))
 
     @Test
-    def getPut03(): Unit \ Assert + IO =
-        let c = newChannel(1);
-        put("Hello World!", c);
-        assertEq(expected = "Hello World!", get(c))
+    def sendRecv03(): Unit \ { Assert, Chan, NonDet } =
+        let (tx, rx) = Channel.buffered(1);
+        Channel.send("Hello World!", tx);
+        assertEq(expected = "Hello World!", Channel.recv(rx))
 
     @Test
-    def select01(): Unit \ Assert + IO =
-        let c = newChannel(1);
-        put(2, c);
-        match selectFrom(mpmcAdmin(c) :: Nil, true) {
-            case (0, locks) =>
-                let i = unsafeGetAndUnlock(c, locks);
-                assertEq(expected = 2, i)
-            case _ => unreachable!()
+    def select01(): Unit \ { Assert, Chan, NonDet } =
+        let (tx, rx) = Channel.buffered(1);
+        Channel.send(2, tx);
+        select {
+            case i <- recv(rx) => assertEq(expected = 2, i)
         }
 
     @Test
-    def select02(): Unit \ Assert + IO =
-        let c = newChannel(1);
-        match selectFrom(mpmcAdmin(c) :: Nil, false) {
-            case (0, locks) =>
-                let _ = unsafeGetAndUnlock(c, locks);
-                fail("Should not have received from empty channel")
-            case (-1, _) =>
-                () // Success - no channels were ready
-            case _ => unreachable!()
+    def select02(): Unit \ { Assert, Chan, NonDet } =
+        let (_, rx): (Sender[Int32], Receiver[Int32]) = Channel.buffered(1);
+        select {
+            case _ <- recv(rx) => fail("Should not have received from empty channel")
+            case _             => () // Success - no channels were ready
         }
 
     @Test
-    def select03(): Unit \ Assert + IO =
-        let c1: Mpmc[Int32, Global] = newChannel(0);
-        let c2: Mpmc[String, _] = newChannel(10);
-
-        put("hey", c2);
-
-        match selectFrom(mpmcAdmin(c1) :: mpmcAdmin(c2) :: Nil, true) {
-            case (0, locks) =>
-                let _ = unsafeGetAndUnlock(c1, locks);
-                bug!("The channel should be empty")
-            case (1, locks) =>
-                let s = unsafeGetAndUnlock(c2, locks);
-                assertEq(expected = "hey", s)
-            case _ => unreachable!()
+    def select03(): Unit \ { Assert, Chan, NonDet } =
+        let (_, rx1): (Sender[Int32], Receiver[Int32]) = Channel.unbuffered();
+        let (tx2, rx2) = Channel.buffered(10);
+        Channel.send("hey", tx2);
+        select {
+            case _ <- recv(rx1) => fail("The channel should be empty")
+            case s <- recv(rx2) => assertEq(expected = "hey", s)
         }
 
 }

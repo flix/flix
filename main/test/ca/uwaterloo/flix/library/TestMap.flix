@@ -833,6 +833,90 @@ mod TestMap {
         assertEq(expected = Some((2, 2)), Map.findRight((k, v) -> k == v, Map#{1 => 1, 2 => 2}))
 
     /////////////////////////////////////////////////////////////////////////////
+    // findMapLeft                                                             //
+    /////////////////////////////////////////////////////////////////////////////
+    
+    @Test
+    def findMapLeft01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if (k == 1 and v == 'a') Some("1a") else None
+        };
+        let t:Map[Int32, Char] = Map.empty();
+        assertEq(expected = None, Map.findMapLeft(f, t));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if (k == 1 and v == 'a') Some("1a") else None
+        };
+        let t = Map.empty() |> Map.insert(1, 'a')
+                            |> Map.insert(2, 'b') |> Map.insert(3, 'c');
+        assertEq(expected = Some("1a"), Map.findMapLeft(f, t));
+        assertEq(expected = "1,a;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapLeft03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 3 and v == 'c') Some("3c") else None
+        };
+        let t = Map.empty() |> Map.insert(1, 'a')
+                            |> Map.insert(2, 'b') |> Map.insert(3, 'c');
+        assertEq(expected = Some("3c"), Map.findMapLeft(f, t));
+        assertEq(expected = "1,a;2,b;3,c;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // findMapRight                                                            //
+    /////////////////////////////////////////////////////////////////////////////
+    
+    @Test
+    def findMapRight01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 1 and v == 'a') Some("1a") else None
+        };
+        let t:Map[Int32, Char] = Map.empty();
+        assertEq(expected = None, Map.findMapRight(f, t));
+        assertEq(expected = "", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight02(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 1 and v == 'a') Some("1a") else None
+        };
+        let t = Map.empty() |> Map.insert(1, 'a')
+                            |> Map.insert(2, 'b') |> Map.insert(3, 'c');
+        assertEq(expected = Some("1a"), Map.findMapRight(f, t));
+        assertEq(expected = "3,c;2,b;1,a;", StringBuilder.toString(sb))
+    }
+
+    @Test
+    def findMapRight03(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            if(k == 3 and v == 'c') Some("3c") else None
+        };
+        let t = Map.empty() |> Map.insert(1, 'a')
+                            |> Map.insert(2, 'b') |> Map.insert(3, 'c');
+        assertEq(expected = Some("3c"), Map.findMapRight(f, t));
+        assertEq(expected = "3,c;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
     // filter                                                                  //
     /////////////////////////////////////////////////////////////////////////////
 

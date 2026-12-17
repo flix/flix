@@ -41,10 +41,10 @@ private[monomorph2] object MonomorphHelpers {
     */
   private[monomorph2] def lowerChannelType(tpe: Type): Type = tpe match {
     case Type.Apply(Type.Cst(TypeConstructor.Sender, loc), elm, _) =>
-      Type.Apply(Type.Apply(Symbols.Types.Concurrent.Channel.Mpmc, lowerChannelType(elm), loc), Type.Global, loc)
+      Type.Apply(Symbols.Types.Channel.Mpmc.Mpmc, lowerChannelType(elm), loc)
 
     case Type.Apply(Type.Cst(TypeConstructor.Receiver, loc), elm, _) =>
-      Type.Apply(Type.Apply(Symbols.Types.Concurrent.Channel.Mpmc, lowerChannelType(elm), loc), Type.Global, loc)
+      Type.Apply(Symbols.Types.Channel.Mpmc.Mpmc, lowerChannelType(elm), loc)
 
     case Type.Apply(t1, t2, loc) =>
       Type.Apply(lowerChannelType(t1), lowerChannelType(t2), loc)
