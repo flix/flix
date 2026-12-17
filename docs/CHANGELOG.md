@@ -4,7 +4,6 @@ Version 0.82.0:
 - Language: Added the `Read[r]` and `Write[r]` effects to track heap access. A region is no longer an effect (thanks Magnus!)
 - Library: Generalized `pushAll`, `putAll`, `addAll`, and similar functions to take any `ForEach` collection (thanks Magnus!)
 - Compiler: Fixed a few compilation bugs (thanks Magnus!)
-- Package Manager: Maven downloads now back off and retry when rate limited (thanks Ry!)
 
 Version 0.81.0:
 - Compiler: Improved performance of type inference and code generation (thanks Magnus!)
