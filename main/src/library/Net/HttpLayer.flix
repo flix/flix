@@ -83,25 +83,20 @@ pub mod Net.HttpLayer {
     ///
     def headersOf(headers: HttpHeaders): Map[String, List[String]] \ IO =
         let iter = headers.map().entrySet().iterator();
-        def loop(acc) =
-            if (iter.hasNext())
+        Map.unfoldWithIter(() ->
+            if (iter.hasNext()) {
                 let e = iter.next();
-                loop(Map.insert(e.getKey(), valuesOf(e.getValue()), acc))
-            else
-                acc;
-        loop(Map.empty())
+                Some((e.getKey(), valuesOf(e.getValue())))
+            } else
+                None
+        )
 
     ///
     /// Returns the given header `values` as a list, in the same order.
     ///
     def valuesOf(values: JList[String]): List[String] \ IO =
         let iter = values.iterator();
-        def loop(acc) =
-            if (iter.hasNext())
-                loop(iter.next() :: acc)
-            else
-                List.reverse(acc);
-        loop(Nil)
+        List.unfoldWithIter(() -> if (iter.hasNext()) Some(iter.next()) else None)
 
     ///
     /// Performs the actual HTTP request using the Java HTTP client.

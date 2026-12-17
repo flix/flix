@@ -211,12 +211,7 @@ mod Fs.FsLayer {
     pub def readLines(f: String): Result[IoError, List[String]] \ IO =
         try {
             let iter = Files.readAllLines(Paths.get(f)).iterator();
-            def loop(acc) =
-                if (iter.hasNext())
-                    loop(iter.next() :: acc)
-                else
-                    List.reverse(acc);
-            Ok(loop(Nil))
+            Ok(List.unfoldWithIter(() -> if (iter.hasNext()) Some(iter.next()) else None))
         } catch {
             case ex: InvalidPathException     => Err(IoError(ErrorKind.InvalidPath, ex.getMessage()))
             case ex: NoSuchFileException      => Err(IoError(ErrorKind.NotFound, ex.getMessage()))
