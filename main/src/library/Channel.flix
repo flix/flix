@@ -123,7 +123,7 @@ pub mod Channel {
 
         /// Returns the `MpmcAdmin` of `c`.
         @LoweringTargetChannel
-        pub def mpmcAdmin(c: Mpmc[a, Global]): MpmcAdmin = {
+        def mpmcAdmin(c: Mpmc[a, Global]): MpmcAdmin = {
             let Mpmc.Mpmc(admin, _) = c;
             admin
         }
@@ -177,7 +177,7 @@ pub mod Channel {
         /// receiving is syncronized.
         ///
         @LoweringTargetChannel
-        pub def newChannel(bufferSize: Int32): Mpmc[a, Global] \ IO = unsafe Write[Global] as IO {
+        def newChannel(bufferSize: Int32): Mpmc[a, Global] \ IO = unsafe Write[Global] as IO {
             if (bufferSize < 0)
                 bug!("bufferSize < 0")
             else {
@@ -204,7 +204,7 @@ pub mod Channel {
         /// Creates a new channel tuple (sender, receiver)
         ///
         @LoweringTargetChannel
-        pub def newChannelTuple(bufferSize: Int32): (Mpmc[a, Global], Mpmc[a, Global]) \ IO =
+        def newChannelTuple(bufferSize: Int32): (Mpmc[a, Global], Mpmc[a, Global]) \ IO =
             let c = newChannel(bufferSize);
             (c, c)
 
@@ -215,7 +215,7 @@ pub mod Channel {
         /// Implements the expression `c <- e`.
         ///
         @LoweringTargetChannel
-        pub def put(e: a, c: Mpmc[a, Global]): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
+        def put(e: a, c: Mpmc[a, Global]): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
             let Mpmc.Mpmc(admin, elementDeque) = c;
             let MpmcAdmin.MpmcAdmin(_, channelLock, unBuffered, _, size, _, rendezvous, _) = admin;
             lock(channelLock);
@@ -244,7 +244,7 @@ pub mod Channel {
         /// Implements to the expression `<- c`.
         ///
         @LoweringTargetChannel
-        pub def get(c: Mpmc[a, Global]): a \ IO =
+        def get(c: Mpmc[a, Global]): a \ IO =
             let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, _, _, _, _) = mpmcAdmin(c);
             lock(channelLock);
 
@@ -257,7 +257,7 @@ pub mod Channel {
         /// Assumes the channel to be non-empty.
         ///
         @LoweringTargetChannel
-        pub def unsafeGetAndUnlock(c: Mpmc[a, Global], locks: List[ReentrantLock]): a \ IO = unsafe { Read[Global], Write[Global] } as IO {
+        def unsafeGetAndUnlock(c: Mpmc[a, Global], locks: List[ReentrantLock]): a \ IO = unsafe { Read[Global], Write[Global] } as IO {
             let Mpmc.Mpmc(admin, elementDeque) = c;
             let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, size, _, _, _) = admin;
             lock(channelLock);
@@ -296,7 +296,7 @@ pub mod Channel {
         ///      In the non-blocking case, selectFrom unlocks all locks first
         ///
         @LoweringTargetChannel
-        pub def selectFrom(
+        def selectFrom(
             channels: List[MpmcAdmin],
             blocking: Bool
         ): (Int32, List[ReentrantLock]) \ IO =
