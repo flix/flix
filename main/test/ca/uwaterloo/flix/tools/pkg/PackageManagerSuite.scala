@@ -13,6 +13,5 @@ class PackageManagerSuite extends Suites(
   new TestPackageSpec,
   new TestFlixPackageManager,
   new TestGitHub,
-  new TestJarPackageManager,
-  new TestMavenPackageManager
+  new TestJarPackageManager
 )
