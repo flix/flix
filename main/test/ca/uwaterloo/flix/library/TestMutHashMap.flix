@@ -1908,6 +1908,22 @@ mod TestMutHashMap {
         assertEq(expected = "1=one, 2=two, 3=three", MutHashMap.joinWith((k, v) -> "${k}=${v}", ", ", m))
     }
 
+    @Test
+    def joinWith04(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            "${k}=${v}"
+        };
+        let m = MutHashMap.empty(rc);
+        MutHashMap.put(1, "one", m);
+        MutHashMap.put(2, "two", m);
+        MutHashMap.put(3, "three", m);
+        MutHashMap.put(4, "four", m);
+        assertEq(expected = "1=one, 2=two, 3=three, 4=four", MutHashMap.joinWith(f, ", ", m));
+        assertEq(expected = "1,one;2,two;3,three;4,four;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // Iterable instance                                                       //
     /////////////////////////////////////////////////////////////////////////////

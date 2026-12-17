@@ -309,7 +309,8 @@ pub mod MutHashSet {
     /// of each element in `s` according to `f` with `sep` inserted between each element.
     ///
     pub def joinWith(f: t -> String \ ef, sep: String, s: MutHashSet[t, r]): String \ { ef, Read[r] } =
-        let strs = foldRight((x, acc) -> f(x) :: acc, Nil, s);
+        let strsf = foldLeft((cont, x) -> {let e = f(x); ks -> cont(e :: ks)}, identity, s);
+        let strs = strsf(Nil);
         String.intercalate(sep, strs)
 
     ///
