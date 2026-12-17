@@ -38,4 +38,24 @@ mod Test.Dec.Val {
 
     pub val colorVal: Color = Color.Red
 
+    pub val closureVal: Int32 -> Int32 = x -> x + 1
+
+    pub val effClosureVal: Int32 -> Int32 \ IO = x -> x + 1
+
+    pub val recordVal: { x = Int32, y = String } = { x = 1, y = "hello" }
+
+    pub restrictable enum Variant[_] {
+        case A, B, C
+    }
+
+    pub val variantVal: Variant[<Variant.A>] = Variant.A
+
+    pub val datalogVal: #{ A(Int32) } = #{ A(1). }
+
+    pub val setVal: Set[Int32] = Set#{1, 2, 3}
+
+    pub val mapVal: Map[Int32, String] = Map#{1 => "a", 2 => "b"}
+
+    pub val vectorVal: Vector[Int32] = Vector#{1, 2, 3}
+
 }
