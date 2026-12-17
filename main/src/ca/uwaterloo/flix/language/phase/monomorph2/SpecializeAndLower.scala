@@ -1585,7 +1585,7 @@ private[monomorph2] object SpecializeAndLower {
     * The second parameter is `true` (blocking) when `default` is `None`, `false` otherwise.
     */
   private def mkChannelSelect(admins: MonoAst.Expr, default: Option[MonoAst.Expr], loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root): MonoAst.Expr = {
-    val locksType = Types.List.mkList(Types.Concurrent.ReentrantLock.ReentrantLock, loc)
+    val locksType = Types.List.mkList(Types.Concurrent.Channel.ReentrantLock, loc)
 
     val selectRetTpe = Type.mkTuple(List(Type.Int32, locksType), loc)
     val groundArrowTpe = Type.mkIoUncurriedArrow(Nel.of(admins.tpe, Type.Bool), selectRetTpe, loc)
@@ -1610,7 +1610,7 @@ private[monomorph2] object SpecializeAndLower {
     * }}}
     */
   private def mkChannelCases(rs: List[(Symbol.VarSym, MonoAst.Expr, MonoAst.Expr, Type)], channels: List[(Symbol.VarSym, MonoAst.Expr)], eff: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): List[MonoAst.MatchRule] = {
-    val locksTypeRaw = Types.List.mkList(Types.Concurrent.ReentrantLock.ReentrantLock, loc)
+    val locksTypeRaw = Types.List.mkList(Types.Concurrent.Channel.ReentrantLock, loc)
     val locksType = Specialize.rewriteEnumStructType(locksTypeRaw)
 
     ListOps.zip(rs, channels).zipWithIndex map {
@@ -1637,7 +1637,7 @@ private[monomorph2] object SpecializeAndLower {
   private def mkSelectDefaultCase(default: Option[MonoAst.Expr], loc: SourceLocation)(implicit tables: SpecializationTables): List[MonoAst.MatchRule] = {
     default match {
       case Some(defaultExp) =>
-        val locksType = Specialize.rewriteEnumStructType(Types.List.mkList(Types.Concurrent.ReentrantLock.ReentrantLock, loc))
+        val locksType = Specialize.rewriteEnumStructType(Types.List.mkList(Types.Concurrent.Channel.ReentrantLock, loc))
         val pat = mkTuplePattern(Nel(MonoAst.Pattern.Cst(Constant.Int32(-1), Type.Int32, loc), List(MonoAst.Pattern.Wild(locksType, loc))), loc)
         val defaultMatch = MonoAst.MatchRule(pat, None, defaultExp)
         List(defaultMatch)
