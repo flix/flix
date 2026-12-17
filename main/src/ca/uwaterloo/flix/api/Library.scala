@@ -46,7 +46,6 @@ object Library {
     */
   val StandardLibrary: List[(String, String)] = List(
     "Abort.flix" -> LocalResource.get("/src/library/Abort.flix"),
-    "Adaptor.flix" -> LocalResource.get("/src/library/Adaptor.flix"),
     "Applicative.flix" -> LocalResource.get("/src/library/Applicative.flix"),
     "Array.flix" -> LocalResource.get("/src/library/Array.flix"),
     "Assert.flix" -> LocalResource.get("/src/library/Assert.flix"),
