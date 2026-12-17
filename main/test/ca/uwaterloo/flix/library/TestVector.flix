@@ -1229,6 +1229,7 @@ mod TestVector {
     def zipWithA01(): Unit \ Assert =
         let v = Vector.zipWithA((x, y) -> if (x + y > 5) None else Some(x + y), Vector#{}, Vector#{});
         assertEq(expected = Some(Vector#{}), v)
+
     @Test
     def zipWithA02(): Unit \ Assert =
         let v = Vector.zipWithA((x, y) -> if (x + y > 5) None else Some(x + y), Vector#{1}, Vector#{});
@@ -1258,6 +1259,18 @@ mod TestVector {
     def zipWithA07(): Unit \ Assert =
         let v = Vector.zipWithA((x, y) -> (x + y) :: (x * y) :: Nil, Vector#{1, 2}, Vector#{3, 4});
         assertEq(expected = List#{Vector#{4, 6}, Vector#{4, 8}, Vector#{3, 6}, Vector#{3, 8}}, v)
+
+    @Test
+    def zipWithA08(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x, y) = {
+            StringBuilder.append("${x},${y};", sb);
+            Some(x + y)
+        };
+        let v = Vector.zipWithA(f, Vector#{1, 2, 3, 4}, Vector#{2, 3, 4, 5});
+        assertEq(expected = Some(Vector#{3, 5, 7, 9}), v);
+        assertEq(expected = "1,2;2,3;3,4;4,5;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // flatMap                                                                 //
@@ -2420,6 +2433,19 @@ mod TestVector {
         assertEq(expected = Vector#{4, 16, 7, 7}, a);
         assertEq(expected = Vector#{-3, -5, 1, 2, 1}, b)
 
+    @Test
+    def partition09(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            x `Int32.modulo` 2 == 0
+        };
+        let (a, b) = Vector.partition(f, Vector#{1, 2, 3, 4, 5, 6, 7});
+        assertEq(expected = Vector#{2, 4, 6}, a);
+        assertEq(expected = Vector#{1, 3, 5, 7}, b);
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // span                                                                    //
     /////////////////////////////////////////////////////////////////////////////
@@ -3473,6 +3499,19 @@ mod TestVector {
     def filterMap08(): Unit \ Assert =
         let v = Vector.filterMap(i -> if (i `Int32.remainder` 2 == 0) Some(i/2) else None, Vector#{0, 1, 2, 3, 4, 5, 10});
         assertEq(expected = Vector#{0, 1, 2, 5}, v)
+
+    @Test
+    def filterMap09(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x > 2) Some(ToString.toString(x)) else None
+        };
+        let a = Vector.filterMap(f, Vector#{0, 1, 2, 3, 4, 5, 10});
+        assertEq(expected = Vector#{"3", "4", "5", "10"}, a);
+        assertEq(expected = "0;1;2;3;4;5;10;", StringBuilder.toString(sb))
+    }
+
 
     /////////////////////////////////////////////////////////////////////////////
     // findMap                                                                 //

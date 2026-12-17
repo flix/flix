@@ -1470,6 +1470,18 @@ mod TestChain {
     @Test
     def zipWith06A(): Unit \ Assert = assertEq(expected = Identity.Identity(List.toChain(1 :: 3 :: 4 :: 4 :: 5 :: 7 :: 8 :: 9 :: Nil)), Chain.zipWithA((a, b) -> {if (b) a+1 else a} |> Identity.Identity, List.toChain(1 :: 2 :: 3 :: 4 :: 5 :: 6 :: 7 :: 8 :: Nil), List.toChain(false :: true :: true :: false :: false :: true :: true :: true :: Nil)))
 
+    @Test
+    def zipWithA07(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x, y) = {
+            StringBuilder.append("${x},${y};", sb);
+            Some(x + y)
+        };
+        let v = Chain.zipWithA(f, List.toChain(List#{1, 2, 3, 4}), List.toChain(List#{2, 3, 4, 5}));
+        assertEq(expected = Some(List.toChain(List#{3, 5, 7, 9})), v);
+        assertEq(expected = "1,2;2,3;3,4;4,5;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // unzip                                                                   //
     /////////////////////////////////////////////////////////////////////////////

@@ -711,6 +711,18 @@ mod TestNel {
     @Test
     def zipWithA04(): Unit \ Assert = assertEq(expected = Identity.Identity(Nel(2, 4 :: Nil)), Nel.zipWithA((x, y) -> Identity.Identity(x + y), Nel(1, 2 :: Nil), Nel(1, 2 :: Nil)))
 
+    @Test
+    def zipWithA05(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x, y) = {
+            StringBuilder.append("${x},${y};", sb);
+            Some(x + y)
+        };
+        let v = Nel.zipWithA(f, Nel(1, List#{2, 3, 4}), Nel(2, List#{3, 4, 5}));
+        assertEq(expected = Some(Nel(3, List#{5, 7, 9})), v);
+        assertEq(expected = "1,2;2,3;3,4;4,5;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // toList                                                                  //
     /////////////////////////////////////////////////////////////////////////////

@@ -375,7 +375,7 @@ pub mod RedBlackTree {
     /// Returns `false` if `t` is the empty tree.
     ///
     pub def exists(f: (k, v) -> Bool \ ef, t: RedBlackTree[k, v]): Bool \ ef = match t {
-        case Node(_, a, k, v, b) => if (f(k, v)) true else exists(f, a) or exists(f, b)
+        case Node(_, a, k, v, b) => exists(f, a) or f(k, v) or exists(f, b)
         case _                   => false
     }
 
@@ -433,7 +433,7 @@ pub mod RedBlackTree {
     /// Returns `true` if `t` is the empty tree.
     ///
     pub def forAll(f: (k, v) -> Bool \ ef, t: RedBlackTree[k, v]): Bool \ ef = match t {
-        case Node(_, a, k, v, b) => if (f(k, v)) forAll(f, a) and forAll(f, b) else false
+        case Node(_, a, k, v, b) => forAll(f, a) and f(k, v) and forAll(f, b)
         case _                   => true
     }
 

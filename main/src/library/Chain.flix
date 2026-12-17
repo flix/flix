@@ -731,7 +731,10 @@ pub mod Chain {
         use Functor.{<$>};
         use Applicative.{<*>, point};
         def loop(v1, v2, k) = match (v1, v2) {
-            case (ViewLeft.SomeLeft(x, c1), ViewLeft.SomeLeft(y, c2)) => loop(viewLeft(c1), viewLeft(c2), ks -> k(cons <$> f(x, y) <*> ks))
+            case (ViewLeft.SomeLeft(x, c1), ViewLeft.SomeLeft(y, c2)) => { 
+                let ans = f(x, y);
+                loop(viewLeft(c1), viewLeft(c2), ks -> k(cons <$> ans <*> ks))
+            }
             case (_, _)                                               => k(point(empty()))
         };
         loop(viewLeft(xs), viewLeft(ys), x -> x)

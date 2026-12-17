@@ -530,6 +530,18 @@ mod TestNec {
     @Test
     def map03(): Unit \ Assert = assertEq(expected = necOf3(2, 3, 4), Nec.map(x -> x + 1, necOf3(1, 2, 3)))
 
+    @Test
+    def map04(): Unit \ Assert =  region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            ToString.toString(x)
+        };
+        let a = Nec.map(f, necOf5(1, 2, 3, 4, 5));
+        assertEq(expected = necOf5("1", "2", "3", "4", "5"), a);
+        assertEq(expected = "1;2;3;4;5;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // mapWithIndex                                                            //
     /////////////////////////////////////////////////////////////////////////////
@@ -542,6 +554,18 @@ mod TestNec {
 
     @Test
     def mapWithIndex03(): Unit \ Assert = assertEq(expected = necOf3(0, 1, 2), Nec.mapWithIndex((i, _) -> i, necOf3(21, 42, 84)))
+
+    @Test
+    def mapWithIndex04(): Unit \ Assert =  region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(i, x) = {
+            StringBuilder.append("${i},${x};", sb);
+            ToString.toString(i + x)
+        };
+        let a = Nec.mapWithIndex(f, necOf5(1, 2, 3, 4, 5));
+        assertEq(expected = necOf5("1", "3", "5", "7", "9"), a);
+        assertEq(expected = "0,1;1,2;2,3;3,4;4,5;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // ap                                                                      //
@@ -561,6 +585,22 @@ mod TestNec {
 
     @Test
     def ap05(): Unit \ Assert = assertEq(expected = necOf8(1, 5, 9, 17, 0, 8, 16, 32), Nec.ap(necOf2((x -> x+1), (x -> x*2)), necOf4(0, 4, 8, 16)))
+
+    @Test
+    def ap06(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f1(x) = {
+            StringBuilder.append("f1_${x};", sb);
+            x + 1
+        };
+        def f2(x) = {
+            StringBuilder.append("f2_${x};", sb);
+            x * 2
+        };
+        let n = Nec.ap(necOf2(f1, f2), necOf4(1, 2, 3, 4));
+        assertEq(expected = necOf8(2, 3, 4, 5, 2, 4, 6, 8), n);
+        assertEq(expected = "f1_1;f1_2;f1_3;f1_4;f2_1;f2_2;f2_3;f2_4;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // flatMap                                                                 //
@@ -583,6 +623,18 @@ mod TestNec {
 
     @Test
     def flatMap06(): Unit \ Assert = assertEq(expected = necOf6(1, 2, 3, 4, 5, 6), Nec.flatMap(x -> necOf2(x, (x+1)), necOf3(1, 3, 5)))
+
+    @Test
+    def flatMap07(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            necOf2(x, x + 1)
+        };
+        let n = Nec.flatMap(f, necOf4(1, 2, 3, 4));
+        assertEq(expected = necOf8(1, 2, 2, 3, 3, 4, 4, 5), n);
+        assertEq(expected = "1;2;3;4;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // reverse                                                                 //
@@ -1088,6 +1140,18 @@ mod TestNec {
 
     @Test
     def zipWithA04(): Unit \ Assert = assertEq(expected = Identity.Identity(necOf2(2, 4)), Nec.zipWithA((x, y) -> Identity.Identity(x + y), necOf2(1, 2), necOf2(1, 2)))
+
+    @Test
+    def zipWithA05(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x, y) = {
+            StringBuilder.append("${x},${y};", sb);
+            Some(x + y)
+        };
+        let v = Nec.zipWithA(f, necOf4(1, 2, 3, 4), necOf4(2, 3, 4, 5));
+        assertEq(expected = Some(necOf4(3, 5, 7, 9)), v);
+        assertEq(expected = "1,2;2,3;3,4;4,5;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // mapAccumLeft                                                            //

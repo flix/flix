@@ -877,6 +877,17 @@ mod TestSet {
     def exists11(): Unit \ Assert =
         assertTrue(Set.exists(x -> x `Int32.remainder` 8 == 7, Set#{11, -1, -14, -2, 84, 111, 38}))
 
+    @Test
+    def exists12(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            x == 7
+        };
+        assertTrue(Set.exists(f, Set#{1, 2, 3, 4, 5, 6, 7}));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // forAll                                                                  //
     /////////////////////////////////////////////////////////////////////////////
@@ -924,6 +935,17 @@ mod TestSet {
     @Test
     def forAll11(): Unit \ Assert =
         assertTrue(Set.forAll(x -> x `Int32.remainder` 8 == 7, Set#{7, 15, 23, 119, 111}))
+
+    @Test
+    def forAll12(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            x > 0
+        };
+        assertTrue(Set.forAll(f, Set#{1, 2, 3, 4, 5, 6, 7}));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // union                                                                   //
