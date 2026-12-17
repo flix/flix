@@ -461,6 +461,22 @@ class TestPatMatch extends AnyFunSuite with TestUtils {
     expectError[PatMatchError.NonExhaustiveMatch](result)
   }
 
+  test("Context.Val.01") {
+    val input =
+      """
+        |enum E {
+        |    case E1
+        |    case E2
+        |}
+        |
+        |pub val v: Int32 = match E.E1 {
+        |    case E.E1 => 1
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[PatMatchError.NonExhaustiveMatch](result)
+  }
+
   // --- G. Redundant Pattern Tests ---
 
   test("Redundant.Wildcard.01") {

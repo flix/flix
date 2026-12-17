@@ -51,8 +51,9 @@ object Stratifier {
     val ds = ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
     val is = ParOps.parMapValueList(root.instances)(visitInstance)
     val ts = ParOps.parMapValues(root.traits)(visitTrait)
+    val vs = ParOps.parMapValues(root.vals)(visitVal)
 
-    (root.copy(defs = ds, instances = is, traits = ts), sctx.errors.asScala.toList)
+    (root.copy(defs = ds, instances = is, traits = ts, vals = vs), sctx.errors.asScala.toList)
   }
 
   /**
@@ -85,6 +86,14 @@ object Stratifier {
   private def visitDef(def0: Def)(implicit g: LabelledPrecedenceGraph, sctx: SharedContext, root: Root, flix: Flix): Def = {
     val e = visitExp(def0.exp)
     def0.copy(exp = e)
+  }
+
+  /**
+    * Performs stratification of the given val `val0`.
+    */
+  private def visitVal(val0: Val)(implicit g: LabelledPrecedenceGraph, sctx: SharedContext, root: Root, flix: Flix): Val = {
+    val e = visitExp(val0.exp)
+    val0.copy(exp = e)
   }
 
   /**

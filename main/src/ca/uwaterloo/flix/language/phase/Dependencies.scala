@@ -36,6 +36,7 @@ object Dependencies {
     val structs = changeSet.updateStaleValues(root.structs, oldRoot.structs)(ParOps.parMapValues(_)(visitStruct))
     val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(ParOps.parMapValues(_)(visitTrait))
     val typeAliases = changeSet.updateStaleValues(root.typeAliases, oldRoot.typeAliases)(ParOps.parMapValues(_)(visitTypeAlias))
+    val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(ParOps.parMapValues(_)(visitVal))
 
     // The edges recorded above come only from the entries that were revisited. The fresh entries
     // were not revisited, and their edges are still valid: keep them from the old graph. An edge
@@ -58,7 +59,8 @@ object Dependencies {
       instances = instances,
       structs = structs,
       traits = traits,
-      typeAliases = typeAliases
+      typeAliases = typeAliases,
+      vals = vals
     ), ())
   }
 
@@ -74,6 +76,12 @@ object Dependencies {
     visitExp(defn.exp)
     visitSpec(defn.spec)
     defn
+  }
+
+  private def visitVal(vl: TypedAst.Val)(implicit sctx: SharedContext): TypedAst.Val = {
+    visitExp(vl.exp)
+    visitType(vl.tpe)
+    vl
   }
 
   private def visitEff(eff: TypedAst.Effect)(implicit sctx: SharedContext): TypedAst.Effect = {

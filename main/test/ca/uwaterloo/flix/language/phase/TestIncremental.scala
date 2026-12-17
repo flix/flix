@@ -28,6 +28,8 @@ class TestIncremental extends AnyFunSuite with BeforeAndAfter with TestUtils {
   private val FileG = Path.of("FileG.flix")
   private val FileH = Path.of("FileH.flix")
   private val FileJ = Path.of("FileJ.flix")
+  private val FileK = Path.of("FileK.flix")
+  private val FileL = Path.of("FileL.flix")
 
   // A new Flix instance is created and initialized with some source code for each test.
   private var flix: Flix = _
@@ -365,6 +367,22 @@ class TestIncremental extends AnyFunSuite with BeforeAndAfter with TestUtils {
     assert(errors.isEmpty)
     val dg = optRoot.get.dependencyGraph
     assert(dg.dirty(SourceName.PathName(FileA)).contains(SourceName.PathName(FileB)))
+  }
+
+  test("Incremental.DependencyGraph.ValBody") {
+    // A val's own body must be visited, so that a change to a def it uses recompiles the val's source.
+    flix.addSource(FileK,
+      s"""
+         |pub def g(): Int32 = 1
+         |""".stripMargin, sctx)
+    flix.addSource(FileL,
+      s"""
+         |pub val v: Int32 = g()
+         |""".stripMargin, sctx)
+    val (optRoot, errors) = flix.check()
+    assert(errors.isEmpty)
+    val dg = optRoot.get.dependencyGraph
+    assert(dg.dirty(SourceName.PathName(FileK)).contains(SourceName.PathName(FileL)))
   }
 
   test("Incremental.RemSource.AfterUnchangedCheck") {

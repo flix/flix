@@ -326,4 +326,15 @@ class TestStratifier extends AnyFunSuite with TestUtils {
     expectError[StratificationError](result)
   }
 
+  test("Stratification.Val.01") {
+    val input =
+      """
+        |pub val v: #{A(String), X(String)} = #{
+        |  A((c: String)) :- X(c), not A(c).
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[StratificationError](result)
+  }
+
 }
