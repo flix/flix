@@ -40,7 +40,6 @@ object ConstraintSolverInterface {
     */
   def visitVal(v: KindedAst.Val, infResult: InfResult, tenv0: TraitEnv, eqEnv0: EqualityEnv, root: KindedAst.Root)(implicit flix: Flix): (SubstitutionTree, List[TypeError]) = v match {
     case KindedAst.Val(_, _, ann, _, tpe, _, loc) =>
-
       val InfResult(infConstrs, infTpe, infEff) = infResult
 
       // A val has no type parameters, so there are no rigid variables to carry in.
