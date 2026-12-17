@@ -78,10 +78,7 @@ private[monomorph2] object Symbols {
       object Channel {
         lazy val Mpmc: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.Channel.Mpmc")
         lazy val MpmcAdmin: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.Channel.MpmcAdmin")
-      }
-
-      object ReentrantLock {
-        lazy val ReentrantLock: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.ReentrantLock")
+        lazy val ReentrantLock: Symbol.EnumSym = Symbol.mkEnumSym("Concurrent.Channel.ReentrantLock")
       }
     }
 
@@ -124,10 +121,7 @@ private[monomorph2] object Symbols {
       object Channel {
         lazy val Mpmc: Type = Type.Cst(TypeConstructor.Enum(Enums.Concurrent.Channel.Mpmc, Kind.Star ->: Kind.Region ->: Kind.Star), SourceLocation.Unknown)
         lazy val MpmcAdmin: Type = Type.mkEnum(Enums.Concurrent.Channel.MpmcAdmin, Nil, SourceLocation.Unknown)
-      }
-
-      object ReentrantLock {
-        lazy val ReentrantLock: Type = Type.mkEnum(Enums.Concurrent.ReentrantLock.ReentrantLock, Nil, SourceLocation.Unknown)
+        lazy val ReentrantLock: Type = Type.mkEnum(Enums.Concurrent.Channel.ReentrantLock, Nil, SourceLocation.Unknown)
       }
     }
 

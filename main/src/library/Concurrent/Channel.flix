@@ -15,11 +15,7 @@ pub mod Concurrent.Channel {
     import dev.flix.runtime.Host
     import java.util.concurrent.CyclicBarrier
     import java.util.concurrent.locks.Condition
-
-    use Concurrent.ReentrantLock.lock
-    use Concurrent.ReentrantLock
-    use Concurrent.ReentrantLock.newLock
-    use Concurrent.ReentrantLock.newCondition
+    import java.util.concurrent.locks.{ReentrantLock => JReentrantLock}
 
     ///
     /// Type of multiple-producer, multiple-consumer (mpmc) channels.
@@ -124,6 +120,11 @@ pub mod Concurrent.Channel {
         CyclicBarrier, // rendezvous
         Condition // waitingPutters
     )
+
+    ///
+    /// Type of reentrant mutual exclusion locks.
+    ///
+    enum ReentrantLock(JReentrantLock)
 
     ///
     /// Creates a new channel. A runtime error occurs if `bufferSize` is
@@ -458,16 +459,32 @@ pub mod Concurrent.Channel {
     // ------------- Helper Methods --------------------------------------------
 
     ///
-    /// Unsafe wrapper for `Concurrent.ReentrantLock.unlock(l)` that handles
-    /// `Err` with `bug!`.
+    /// Returns a fresh lock with the fairness policy `fair`.
+    ///
+    def newLock(fair: Bool): ReentrantLock \ IO =
+        ReentrantLock.ReentrantLock(new JReentrantLock(fair))
+
+    ///
+    /// Returns a fresh condition bound to `l`.
+    ///
+    def newCondition(l: ReentrantLock): Condition \ IO =
+        let ReentrantLock.ReentrantLock(jl) = l;
+        jl.newCondition()
+
+    ///
+    /// Acquires `l`, blocking until it is available.
+    ///
+    def lock(l: ReentrantLock): Unit \ IO =
+        let ReentrantLock.ReentrantLock(jl) = l;
+        jl.lock()
+
+    ///
+    /// Releases `l`.
+    ///
     /// The lock is expected to be held.
     ///
     def unlock(l: ReentrantLock): Unit \ IO =
-        match Concurrent.ReentrantLock.unlock(l) {
-            case Ok(_) => ()
-            case Err(_) =>
-                // Error: unlock without holding the lock
-                bug!("Implementation error: lock not held")
-        }
+        let ReentrantLock.ReentrantLock(jl) = l;
+        jl.unlock()
 
 }
