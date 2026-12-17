@@ -34,6 +34,9 @@ object MavenPackageManager {
 
     val depStrings = manifests.flatMap(manifest => getMavenDependencyStrings(manifest))
 
+    // Do not initialize coursier if there is nothing to resolve.
+    if (depStrings.isEmpty) return Ok(Nil)
+
     val libPath = Bootstrap.getLibraryDirectory(path).resolve(DirName)
     val cacheString = libPath.toString
     Files.createDirectories(Paths.get(cacheString))
