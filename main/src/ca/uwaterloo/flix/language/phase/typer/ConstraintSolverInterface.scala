@@ -103,10 +103,13 @@ object ConstraintSolverInterface {
   }
 
   /**
-    * Solves `constrs` and, if anything is left over, reports type errors -- unless we're in
-    * development mode, in which case we first retry once with `constrsWithDebug` (which should be
-    * `constrs` with the declared effect widened to allow [[Type.Debug]]), falling back to the
-    * *original* errors from `constrs` if that retry doesn't fully solve either.
+    * A [[KindedAst.Spec]] gives rise to two sets of constraints: `constrs` and `constrsWithDebug`.
+    * `constrsWithDebug` should be `constrs` with its effect signature widened to allow [[Type.Debug]].
+    * The [[Type.Debug]] effect enables print debugging and is implicitly allowed only when development mode is enabled.
+    * `constrs` are always solved first, and type errors are built from any unsolved constraints.
+    * If the constraints are fully solvable or the build is in production mode, this result is returned immediately.
+    * If the constraints are not fully solvable and the build is in development mode, `constrsWithDebug` is solved next.
+    * If those constraints are still not solvable, the original type errors are returned.
     */
   private def solveWithDebugRetry(constrs: List[TypeConstraint], constrsWithDebug: List[TypeConstraint], initialTree: SubstitutionTree, maxEffVars: Int, renv: RigidityEnv, tenv: TraitEnv, eenv: EqualityEnv, root: KindedAst.Root)(implicit flix: Flix): (SubstitutionTree, List[TypeError]) = {
     val (leftovers, subst) = ConstraintSolver2.solveAll(constrs, initialTree, maxEffVars)(RegionScope.Top, renv, tenv, eenv, flix)
@@ -138,13 +141,13 @@ object ConstraintSolverInterface {
   }
 
   /**
-    * Builds the "declared type" and "declared effect" constraints -- ordinary and [[Type.Debug]]-widened --
-    * for a declaration with return type `declaredTpe`, optional declared effect `declaredEff`, against the
-    * inferred type `infTpe` and effect `infEff`. Returns `(declaredTpeConstr, declaredEffConstr, declaredEffConstrDebug)`.
+    * Returns three type constraints `(declaredTpeConstr, declaredEffConstr, declaredEffConstrDebug)` such that:
+    * 1. `[declaredTpeConstr, declaredEffConstr]` is the set of constraints arising from the type/effect declaration,
+    * for use in production mode.
+    * 2. `[declaredTpeConstr, declaredEffConstrDebug]` is like 1, but with `declaredEffConstr` widened to include
+    * [[Type.Debug]], for use in development mode.
     *
-    * If `declaredEff` is `None` (no annotation), the effect is implicitly [[Type.Pure]], and the
-    * constraint's location points immediately to the right of `declaredTpe` (there is no effect
-    * annotation syntax to point at).
+    * See [[solveWithDebugRetry]].
     */
   private def mkDeclaredConstraints(declaredTpe: Type, declaredEff: Option[Type], infTpe: Type, infEff: Type, loc: SourceLocation): (TypeConstraint, TypeConstraint, TypeConstraint) = {
     val tpeConstr = TypeConstraint.Equality(declaredTpe, infTpe, Provenance.ExpectType(expected = declaredTpe, actual = infTpe, loc))
