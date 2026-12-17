@@ -60,7 +60,7 @@ pub mod Channel {
         import dev.flix.runtime.Host
         import java.util.concurrent.CyclicBarrier
         import java.util.concurrent.locks.Condition
-        import java.util.concurrent.locks.{ReentrantLock => JReentrantLock}
+        import java.util.concurrent.locks.ReentrantLock
 
         ///
         /// Type of multiple-producer, multiple-consumer (mpmc) channels.
@@ -71,12 +71,9 @@ pub mod Channel {
         ///       queue.
         /// )
         ///
-        /// The region type parameter is here to avoid losing type constraints in
-        /// Monomorpher/Lowering. `Mpmc[t, Global]` should always be used.
-        ///
         /// -- Conditions and Signalling --
         /// When a channel needs to notify threads about available space or elements
-        /// then every relevant thread is signalled. This means the if multiple
+        /// then every relevant thread is signalled. This means that if multiple
         /// threads are waiting to retrieve an element and an element arrives they
         /// all get woken up and most of them will again wait on a new element.
         ///
@@ -94,7 +91,7 @@ pub mod Channel {
         /// channel has a lock that needs to be held to operate on
         /// `elementDeque`, `size`, `waitingGetters` and `waitingPutters`. The
         /// `waitingPutters` condition is tied to the channel lock while the
-        /// conditions in `waitingPutters` comes from locks created by the get
+        /// conditions in `waitingGetters` come from locks created by the get
         /// function or the select function.
         ///
         /// -- Difference between buffered and unbuffered channels --
@@ -113,47 +110,40 @@ pub mod Channel {
         /// -- Mpmc / MpmcAdmin split --
         /// The select function must work on heterogeneous channel collections,
         /// which cannot happen without existential types. This means that the
-        /// non-polymorphic aspects relevant to select is split into its own
+        /// non-polymorphic aspects relevant to select are split into their own
         /// structure on which select can operate.
         ///
-        enum Mpmc[a: Type, _r: Region](
+        enum Mpmc[a](
             MpmcAdmin, // admin
             MutDeque[a, Global] // elementDeque
         )
-
-        /// Returns the `MpmcAdmin` of `c`.
-        @LoweringTargetChannel
-        def mpmcAdmin(c: Mpmc[a, Global]): MpmcAdmin = {
-            let Mpmc.Mpmc(admin, _) = c;
-            admin
-        }
 
         ///
         /// MpmcAdmin holds administrative information on the channel.
         ///
         /// The tuple corresponds to (
-        ///   `id` - an unique id used to order the locking of sets of channels.
+        ///   `id` - a unique id used to order the locking of sets of channels.
         ///       This avoids deadlocks.
-        ///   `channelLock` - the lock that guards usage of `elementDeque`,
+        ///   `channelLock` - the lock that guards usage of `elementDeque`, `size`,
         ///       `waitingGetters` and `waitingPutters`.
         ///   `unBuffered` - If the channel is unbuffered then an insertion must
         ///       wait for a retrieval before continuing. A channel with a buffer
         ///       size of zero means that `unBuffered` is true and `maxSize`
         ///       is one. In every other case `unBuffered` is false and
         ///       `maxSize` corresponds to the buffer size.
-        ///   `size` - the current number of elements in the channel. This is
-        ///       here to support select on the non-polymorphic admin values.
         ///   `maxSize` - the maximum number of elements allowed in
         ///       `elementDeque`. This is strictly positive.
+        ///   `size` - the current number of elements in the channel. This is
+        ///       here to support select on the non-polymorphic admin values.
         ///   `waitingGetters` - a set of conditions that are waiting for an
         ///       element. This set is notified and cleared after each new element.
         ///       An available element is not guaranteed when notified.
         ///   `rendezvous` - a cyclic barrier used to implement synchronous
         ///       rendezvous between putter and getter (only used for unbuffered
         ///       channels).
-        ///   `waitingPutters` - a condition that is waiting for an element.
-        ///       The condition is notified after each new element. Available space
-        ///       is not guaranteed when notified.
+        ///   `waitingPutters` - a condition that is waiting for available space.
+        ///       The condition is notified after each removed element. Available
+        ///       space is not guaranteed when notified.
         /// )
         enum MpmcAdmin(
             Int64, // id
@@ -167,33 +157,37 @@ pub mod Channel {
         )
 
         ///
-        /// Type of reentrant mutual exclusion locks.
+        /// Returns the `MpmcAdmin` of `c`.
         ///
-        enum ReentrantLock(JReentrantLock)
+        @LoweringTargetChannel
+        def mpmcAdmin(c: Mpmc[a]): MpmcAdmin = {
+            let Mpmc.Mpmc(admin, _) = c;
+            admin
+        }
 
         ///
         /// Creates a new channel. A runtime error occurs if `bufferSize` is
         /// negative. A channel with `bufferSize` zero means that sending and
-        /// receiving is syncronized.
+        /// receiving is synchronized.
         ///
         @LoweringTargetChannel
-        def newChannel(bufferSize: Int32): Mpmc[a, Global] \ IO = unsafe Write[Global] as IO {
+        def newChannel(bufferSize: Int32): Mpmc[a] \ IO = unsafe Write[Global] as IO {
             if (bufferSize < 0)
                 bug!("bufferSize < 0")
             else {
                 let unBuffered = bufferSize == 0;
-                let reentrantLock = newLock(fairness());
+                let channelLock = new ReentrantLock();
                 let size = Ref.fresh(Global, 0);
                 Mpmc.Mpmc(
                     MpmcAdmin.MpmcAdmin(
                         Host.newId(),
-                        reentrantLock,
+                        channelLock,
                         unBuffered,
                         if (unBuffered) 1 else bufferSize,
                         size,
                         MutList.empty(Global),
                         new CyclicBarrier(2),
-                        newCondition(reentrantLock)
+                        channelLock.newCondition()
                     ),
                     MutDeque.empty(Global)
                 )
@@ -201,10 +195,10 @@ pub mod Channel {
         }
 
         ///
-        /// Creates a new channel tuple (sender, receiver)
+        /// Creates a new channel tuple (sender, receiver).
         ///
         @LoweringTargetChannel
-        def newChannelTuple(bufferSize: Int32): (Mpmc[a, Global], Mpmc[a, Global]) \ IO =
+        def newChannelTuple(bufferSize: Int32): (Mpmc[a], Mpmc[a]) \ IO =
             let c = newChannel(bufferSize);
             (c, c)
 
@@ -212,13 +206,13 @@ pub mod Channel {
         /// Sends the element `e` on the channel `c`. This is blocking if the
         /// channel is full or unbuffered.
         ///
-        /// Implements the expression `c <- e`.
+        /// Implements `Channel.send`.
         ///
         @LoweringTargetChannel
-        def put(e: a, c: Mpmc[a, Global]): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
+        def put(e: a, c: Mpmc[a]): Unit \ IO = unsafe { Read[Global], Write[Global] } as IO {
             let Mpmc.Mpmc(admin, elementDeque) = c;
             let MpmcAdmin.MpmcAdmin(_, channelLock, unBuffered, _, size, _, rendezvous, _) = admin;
-            lock(channelLock);
+            channelLock.lock();
 
             // Block until the channel is not full
             awaitAvailableSpace(admin);
@@ -230,7 +224,7 @@ pub mod Channel {
             // Signal the waiting getters that an element has arrived
             signalGetters(admin);
 
-            unlock(channelLock);
+            channelLock.unlock();
 
             // If the channel is unbuffered, wait for the element to be handed off
             // before continuing.
@@ -241,12 +235,12 @@ pub mod Channel {
         /// Retrieves an element from the channel `c`. This is blocking if the
         /// channel is empty.
         ///
-        /// Implements to the expression `<- c`.
+        /// Implements `Channel.recv`.
         ///
         @LoweringTargetChannel
-        def get(c: Mpmc[a, Global]): a \ IO =
+        def get(c: Mpmc[a]): a \ IO =
             let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, _, _, _, _) = mpmcAdmin(c);
-            lock(channelLock);
+            channelLock.lock();
 
             // Get the next available element
             getHelper(c)
@@ -257,10 +251,10 @@ pub mod Channel {
         /// Assumes the channel to be non-empty.
         ///
         @LoweringTargetChannel
-        def unsafeGetAndUnlock(c: Mpmc[a, Global], locks: List[ReentrantLock]): a \ IO = unsafe { Read[Global], Write[Global] } as IO {
+        def unsafeGetAndUnlock(c: Mpmc[a], locks: List[ReentrantLock]): a \ IO = unsafe { Read[Global], Write[Global] } as IO {
             let Mpmc.Mpmc(admin, elementDeque) = c;
             let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, size, _, _, _) = admin;
-            lock(channelLock);
+            channelLock.lock();
 
             // Gets an element from the channel c which must be non-empty
             // and update the size.
@@ -269,11 +263,11 @@ pub mod Channel {
             let value = match optionalElement {
                 case None =>
                     // The compiler should only use `unsafeGetAndUnlock` based on the
-                    // guaranteed output of `select`, so this should never happen.
-                    bug!("assertiveGet could not retrieve channel element")
+                    // guaranteed output of `selectFrom`, so this should never happen.
+                    bug!("unsafeGetAndUnlock could not retrieve channel element")
 
                 case Some(element) =>
-                    // Signal waiting setters that the channel has space
+                    // Signal waiting putters that the channel has space
                     Ref.put(Ref.get(size) - 1, size);
                     onGetComplete(admin);
                     // channelLock is now unlocked
@@ -281,19 +275,19 @@ pub mod Channel {
             };
 
             // Unlock all the locks
-            List.forEach(unlock, locks);
+            List.forEach(l -> l.unlock(), locks);
 
             value
         }
 
         ///
-        /// Returns the index of the first channel that has an element in the array
-        /// along with a set of locks to be unlocked after retrieval.
-        /// Returns `(-1, _)` if no channels have elements and `blocking == false`,
+        /// Returns the index of the first channel in `channels` that has an element
+        /// along with a list of locks to be unlocked after retrieval.
+        /// Returns `(-1, Nil)` if no channels have elements and `blocking == false`,
         /// otherwise this blocks.
-        /// OBS: In the blocking case, caller Must call `unlockLocks` on the
-        ///      returned list of locks post call.
-        ///      In the non-blocking case, selectFrom unlocks all locks first
+        ///
+        /// If an index is returned then the returned locks are held, and the caller
+        /// must pass them to `unsafeGetAndUnlock`. Otherwise no locks are held.
         ///
         @LoweringTargetChannel
         def selectFrom(
@@ -303,19 +297,14 @@ pub mod Channel {
             // Create a new lock and condition for this select. The condition is
             // potentially put into the waiting getters of the channels if a
             // default isn't defined.
-            let selectLock = newLock(fairness());
-            let selectCondition = newCondition(selectLock);
+            let selectLock = new ReentrantLock();
+            let selectCondition = selectLock.newCondition();
 
             // Sort locks to avoid deadlocks
             let sortedLocks = channels
                 |> List.sortBy(match MpmcAdmin.MpmcAdmin(id, _, _, _, _, _, _, _) -> id)
                 |> List.map(match MpmcAdmin.MpmcAdmin(_, rlock, _, _, _, _, _, _) -> rlock);
             selectHelper(channels, blocking, sortedLocks, selectLock, selectCondition)
-
-        ///
-        /// The fairness policy of the locks.
-        ///
-        def fairness(): Bool = false
 
         ///
         /// Wait for the channel to have available space.
@@ -340,7 +329,7 @@ pub mod Channel {
         ///
         /// The channel lock is expected to be held, and will be unlocked on return.
         ///
-        def getHelper(c: Mpmc[a, Global]): a \ IO = unsafe { Read[Global], Write[Global] } as IO {
+        def getHelper(c: Mpmc[a]): a \ IO = unsafe { Read[Global], Write[Global] } as IO {
             let Mpmc.Mpmc(admin, elementDeque) = c;
             let MpmcAdmin.MpmcAdmin(_, channelLock, _, _, size, waitingGetters, _, _) = admin;
 
@@ -352,29 +341,29 @@ pub mod Channel {
                 case None => {
                     // No element was found
                     // Create a new lock and condition
-                    let conditionLock = newLock(fairness());
-                    lock(conditionLock);
+                    let conditionLock = new ReentrantLock();
+                    conditionLock.lock();
 
-                    let condition = newCondition(conditionLock);
+                    let condition = conditionLock.newCondition();
                     // Add Lock and Condition Pair to the channel
                     MutList.push((conditionLock, condition), waitingGetters);
 
                     // Temporarily unlock the channel while waiting. This is
                     // necessary as the condition comes from a different lock.
-                    unlock(channelLock);
+                    channelLock.unlock();
                     // We still hold the condition lock so there is no race here
                     condition.await();
-                    lock(channelLock);
+                    channelLock.lock();
 
                     // Someone signalled that an element was put in the channel but
-                    // it might not be actually be there when we get to it.
-                    unlock(conditionLock);
+                    // it might not actually be there when we get to it.
+                    conditionLock.unlock();
 
                     getHelper(c)
                 }
 
                 case Some(e) =>
-                    // Signal waiting setters that the channel has space
+                    // Signal waiting putters that the channel has space
                     Ref.put(Ref.get(size) - 1, size);
                     onGetComplete(admin);
                     // channelLock is now unlocked
@@ -384,8 +373,8 @@ pub mod Channel {
 
         ///
         /// Recursive helper function for select, returns the index of the first
-        /// channel that has an element in the array along with a set of locks to
-        /// be unlocked after retrieval. Returns `(-1, _)` and unlocks
+        /// channel in `channels` that has an element along with a list of locks to
+        /// be unlocked after retrieval. Returns `(-1, Nil)` and unlocks
         /// `sortedLocks` if no channels have elements and `blocking == false`,
         /// otherwise this blocks.
         ///
@@ -400,16 +389,16 @@ pub mod Channel {
             // where a channel receives an element while the later channels are
             // searched for elements but before we place the condition on the
             // channels.
-            List.forEach(lock, sortedLocks);
+            List.forEach(l -> l.lock(), sortedLocks);
 
             // Lock the select lock. Channels cannot signal the select condition
             // while this lock is held.
-            lock(selectLock);
+            selectLock.lock();
 
             // Find the first channel with an available element (channels are
             // searched in written order).
             /* TODO: Optimization opportunity. The order of searching here could be
-                     randomized to avoid starvation scenarios).
+                     randomized to avoid starvation scenarios.
             */
             let index = channels
                 |> List.mapWithIndex(
@@ -435,19 +424,19 @@ pub mod Channel {
                         // Unlock all channels in sorted order, so other threads
                         // may input elements. The order is not important for
                         // correctness.
-                        List.forEach(unlock, sortedLocks);
+                        List.forEach(l -> l.unlock(), sortedLocks);
 
                         // Wait for an element to be added to any of the channels
                         selectCondition.await();
 
                         // Unlock the selectLock
-                        unlock(selectLock);
+                        selectLock.unlock();
 
                         // Try again
                         selectHelper(channels, blocking, sortedLocks, selectLock, selectCondition)
                     } else {
                         (sortedLocks `List.append` (selectLock :: Nil))
-                            |> List.forEach(unlock);
+                            |> List.forEach(l -> l.unlock());
                         (-1, Nil)
                     }
                 }
@@ -472,9 +461,9 @@ pub mod Channel {
 
             // Signal waitingGetters that there is an element available
             let signalLockConditionPair = match (conditionLock, condition) -> {
-                lock(conditionLock);
+                conditionLock.lock();
                 condition.signalAll();
-                unlock(conditionLock)
+                conditionLock.unlock()
             };
 
             MutList.forEach(signalLockConditionPair, waitingGetters);
@@ -485,7 +474,7 @@ pub mod Channel {
         }
 
         ///
-        /// Signals and clears the waiting putters.
+        /// Signals the waiting putters.
         /// The channel lock is expected to be held, and will be unlocked on return.
         ///
         def onGetComplete(c: MpmcAdmin): Unit \ IO =
@@ -494,43 +483,12 @@ pub mod Channel {
             // In the unbuffered case, rendezvous with the putter from which we just received a value.
             if (unBuffered) { discard rendezvous.await() };
 
-            // Signal waiting setters that the channel has space
+            // Signal waiting putters that the channel has space
             waitingPutters.signalAll();
             // Since there is only one condition there is no cleaning up to do.
 
             // Unlock the channel
-            unlock(channelLock)
-
-        // ------------- Helper Methods --------------------------------------------
-
-        ///
-        /// Returns a fresh lock with the fairness policy `fair`.
-        ///
-        def newLock(fair: Bool): ReentrantLock \ IO =
-            ReentrantLock.ReentrantLock(new JReentrantLock(fair))
-
-        ///
-        /// Returns a fresh condition bound to `l`.
-        ///
-        def newCondition(l: ReentrantLock): Condition \ IO =
-            let ReentrantLock.ReentrantLock(jl) = l;
-            jl.newCondition()
-
-        ///
-        /// Acquires `l`, blocking until it is available.
-        ///
-        def lock(l: ReentrantLock): Unit \ IO =
-            let ReentrantLock.ReentrantLock(jl) = l;
-            jl.lock()
-
-        ///
-        /// Releases `l`.
-        ///
-        /// The lock is expected to be held.
-        ///
-        def unlock(l: ReentrantLock): Unit \ IO =
-            let ReentrantLock.ReentrantLock(jl) = l;
-            jl.unlock()
+            channelLock.unlock()
 
     }
 

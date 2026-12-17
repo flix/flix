@@ -56,12 +56,12 @@ private[monomorph2] object SpecializeAndLower {
     case Type.Cst(_, _) => tpe0 // Reuse tpe0.
     case Type.Var(_, _) => tpe0
 
-    // Sender[t] -> Channel.Mpmc[t, IO]
+    // Sender[t] -> Channel.Mpmc[t]
     case Type.Apply(Type.Cst(TypeConstructor.Sender, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
 
-    // Receiver[t] -> Channel.Mpmc[t, IO]
+    // Receiver[t] -> Channel.Mpmc[t]
     case Type.Apply(Type.Cst(TypeConstructor.Receiver, loc), tpe, _) =>
       val t = lowerType(tpe)
       mkChannelTpe(t, loc)
@@ -1067,7 +1067,7 @@ private[monomorph2] object SpecializeAndLower {
     * The type of a channel which can transmit variables of type `tpe`.
     */
   private def mkChannelTpe(tpe: Type, loc: SourceLocation): Type = {
-    Type.Apply(Type.Apply(Types.Channel.Mpmc.Mpmc, tpe, loc), Type.Global, loc)
+    Type.Apply(Types.Channel.Mpmc.Mpmc, tpe, loc)
   }
 
   /**
@@ -1796,12 +1796,12 @@ private[monomorph2] object SpecializeAndLower {
   }
 
   /**
-    * Returns `(t1, t2)` where `tpe = Channel.Mpmc[t1, t2]`.
+    * Returns `t` where `tpe = Channel.Mpmc[t]`.
     *
     * @param tpe is assumed to be specialized, but not lowered.
     */
   private def extractChannelTpe(tpe: Type): Type = tpe match {
-    case Type.Apply(Type.Apply(Types.Channel.Mpmc.Mpmc, elmType, _), _, _) => elmType
+    case Type.Apply(Types.Channel.Mpmc.Mpmc, elmType, _) => elmType
     case _ => throw InternalCompilerException(s"Cannot interpret '$tpe' as a channel type", tpe.loc)
   }
 

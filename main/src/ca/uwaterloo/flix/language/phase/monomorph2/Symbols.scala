@@ -8,6 +8,7 @@
 package ca.uwaterloo.flix.language.phase.monomorph2
 
 import ca.uwaterloo.flix.language.ast.{Kind, SourceLocation, Symbol, Type, TypeConstructor}
+import ca.uwaterloo.flix.language.jvm.JavaClasses
 import ca.uwaterloo.flix.util.collection.Nel
 
 /**
@@ -78,7 +79,6 @@ private[monomorph2] object Symbols {
       object Mpmc {
         lazy val Mpmc: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc")
         lazy val MpmcAdmin: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc.MpmcAdmin")
-        lazy val ReentrantLock: Symbol.EnumSym = Symbol.mkEnumSym("Channel.Mpmc.ReentrantLock")
       }
     }
 
@@ -119,9 +119,9 @@ private[monomorph2] object Symbols {
   object Types {
     object Channel {
       object Mpmc {
-        lazy val Mpmc: Type = Type.Cst(TypeConstructor.Enum(Enums.Channel.Mpmc.Mpmc, Kind.Star ->: Kind.Region ->: Kind.Star), SourceLocation.Unknown)
+        lazy val Mpmc: Type = Type.Cst(TypeConstructor.Enum(Enums.Channel.Mpmc.Mpmc, Kind.Star ->: Kind.Star), SourceLocation.Unknown)
         lazy val MpmcAdmin: Type = Type.mkEnum(Enums.Channel.Mpmc.MpmcAdmin, Nil, SourceLocation.Unknown)
-        lazy val ReentrantLock: Type = Type.mkEnum(Enums.Channel.Mpmc.ReentrantLock, Nil, SourceLocation.Unknown)
+        lazy val ReentrantLock: Type = Type.mkNative(JavaClasses.ReentrantLock, 0, SourceLocation.Unknown)
       }
     }
 
