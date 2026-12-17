@@ -13,15 +13,13 @@
 pub mod Concurrent.Channel {
 
     import dev.flix.runtime.Host
+    import java.util.concurrent.CyclicBarrier
+    import java.util.concurrent.locks.Condition
 
     use Concurrent.ReentrantLock.lock
     use Concurrent.ReentrantLock
     use Concurrent.ReentrantLock.newLock
-    use Concurrent.Condition
     use Concurrent.ReentrantLock.newCondition
-    use Concurrent.CyclicBarrier
-    use Concurrent.CyclicBarrier.newCyclicBarrier
-    use Concurrent.CyclicBarrier.awaitBarrier
 
     ///
     /// Type of multiple-producer, multiple-consumer (mpmc) channels.
@@ -148,7 +146,7 @@ pub mod Concurrent.Channel {
                     if (unBuffered) 1 else bufferSize,
                     size,
                     MutList.empty(Global),
-                    newCyclicBarrier(2),
+                    new CyclicBarrier(2),
                     newCondition(reentrantLock)
                 ),
                 MutDeque.empty(Global)
@@ -190,7 +188,7 @@ pub mod Concurrent.Channel {
 
         // If the channel is unbuffered, wait for the element to be handed off
         // before continuing.
-        if (unBuffered) { discard awaitBarrier(rendezvous) }
+        if (unBuffered) { discard rendezvous.await() }
     }
 
     ///
@@ -280,7 +278,7 @@ pub mod Concurrent.Channel {
     def awaitAvailableSpace(c: MpmcAdmin): Unit \ IO = unsafe Read[Global] as IO {
         let MpmcAdmin.MpmcAdmin(_, _, _, maxSize, size, _, _, waitingPutters) = c;
         if (Ref.get(size) == maxSize) {
-            awaitCondition(waitingPutters);
+            waitingPutters.await();
             awaitAvailableSpace(c)
         } else {
             ()
@@ -319,7 +317,7 @@ pub mod Concurrent.Channel {
                 // necessary as the condition comes from a different lock.
                 unlock(channelLock);
                 // We still hold the condition lock so there is no race here
-                awaitCondition(condition);
+                condition.await();
                 lock(channelLock);
 
                 // Someone signalled that an element was put in the channel but
@@ -394,7 +392,7 @@ pub mod Concurrent.Channel {
                     List.forEach(unlock, sortedLocks);
 
                     // Wait for an element to be added to any of the channels
-                    awaitCondition(selectCondition);
+                    selectCondition.await();
 
                     // Unlock the selectLock
                     unlock(selectLock);
@@ -429,7 +427,7 @@ pub mod Concurrent.Channel {
         // Signal waitingGetters that there is an element available
         let signalLockConditionPair = match (conditionLock, condition) -> {
             lock(conditionLock);
-            signalCondition(condition);
+            condition.signalAll();
             unlock(conditionLock)
         };
 
@@ -448,36 +446,16 @@ pub mod Concurrent.Channel {
         let MpmcAdmin.MpmcAdmin(_, channelLock, unBuffered, _, _, _, rendezvous, waitingPutters) = c;
 
         // In the unbuffered case, rendezvous with the putter from which we just received a value.
-        if (unBuffered) { discard awaitBarrier(rendezvous) };
+        if (unBuffered) { discard rendezvous.await() };
 
         // Signal waiting setters that the channel has space
-        signalCondition(waitingPutters);
+        waitingPutters.signalAll();
         // Since there is only one condition there is no cleaning up to do.
 
         // Unlock the channel
         unlock(channelLock)
 
     // ------------- Helper Methods --------------------------------------------
-
-    ///
-    /// Unsafe wrapper for `Concurrent.Condition.await(c)`
-    /// The channel lock is expected to be held.
-    ///
-    def awaitCondition(c: Condition): Unit \ IO =
-        Concurrent.Condition.await(c)
-
-    ///
-    /// Unsafe wrapper for `Concurrent.Condition.signalAll(c)` that handles
-    /// `Err` with `bug!`.
-    /// The condition lock is expected to be held.
-    ///
-    def signalCondition(c: Condition): Unit \ IO =
-        match Concurrent.Condition.signalAll(c) {
-            case Ok(_) => ()
-            case Err(_) =>
-                // Error: awaiting without holding the corresponding lock
-                bug!("Implementation error: lock not held")
-        }
 
     ///
     /// Unsafe wrapper for `Concurrent.ReentrantLock.unlock(l)` that handles

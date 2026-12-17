@@ -13,10 +13,8 @@ pub mod Concurrent.ReentrantLock {
     import java.util.concurrent.TimeUnit
     import java.lang.InterruptedException
     import java.lang.IllegalMonitorStateException
+    import java.util.concurrent.locks.Condition
     import java.util.concurrent.locks.{ReentrantLock => JReentrantLock}
-
-    use Concurrent.Condition
-    use Concurrent.Condition.Condition
 
     ///
     /// Type of reentrant mutual exclusion locks.
@@ -62,7 +60,7 @@ pub mod Concurrent.ReentrantLock {
     ///
     pub def newCondition(lock: ReentrantLock): Condition \ IO =
         let ReentrantLock(l) = lock;
-        Condition(l.newCondition())
+        l.newCondition()
 
     ///
     /// Acquires the lock only if it is not held by another thread at the time of invocation.
