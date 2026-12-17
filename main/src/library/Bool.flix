@@ -18,6 +18,8 @@ instance UpperBound[Bool] {
 ///
 pub mod Bool {
 
+    import java.lang.Boolean
+
     ///
     /// Returns `true` if `x` implies `y` logically holds.
     ///
@@ -32,5 +34,23 @@ pub mod Bool {
     /// Calls `f` if `cond` is true.
     ///
     pub def runIf(f: Unit -> Unit \ ef, cond: Bool): Unit \ ef = if (cond) { f() }
+
+    ///
+    /// Get the primitive Bool value from its object representation (i.e. Boolean).
+    ///
+    /// This function is expected to be used when marshaling Bools from Java. Generally in Flix
+    /// code you should not need to use `Boolean`.
+    ///
+    pub def booleanValue(b: Boolean): Bool =
+        b.booleanValue()
+
+    ///
+    /// Convert a Bool value to its object representation (i.e. Boolean).
+    ///
+    /// This function is expected to be used when marshaling Bools to Java. Generally in Flix
+    /// code you should not need to use `Boolean`.
+    ///
+    pub def valueOf(b: Bool): Boolean =
+        Boolean.valueOf(b)
 
 }
