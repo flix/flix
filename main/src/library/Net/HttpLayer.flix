@@ -33,6 +33,7 @@ pub mod Net.HttpLayer {
     import java.nio.charset.StandardCharsets
     import java.net.http.HttpClient
     import java.net.http.{HttpClient$Redirect => Redirect}
+    import java.net.http.HttpHeaders
     import java.net.http.{HttpRequest => JHttpRequest}
     import java.net.http.{HttpRequest$BodyPublishers => BodyPublishers}
     import java.net.http.HttpTimeoutException
@@ -76,6 +77,31 @@ pub mod Net.HttpLayer {
     def messageOf(ex: JThrowable): String \ IO =
         let msg = ex.getMessage();
         if (Object.isNull(msg)) ex.getClass().getName() else msg
+
+    ///
+    /// Returns the given `headers` as a map from each header name to its values.
+    ///
+    def headersOf(headers: HttpHeaders): Map[String, List[String]] \ IO =
+        let iter = headers.map().entrySet().iterator();
+        def loop(acc) =
+            if (iter.hasNext())
+                let e = iter.next();
+                loop(Map.insert(e.getKey(), valuesOf(e.getValue()), acc))
+            else
+                acc;
+        loop(Map.empty())
+
+    ///
+    /// Returns the given header `values` as a list, in the same order.
+    ///
+    def valuesOf(values: JList[String]): List[String] \ IO =
+        let iter = values.iterator();
+        def loop(acc) =
+            if (iter.hasNext())
+                loop(iter.next() :: acc)
+            else
+                List.reverse(acc);
+        loop(Nil)
 
     ///
     /// Performs the actual HTTP request using the Java HTTP client.
@@ -130,14 +156,12 @@ pub mod Net.HttpLayer {
                 }
             };
             let response = client.send(jrequest, BodyHandlers.ofByteArray());
-            let responseHeadersJlist: Map[String, JList[String]] = ToFlix.toFlix(response.headers().map());
-            let responseHeaders: Map[String, List[String]] = Map.map(ToFlix.toFlix, responseHeadersJlist);
             let bytes = response.body();
             Ok(
                 HttpResponse({
                     url     = response.uri().toString(),
                     status  = response.statusCode(),
-                    headers = responseHeaders,
+                    headers = headersOf(response.headers()),
                     body    = Body.Bytes(unsafe Read[Global] as IO { Array.toVector(bytes) })
                 })
             )
