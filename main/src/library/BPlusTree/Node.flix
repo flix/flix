@@ -302,7 +302,7 @@ mod BPlusTree.Node {
             if (l <= r) {
                 let m = (l + r) `Int32.rightShift` 1;
                 let elem = Array.get(m, arr);
-                if (Object.isNull(elem)) {
+                if (JObjects.isNull(elem)) {
                     // We read null. Return -1. For all callers this would mean that the element was not inserted
                     // This can only happen in a multi-threaded environment and all functions should in this
                     // case attempt to validate its stamp, which will fail so the result will not be used.
@@ -331,7 +331,7 @@ mod BPlusTree.Node {
     def comparison(val1: k, val2: k, search: Search): Int32 with Order[k] = {
         // For the Datalog engine we support a custom order, but only for `Vector[Int64]`.
         // This is checked by testing whether `search` is `null`.
-        if (Object.isNull(search)) {
+        if (JObjects.isNull(search)) {
             let comp = val1 <=> val2;
             if (comp == Comparison.GreaterThan)
                 1

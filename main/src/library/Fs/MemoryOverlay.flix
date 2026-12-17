@@ -11,6 +11,7 @@ mod Fs.MemoryOverlay {
     import java.nio.file.FileSystems
     import java.nio.file.PathMatcher
     import java.nio.file.Paths
+    import java.util.Objects
 
     use IoError.IoError
     use IoError.ErrorKind
@@ -46,13 +47,13 @@ mod Fs.MemoryOverlay {
     def parentDir(path: String): Option[String] =
         unsafe IO {
             let p = Paths.get(path).getParent();
-            if (Object.isNull(p)) None else Some(p.toString())
+            if (Objects.isNull(p)) None else Some(p.toString())
         }
 
     def fileName(path: String): String =
         unsafe IO {
             let p = Paths.get(path).getFileName();
-            if (Object.isNull(p)) path else p.toString()
+            if (Objects.isNull(p)) path else p.toString()
         }
 
     def notFound(path: String): Result[IoError, a] =
