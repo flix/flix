@@ -13,6 +13,7 @@ pub mod Abort {
     import java.lang.Thread
     import java.lang.StackTraceElement
     import java.lang.System
+    import java.util.Objects
 
     ///
     /// Effect for aborting a computation with an error message.
@@ -103,7 +104,8 @@ pub mod Abort {
             match (idx, elem) -> {
                 let className = elem.getClassName();
                 let methodName = elem.getMethodName();
-                let fileName = Object.toOption(elem.getFileName()) |> Option.getWithDefault("Unknown Source");
+                let file = elem.getFileName();
+                let fileName = if (Objects.isNull(file)) "Unknown Source" else file;
                 let lineNumber = elem.getLineNumber();
                 let index = cyan("#${String.padLeft(width, ' ', "${idx}")}");
                 let location = gray("(${fileName}:${lineNumber})");

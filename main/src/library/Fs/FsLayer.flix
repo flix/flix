@@ -34,6 +34,7 @@ mod Fs.FsLayer {
     import java.nio.file.NoSuchFileException
     import java.nio.file.PathMatcher
     import java.nio.file.StandardOpenOption
+    import java.util.Objects
     import java.util.stream.BaseStream
     import java.util.UUID
     import java.util.stream.Stream
@@ -235,7 +236,7 @@ mod Fs.FsLayer {
     pub def list(f: String): Result[IoError, List[String]] \ IO =
         let file = new File(f);
         let arr = file.list();
-        if (Object.isNull(arr))
+        if (Objects.isNull(arr))
             if (not file.exists())
                 Err(IoError(ErrorKind.NotFound, f))
             else if (not file.isDirectory())
@@ -533,7 +534,7 @@ mod Fs.FsLayer {
             } catch {
                 case _: IOException =>
                     let parent = p.getParent();
-                    if (Object.isNull(parent))
+                    if (Objects.isNull(parent))
                         p.normalize()
                     else
                         try {
@@ -739,7 +740,7 @@ mod Fs.FsLayer {
         unsafe IO {
             let path = Paths.get(target);
             let parent = path.getParent();
-            let parentDir = if (Object.isNull(parent)) Paths.get(".") else parent;
+            let parentDir = if (Objects.isNull(parent)) Paths.get(".") else parent;
             let name = path.getFileName().toString();
             let uuid = UUID.randomUUID().toString();
             parentDir.resolve(".~atomic~${name}.${uuid}.tmp").toString()
@@ -754,7 +755,7 @@ mod Fs.FsLayer {
     pub def parentDir(path: String): Option[String] =
         unsafe IO {
             let parent = Paths.get(path).getParent();
-            if (Object.isNull(parent)) None else Some(parent.toString())
+            if (Objects.isNull(parent)) None else Some(parent.toString())
         }
 
     ///

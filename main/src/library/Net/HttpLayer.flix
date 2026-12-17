@@ -40,6 +40,7 @@ pub mod Net.HttpLayer {
     import java.net.http.{HttpResponse$BodyHandlers => BodyHandlers}
     import java.time.{Duration => JDuration}
     import java.util.{List => JList}
+    import java.util.Objects
 
     ///
     /// Builds a default `HttpClient` with `Redirect.NORMAL` and no connect timeout.
@@ -76,7 +77,7 @@ pub mod Net.HttpLayer {
     ///
     def messageOf(ex: JThrowable): String \ IO =
         let msg = ex.getMessage();
-        if (Object.isNull(msg)) ex.getClass().getName() else msg
+        if (Objects.isNull(msg)) ex.getClass().getName() else msg
 
     ///
     /// Returns the given `headers` as a map from each header name to its values.

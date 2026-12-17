@@ -14,6 +14,7 @@ pub mod Sys.Console {
 
     import java.lang.System
     import java.io.ByteArrayOutputStream
+    import java.util.Objects
 
     ///
     /// Effect for interacting with the console.
@@ -139,10 +140,14 @@ pub mod Sys.Console {
     ///
     pub def handle(f: a -> b \ ef): a -> b \ (ef - Console) + IO = x ->
         // NB: System.console() returns null when there is no interactive terminal (e.g. IDE, piped input).
-        let reader = match Object.toOption(System.console()) {
-            case Some(c) => () -> Object.toOption(c.readLine())
-            case None    => () -> readLineFromStdIn()
-        };
+        let console = System.console();
+        let reader = () ->
+            if (Objects.isNull(console))
+                readLineFromStdIn()
+            else {
+                let line = console.readLine();
+                if (Objects.isNull(line)) None else Some(line)
+            };
         run {
             f(x)
         } with handler Console {

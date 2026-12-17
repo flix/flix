@@ -18,6 +18,7 @@ pub mod Sys.Env {
     import java.lang.SecurityException
     import java.lang.System
     import java.io.{File => JFile}
+    import java.util.Objects
     import java.util.{Iterator => JIterator}
     import java.util.{Map => JMap}
     import java.util.{Set => JSet}
@@ -132,7 +133,7 @@ pub mod Sys.Env {
             def getVar(name, k) =
                 try {
                     let result = System.getenv(name);
-                    k(Object.toOption(result))
+                    k(if (Objects.isNull(result)) None else Some(result))
                 } catch {
                     case _: SecurityException    => k(None)
                     case _: NullPointerException => k(None)
@@ -174,7 +175,7 @@ pub mod Sys.Env {
     def getPropHelper(name: String): Option[String] \ IO =
         try {
             let result = System.getProperty(name);
-            Object.toOption(result)
+            if (Objects.isNull(result)) None else Some(result)
         } catch {
             case _: SecurityException    => None
             case _: NullPointerException => None
