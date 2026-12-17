@@ -1175,12 +1175,16 @@ object Redundancy {
 
   /**
     * Returns `true` if the given definition `decl` is unused according to `used`.
+    *
+    * A lowering target is never unused: the calls to it are introduced by the compiler after this phase.
     */
   private def deadDef(decl: Def)(implicit sctx: SharedContext, root: Root): Boolean =
     !decl.spec.ann.isCompileTest &&
       !TypedAstOps.isEntryPoint(decl) &&
       !decl.spec.mod.isPublic &&
       !decl.spec.ann.isDefaultHandler &&
+      !decl.spec.ann.isLoweringTargetChannel &&
+      !decl.spec.ann.isLoweringTargetDatalog &&
       !decl.sym.name.startsWith("_") &&
       !sctx.defSyms.containsKey(decl.sym)
 
