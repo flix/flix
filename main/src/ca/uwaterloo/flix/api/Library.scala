@@ -219,7 +219,6 @@ object Library {
     "Net/TcpSocket.flix" -> LocalResource.get("/src/library/Net/TcpSocket.flix"),
     "Nec.flix" -> LocalResource.get("/src/library/Nec.flix"),
     "Nel.flix" -> LocalResource.get("/src/library/Nel.flix"),
-    "Object.flix" -> LocalResource.get("/src/library/Object.flix"),
     "Option.flix" -> LocalResource.get("/src/library/Option.flix"),
     "OutOfBounds.flix" -> LocalResource.get("/src/library/OutOfBounds.flix"),
     "Peekable.flix" -> LocalResource.get("/src/library/Peekable.flix"),
