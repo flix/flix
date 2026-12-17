@@ -1775,13 +1775,13 @@ object HtmlDocumentor {
 
   /**
     * Documents the given `instances` of a type by their traits, as one comma-separated line under
-    * the heading "Instances", e.g. `Eq, Order, ToString`. Each trait links to its page.
+    * the heading "Instances", e.g. `Eq, Order, ToString`. Each trait links to its page, if it has one.
     *
     * The result will be appended to the given `StringBuilder`, `sb`.
     *
     * If `instances` is empty, nothing will be generated.
     */
-  private def docInstanceTraits(instances: List[TypedAst.Instance])(implicit sb: StringBuilder): Unit = {
+  private def docInstanceTraits(instances: List[TypedAst.Instance])(implicit links: Links, sb: StringBuilder): Unit = {
     if (instances.isEmpty) {
       return
     }
@@ -1805,7 +1805,7 @@ object HtmlDocumentor {
     *
     * If `instances` is empty, nothing will be generated.
     */
-  private def docModuleInstances(instances: List[TypedAst.Instance])(implicit sb: StringBuilder): Unit = {
+  private def docModuleInstances(instances: List[TypedAst.Instance])(implicit links: Links, sb: StringBuilder): Unit = {
     if (instances.isEmpty) {
       return
     }
@@ -1850,12 +1850,15 @@ object HtmlDocumentor {
   }
 
   /**
-    * Document the name of the given trait symbol, creating a link to the trait's documentation.
+    * Document the name of the given trait symbol, with a link to the trait's documentation if it has
+    * any, see [[Links]]. A trait of the standard library has none in the documentation of a package.
     */
-  private def docTraitName(sym: Symbol.TraitSym)(implicit sb: StringBuilder): Unit = {
-    sb.append(s"<a class='tr' href='${escUrl(traitFileName(sym))}' title='trait ${esc(traitName(sym))}'>")
-    sb.append(esc(sym.name))
-    sb.append("</a>")
+  private def docTraitName(sym: Symbol.TraitSym)(implicit links: Links, sb: StringBuilder): Unit = {
+    val title = s"trait ${esc(traitName(sym))}"
+    links.link(sym) match {
+      case Some(url) => sb.append(s"<a class='tr' href='$url' title='$title'>${esc(sym.name)}</a>")
+      case None => sb.append(s"<span class='tr' title='$title'>${esc(sym.name)}</span>")
+    }
   }
 
   /**
@@ -1866,7 +1869,7 @@ object HtmlDocumentor {
     *
     * If `derives` contains no elements, nothing will be generated.
     */
-  private def docDerivations(derives: Derivations)(implicit sb: StringBuilder): Unit = {
+  private def docDerivations(derives: Derivations)(implicit links: Links, sb: StringBuilder): Unit = {
     if (derives.traits.isEmpty) {
       return
     }
