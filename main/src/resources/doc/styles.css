@@ -349,6 +349,7 @@ header {
     display: flex;
     gap: 0.3rem;
     align-items: baseline;
+    min-width: 0;
 }
 .flix > .site-title {
     /* Not a heading element (see HtmlDocumentor.docHeader), so the `h1`/`h2` base rules above
@@ -361,6 +362,12 @@ header {
     font-weight: 700;
     display: inline-block;
     font-size: 1.5rem;
+    /* The name of a package, e.g. `flix/extras`, could otherwise break at its `/` or `-`. A name
+       that does not fit is cut off, so that the buttons of the header stay on the screen. */
+    white-space: nowrap;
+    min-width: 0;
+    overflow-x: clip; /* Unlike `hidden`, it leaves the descenders, e.g. of a `g`, whole. */
+    text-overflow: ellipsis;
 }
 .flix > .version {
     color: var(--faded-text-color);
@@ -368,7 +375,7 @@ header {
 }
 
 header > .spacer {
-    width: 100%;
+    flex: 1;
 }
 
 .icon {

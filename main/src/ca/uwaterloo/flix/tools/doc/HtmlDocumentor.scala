@@ -12,6 +12,7 @@ import ca.uwaterloo.flix.api.Version
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.{Kind, SourceLocation, Symbol, Type, TypeConstructor, TypedAst}
 import ca.uwaterloo.flix.language.fmt.{Pretty, RichText}
+import ca.uwaterloo.flix.tools.pkg.Manifest
 import ca.uwaterloo.flix.util.LocalResource
 import org.commonmark.ext.gfm.tables.{TableCell, TablesExtension}
 import org.commonmark.node.Node
@@ -145,10 +146,13 @@ object HtmlDocumentor {
     * Generates the API documentation for `root` and writes it to `outputDir`.
     *
     * The declarations link to their source on the pages that [[HtmlHighlighter]] generates.
+    *
+    * The pages are presented as the documentation of the package that `pkg` is the manifest of, by
+    * its name and version, or as that of Flix itself if `pkg` is `None`.
     */
-  def run(root: TypedAst.Root, origin: Origin, outputDir: Path): Unit = {
+  def run(root: TypedAst.Root, origin: Origin, pkg: Option[Manifest], outputDir: Path): Unit = {
     val mod = documentedModules(root, origin)
-    implicit val links: Links = new Links(documentedSymbols(mod), documentedBuiltins(mod))
+    implicit val links: Links = new Links(documentedSymbols(mod), documentedBuiltins(mod), pkg)
     visitMod(mod, outputDir)
 
     HtmlHighlighter.run(root, origin, outputDir)(documentPage)
@@ -240,8 +244,36 @@ object HtmlDocumentor {
     * A symbol without documentation, e.g. a private declaration or one of another origin, resolves
     * to nothing, so that its name is written as a colored token rather than as a dead link. So does
     * a built-in type without a module, e.g. `Unit`.
+    *
+    * It also knows what the pages call the documented package, `pkg`, whose name is that of the
+    * root module, which every page links to.
     */
-  private class Links(documented: Set[Symbol], builtins: Map[TypeConstructor, Symbol.ModuleSym]) {
+  private class Links(documented: Set[Symbol], builtins: Map[TypeConstructor, Symbol.ModuleSym], pkg: Option[Manifest]) {
+
+    /**
+      * The name in the header of every page, e.g. `flix/extras`.
+      */
+    val siteName: String = pkg match {
+      case None => "flix"
+      case Some(manifest) => manifest.displayName
+    }
+
+    /**
+      * The version in the header of every page, e.g. `0.5.0`.
+      */
+    val siteVersion: String = pkg match {
+      case None => Version.CurrentVersion.toString
+      case Some(manifest) => manifest.version.toString
+    }
+
+    /**
+      * Returns the shortest name of the module symbol, where the root module of a package is named
+      * after the package.
+      */
+    def nameOf(sym: Symbol.ModuleSym): String = pkg match {
+      case Some(manifest) if sym.isRoot => manifest.displayName
+      case _ => moduleName(sym)
+    }
 
     def builtinLink(tc: TypeConstructor): Option[String] = builtins.get(tc) match {
       case None => None
@@ -804,12 +836,15 @@ object HtmlDocumentor {
     val sortedTypeAliases = mod.typeAliases.sortBy(_.sym.name)
     val sortedDefs = mod.defs.sortBy(_.sym.name)
 
-    sb.append(mkHead(mod.qualifiedName, mod.fileName))
+    val name = links.nameOf(mod.sym)
+    val qualifiedName = if (mod.sym.isRoot) name else mod.qualifiedName
+
+    sb.append(mkHead(qualifiedName, mod.fileName))
     sb.append("<body>")
 
     docHeader()
 
-    docSideBar(mod.parent, mod.name) { () =>
+    docSideBar(mod.parent, name) { () =>
       docSubModules(mod)
       docSideBarSection(
         "Traits",
@@ -850,8 +885,8 @@ object HtmlDocumentor {
     }
 
     sb.append("<main id='main-content'>")
-    docBreadcrumbs(mod.parent, mod.name)
-    sb.append(s"<h1>${esc(mod.name)}</h1>")
+    docBreadcrumbs(mod.parent, name)
+    sb.append(s"<h1>${esc(name)}</h1>")
     modDoc(mod.doc)
     docModuleInstances(mod.instances)
     docSummarySection("Modules", sortedSubModules, (m: Module) => m.doc)
@@ -1281,7 +1316,7 @@ object HtmlDocumentor {
   /**
     * Documents the "page not found" error page, returning a string of HTML.
     */
-  private def document404(): String = {
+  private def document404()(implicit links: Links): String = {
     implicit val sb: StringBuilder = new StringBuilder()
 
     sb.append(mkHead("Page Not Found", "404.html"))
@@ -1308,7 +1343,7 @@ object HtmlDocumentor {
     *
     * This is the frame of the pages that [[HtmlHighlighter]] generates.
     */
-  private def documentPage(name: String, fileName: String, content: String): String = {
+  private def documentPage(name: String, fileName: String, content: String)(implicit links: Links): String = {
     implicit val sb: StringBuilder = new StringBuilder()
 
     sb.append(mkHead(name, fileName))
@@ -1358,11 +1393,11 @@ object HtmlDocumentor {
   }
 
   /**
-    * Generate the page header.
+    * Generate the page header, with the name and the version of what is documented, see [[Links]].
     *
     * The result will be appended to the given `StringBuilder`, `sb`.
     */
-  private def docHeader()(implicit sb: StringBuilder): Unit = {
+  private def docHeader()(implicit links: Links, sb: StringBuilder): Unit = {
     sb.append("<a class='skip-link' href='#main-content'>Skip to main content</a>")
 
     sb.append("<header>")
@@ -1370,8 +1405,8 @@ object HtmlDocumentor {
     // The site branding is not marked up as a heading: each page's own `h1` (in `<main>`) is
     // the sole top-level heading, so this must not introduce an `h2` that precedes it.
     sb.append("<div class='flix'>")
-    sb.append("<p class='site-title'><a href='index.html'>flix</a></p>")
-    sb.append(s"<span class='version'>${Version.CurrentVersion}</span>")
+    sb.append(s"<p class='site-title'><a href='index.html'>${esc(links.siteName)}</a></p>")
+    sb.append(s"<span class='version'>${esc(links.siteVersion)}</span>")
     sb.append("</div>")
 
     sb.append("<div class='spacer' role='presentation'></div>")
@@ -1409,14 +1444,14 @@ object HtmlDocumentor {
     *
     * The result will be appended to the given `StringBuilder`, `sb`.
     */
-  private def docSideBar(parent: Option[Symbol.ModuleSym], name: String)(docContents: () => Unit)(implicit sb: StringBuilder): Unit = {
+  private def docSideBar(parent: Option[Symbol.ModuleSym], name: String)(docContents: () => Unit)(implicit links: Links, sb: StringBuilder): Unit = {
     sb.append("<nav aria-label='Sidebar navigation'>")
     // The name of the item heads the sidebar, as the `h2` that the section `h3`s below sit under
     // in the outline of the nav landmark, with a link to the parent module beneath it.
     sb.append("<div class='sidebar-head'>")
     sb.append(s"<h2>${esc(name)}</h2>")
     parent.foreach { p =>
-      sb.append(s"<a class='parent' href='${escUrl(moduleFileName(p))}'>in ${esc(moduleName(p))}</a>")
+      sb.append(s"<a class='parent' href='${escUrl(moduleFileName(p))}'>in ${esc(links.nameOf(p))}</a>")
     }
     sb.append("</div>")
     docContents()
@@ -1431,11 +1466,11 @@ object HtmlDocumentor {
     *
     * If `parent` is `None`, i.e. the page is that of the root module, nothing will be generated.
     */
-  private def docBreadcrumbs(parent: Option[Symbol.ModuleSym], name: String)(implicit sb: StringBuilder): Unit = {
+  private def docBreadcrumbs(parent: Option[Symbol.ModuleSym], name: String)(implicit links: Links, sb: StringBuilder): Unit = {
     parent.foreach { p =>
       sb.append("<div class='breadcrumbs'>")
       for (m <- p.ns.inits.toList.reverse.map(Symbol.mkModuleSym)) {
-        sb.append(s"<a href='${escUrl(moduleFileName(m))}'>${esc(moduleName(m))}</a> / ")
+        sb.append(s"<a href='${escUrl(moduleFileName(m))}'>${esc(links.nameOf(m))}</a> / ")
       }
       sb.append(s"<span>${esc(name)}</span>")
       sb.append("</div>")
