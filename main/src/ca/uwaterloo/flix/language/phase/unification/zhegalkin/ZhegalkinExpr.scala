@@ -76,6 +76,12 @@ object ZhegalkinExpr {
     * Compares two sets of variables: the smaller set is less, and sets of the same size are
     * compared lexicographically.
     *
+    * For example, with the variables `x1 < x2 < x3`:
+    *
+    * {{{
+    *   {x3} < {x1, x2} < {x1, x3} < {x2, x3} < {x1, x2, x3}
+    * }}}
+    *
     * The terms of a Zhegalkin expression are kept in this order, with distinct variables (see
     * [[mkZhegalkinExpr]]). This makes the representation of a polynomial unique.
     */
