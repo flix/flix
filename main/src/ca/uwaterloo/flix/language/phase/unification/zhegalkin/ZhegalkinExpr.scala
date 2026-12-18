@@ -20,14 +20,15 @@ object ZhegalkinExpr {
     *
     * A Zhegalkin expression is of the form: c ⊕ t1 ⊕ t2 ⊕ ... ⊕ tn
     *
-    * The terms may come in any order and may repeat variables. They are sorted, which puts the
-    * terms with the same variables next to each other, and every such run is combined with
+    * The given `terms` need not be sorted, and several of them may have the same variables.
+    * This function sorts them by their variables, which puts the terms with the same variables
+    * next to each other, and combines every such run into one term with
     *
     * {{{
     *   (c1 ∩ A) ⊕ (c2 ∩ A) = (c1 ⊕ c2) ∩ A
     * }}}
     *
-    * A term whose coefficient is empty is dropped. The terms of the result are therefore in the
+    * It drops a term whose coefficient is empty. The terms of the result are therefore in the
     * order of [[compareVarSets]], with distinct variables and non-empty coefficients.
     *
     * This is also xor: the xor of any number of expressions is the xor of their constants and all
