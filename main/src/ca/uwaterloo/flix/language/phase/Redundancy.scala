@@ -728,7 +728,7 @@ object Redundancy {
 
     case Expr.ApplySig(SigSymUse(sym, _), exps, _, _, _, _, _, _, _) =>
       // Recursive calls do not count as uses.
-      if (!rc.defn.contains(sym)) {
+      if (!rc.sig.contains(sym)) {
         sctx.sigSyms.put(sym, ())
       }
       visitExps(exps, env0, rc)
