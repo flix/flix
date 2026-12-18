@@ -2828,6 +2828,19 @@ mod TestArray {
         assertTrue(Array.sameElements(b, Array#{-3, -5, 1, 2, 1} @ rc))
     }
 
+    @Test
+    def partition09(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            x `Int32.modulo` 2 == 0
+        };
+        let (a, b) = Array.partition(rc, rc, f, Array#{1, 2, 3, 4, 5, 6, 7} @ rc);
+        assertTrue(Array.sameElements(a, Array#{2, 4, 6} @ rc));
+        assertTrue(Array.sameElements(b, Array#{1, 3, 5, 7} @ rc));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // span                                                                    //
     /////////////////////////////////////////////////////////////////////////////
@@ -4074,6 +4087,18 @@ mod TestArray {
     def filterMap08(): Unit \ Assert = region rc {
         let a = Array.filterMap(rc, i -> if (i `Int32.remainder` 2 == 0) Some(i/2) else None, Array#{0,1,2,3,4,5,10} @ rc);
         assertTrue(Array.sameElements(a, Array#{0,1,2,5} @ rc))
+    }
+
+    @Test
+    def filterMap09(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            if (x > 2) Some(ToString.toString(x)) else None
+        };
+        let a = Array.filterMap(rc, f, Array#{0, 1, 2, 3, 4, 5, 10} @ rc);
+        assertTrue(Array.sameElements(a, Array#{"3", "4", "5", "10"} @ rc));
+        assertEq(expected = "0;1;2;3;4;5;10;", StringBuilder.toString(sb))
     }
 
     /////////////////////////////////////////////////////////////////////////////

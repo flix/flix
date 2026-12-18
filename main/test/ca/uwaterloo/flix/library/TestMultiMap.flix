@@ -457,6 +457,21 @@ mod TestMultiMap {
     def find05(): Unit \ Assert =
         assertEq(expected = Some((2, 2)), MultiMap.find((k, v) -> k == v, singleton(1, 4) |> insert(2, 2) |> insert(3, 3)))
 
+    @Test
+    def find06(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            (k == 3 and v == 'd')
+        };
+        let t = MultiMap.empty() 
+                    |> MultiMap.insert(1, 'a') |> MultiMap.insert(1, 'b')
+                    |> MultiMap.insert(2, 'b') |> MultiMap.insert(2, 'c') 
+                    |> MultiMap.insert(3, 'c') |> MultiMap.insert(3, 'd');
+        assertEq(expected = Some((3, 'd')), MultiMap.find(f, t));
+        assertEq(expected = "1,a;1,b;2,b;2,c;3,c;3,d;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // findLeft                                                                //
     /////////////////////////////////////////////////////////////////////////////
@@ -480,6 +495,21 @@ mod TestMultiMap {
     @Test
     def findLeft05(): Unit \ Assert =
         assertEq(expected = Some((2, 2)), MultiMap.findLeft((k, v) -> k == v, singleton(1, 4) |> insert(2, 2) |> insert(3, 3)))
+
+    @Test
+    def findLeft06(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            (k == 3 and v == 'd')
+        };
+        let t = MultiMap.empty() 
+                    |> MultiMap.insert(1, 'a') |> MultiMap.insert(1, 'b')
+                    |> MultiMap.insert(2, 'b') |> MultiMap.insert(2, 'c') 
+                    |> MultiMap.insert(3, 'c') |> MultiMap.insert(3, 'd');
+        assertEq(expected = Some((3, 'd')), MultiMap.findLeft(f, t));
+        assertEq(expected = "1,a;1,b;2,b;2,c;3,c;3,d;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // findRight                                                               //
@@ -516,7 +546,7 @@ mod TestMultiMap {
             StringBuilder.append("${k},${v};", sb);
             if (k == 1 and v == 'a') Some("1a") else None
         };
-        let t:MultiMap[Int32, Char] = MultiMap.empty();
+        let t: MultiMap[Int32, Char] = MultiMap.empty();
         assertEq(expected = None, MultiMap.findMapLeft(f, t));
         assertEq(expected = "", StringBuilder.toString(sb))
     }
@@ -1048,6 +1078,24 @@ mod TestMultiMap {
     def exists05(): Unit \ Assert =
         assertTrue(MultiMap.exists((k, v) -> v > k, singleton(1, 4) |> insert(2, 2) |> insert(1, 1) |> insert(3, 3)))
 
+    @Test
+    def exists06(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            v == 4
+        };
+        let mm = 
+            singleton(1, 1) 
+            |> insert(2, 2) 
+            |> insert(3, 3) 
+            |> insert(1, 2)
+            |> insert(2, 3)
+            |> insert(3, 4);
+        assertTrue(MultiMap.exists(f, mm));
+        assertEq(expected= "1,1;1,2;2,2;2,3;3,3;3,4;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // forAll                                                                  //
     /////////////////////////////////////////////////////////////////////////////
@@ -1075,6 +1123,24 @@ mod TestMultiMap {
     @Test
     def forAll06(): Unit \ Assert =
         assertTrue(MultiMap.forAll((k, v) -> v > k, singleton(1, 4) |> insert(2, 3) |> insert(1, 2)  |> insert(3, 4)))
+
+    @Test
+    def forAll07(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            k >= 1 and v >= 'a'
+        };
+        let mm = 
+            singleton(1, 'a') 
+            |> insert(2, 'b') 
+            |> insert(3, 'c') 
+            |> insert(1, 'b')
+            |> insert(2, 'c')
+            |> insert(3, 'd');
+        assertTrue(MultiMap.forAll(f, mm));
+        assertEq(expected= "1,a;1,b;2,b;2,c;3,c;3,d;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // union                                                                   //

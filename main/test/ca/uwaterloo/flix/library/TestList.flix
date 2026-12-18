@@ -1770,6 +1770,17 @@ mod TestList {
     def zipWithA06(): Unit \ Assert = assertEq(expected = Identity.Identity(1 :: 3 :: 4 :: 4 :: 5 :: 7 :: 8 :: 9 :: Nil), List.zipWithA((a, b) -> {if (b) a+1 else a} |> Identity.Identity, 1 :: 2 :: 3 :: 4 :: 5 :: 6 :: 7 :: 8 :: Nil,
                           false :: true :: true :: false :: false :: true :: true :: true :: Nil))
 
+    @Test
+    def zipWithA07(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x, y) = {
+            StringBuilder.append("${x},${y};", sb);
+            Some(x + y)
+        };
+        let v = List.zipWithA(f, List#{1, 2, 3, 4}, List#{2, 3, 4, 5});
+        assertEq(expected = Some(List#{3, 5, 7, 9}), v);
+        assertEq(expected = "1,2;2,3;3,4;4,5;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // unzip                                                                   //

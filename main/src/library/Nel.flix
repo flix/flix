@@ -555,7 +555,10 @@ pub mod Nel {
         use Functor.{<$>};
         use Applicative.{<*>};
         match (xs, ys) {
-            case (Nel(x, l1), Nel(y, l2)) => ((c, cs) -> Nel(c, cs)) <$> f(x, y) <*> List.zipWithA(f, l1, l2)
+            case (Nel(x, l1), Nel(y, l2)) => { 
+                let ans = f(x, y); 
+                ((c, cs) -> Nel(c, cs)) <$> ans <*> List.zipWithA(f, l1, l2)
+            }
         }
 
     ///

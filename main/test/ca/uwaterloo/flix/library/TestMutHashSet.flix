@@ -1085,6 +1085,19 @@ mod TestMutHashSet {
         assertEq(expected = "[42]", MutHashSet.joinWith(x -> "[${x}]", ", ", s))
     }
 
+    @Test
+    def joinWith04(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x) = {
+            StringBuilder.append("${x};", sb);
+            "[${x}]"
+        };
+        let s = MutHashSet.empty(rc);
+        MutHashSet.addAll(1 :: 2 :: 3 :: 4 :: Nil, s);
+        assertEq(expected = "[1], [2], [3], [4]", MutHashSet.joinWith(f, ", ", s));
+        assertEq(expected = "1;2;3;4;", StringBuilder.toString(sb))
+    }
+
     /////////////////////////////////////////////////////////////////////////////
     // toString                                                                //
     /////////////////////////////////////////////////////////////////////////////

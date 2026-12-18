@@ -104,6 +104,26 @@ mod TestMutMap {
     }
 
     /////////////////////////////////////////////////////////////////////////////
+    // mergeWith                                                               //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def mergeWith01(): Unit \ Assert = region rc {
+        let m1: MutMap[Int32, Int32, _] = MutMap.empty(rc);
+        let m2: MutMap[Int32, Int32, _] = MutMap.empty(rc);
+        let sb = StringBuilder.empty(rc);
+        def f(v1, v2) = {
+            StringBuilder.append("${v1},${v2};", sb);
+            v1
+        };
+        List.forEach(x -> MutMap.put(x, x, m1), List#{1, 2, 3, 4, 5});
+        List.forEach(x -> MutMap.put(x, 0, m2), List#{3, 4, 5, 6});
+        MutMap.mergeWith(f, m1, m2);
+        assertEq(expected = List#{(1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 0)}, MutMap.toList(m2));
+        assertEq(expected= "3,0;4,0;5,0;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
     // mergeWithKey                                                            //
     /////////////////////////////////////////////////////////////////////////////
 
@@ -126,6 +146,21 @@ mod TestMutMap {
         assertTrue(MutMap.memberOf(2, m2))
     }
 
+    @Test
+    def mergeWithKey03(): Unit \ Assert = region rc {
+        let m1: MutMap[Int32, Int32, _] = MutMap.empty(rc);
+        let m2: MutMap[Int32, Int32, _] = MutMap.empty(rc);
+        let sb = StringBuilder.empty(rc);
+        def f(k, v1, v2) = {
+            StringBuilder.append("${k},${v1},${v2};", sb);
+            k + v1 
+        };
+        List.forEach(x -> MutMap.put(x, x, m1), List#{1, 2, 3, 4, 5});
+        List.forEach(x -> MutMap.put(x, 0, m2), List#{3, 4, 5, 6});
+        MutMap.mergeWithKey(f, m1, m2);
+        assertEq(expected = List#{(1, 1), (2, 2), (3, 6), (4, 8), (5, 10), (6, 0)}, MutMap.toList(m2));
+        assertEq(expected= "3,3,0;4,4,0;5,5,0;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // getOrAbort                                                              //
@@ -559,6 +594,144 @@ mod TestMutMap {
         MutMap.putWithKey((k, x, y) -> k + x + y, 2, 3, m);
         assertEq(expected = 2, MutMap.size(m));
         assertEq(expected = Some(15), MutMap.get(2, m))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // exists                                                                  //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def exists01(): Unit \ Assert = region rc {
+        let m: MutMap[Int32, Int32, _] = MutMap.empty(rc);
+        assertFalse(MutMap.exists((k, v) -> k == v, m))
+    }
+
+    @Test
+    def exists02(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 2, m);
+        assertFalse(MutMap.exists((k, v) -> k == v, m))
+    }
+
+    @Test
+    def exists03(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 1, m);
+        assertTrue(MutMap.exists((k, v) -> k == v, m))
+    }
+
+    @Test
+    def exists04(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 2, m);
+        MutMap.put(2, 3, m);
+        assertFalse(MutMap.exists((k, v) -> k == v, m))
+    }
+
+    @Test
+    def exists05(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 1, m);
+        MutMap.put(2, 3, m);
+        assertTrue(MutMap.exists((k, v) -> k == v, m))
+    }
+
+    @Test
+    def exists06(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 2, m);
+        MutMap.put(2, 2, m);
+        assertTrue(MutMap.exists((k, v) -> k == v, m))
+    }
+
+    @Test
+    def exists07(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 1, m);
+        MutMap.put(2, 2, m);
+        assertTrue(MutMap.exists((k, v) -> k == v, m))
+    }
+
+    @Test
+    def exists08(): Unit \ Assert = region rc {
+        let m: MutMap[Int32, Int32, _] = MutMap.empty(rc);
+        let sb = StringBuilder.empty(rc);
+        def f(x, y) = {
+            StringBuilder.append("${x};", sb);
+            x == 7 and y == 7
+        };
+        List.forEach(x -> MutMap.put(x, x, m), List#{2, 1, 3, 5, 4, 6, 7});
+        assertTrue(MutMap.exists(f, m));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // forAll                                                                  //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def forAll01(): Unit \ Assert = region rc {
+        let m: MutMap[Int32, Int32, _] = MutMap.empty(rc);
+        assertTrue(MutMap.forAll((k, v) -> k == v, m))
+    }
+
+    @Test
+    def forAll02(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 2, m);
+        assertFalse(MutMap.forAll((k, v) -> k == v, m))
+    }
+
+    @Test
+    def forAll03(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 1, m);
+        assertTrue(MutMap.forAll((k, v) -> k == v, m))
+    }
+
+    @Test
+    def forAll04(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 2, m);
+        MutMap.put(2, 3, m);
+        assertFalse(MutMap.forAll((k, v) -> k == v, m))
+    }
+
+    @Test
+    def forAll05(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 1, m);
+        MutMap.put(2, 3, m);
+        assertFalse(MutMap.forAll((k, v) -> k == v, m))
+    }
+
+    @Test
+    def forAll06(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 2, m);
+        MutMap.put(2, 2, m);
+        assertFalse(MutMap.forAll((k, v) -> k == v, m))
+    }
+
+    @Test
+    def forAll07(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        MutMap.put(1, 1, m);
+        MutMap.put(2, 2, m);
+        assertTrue(MutMap.forAll((k, v) -> k == v, m))
+    }
+
+    @Test
+    def forAll08(): Unit \ Assert = region rc {
+        let m = MutMap.empty(rc);
+        let sb = StringBuilder.empty(rc);
+        def f(x, y) = {
+            StringBuilder.append("${x};", sb);
+            x > 0 and x == y
+        };
+        List.forEach(x -> MutMap.put(x, x, m), List#{2, 1, 3, 5, 4, 6, 7});
+        assertTrue(MutMap.forAll(f, m));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
     }
 
 }

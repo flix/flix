@@ -943,12 +943,12 @@ pub mod Array {
     /// `a2` contains all elements of `a` that do not satisfy the predicate `f`.
     ///
     pub def partition(rc2: Region[r2], rc3: Region[r3], f: a -> Bool \ ef, a: Array[a, r1]): (Array[a, r2], Array[a, r3]) \ { ef, Read[r1], Write[r2], Write[r3] } =
-        let step = {
-            x -> match (a1, a2) ->
-                if (f(x)) (x :: a1, a2) else (a1, x :: a2)
+        def step(acc, x) = {
+            let (k1, k2) = acc;
+            if (f(x)) (ks -> k1(x :: ks), k2) else (k1, ks -> k2(x :: ks))
         };
-        let (xs, ys) = foldRight(step, (Nil, Nil), a);
-        (List.toArray(rc2, xs), List.toArray(rc3, ys))
+        let (fx, fy) = foldLeft(step, (identity, identity), a);
+        (List.toArray(rc2, fx(Nil)), List.toArray(rc3, fy(Nil)))
 
     ///
     /// Returns a pair of arrays `(a1, a2)`.
@@ -1210,14 +1210,15 @@ pub mod Array {
     /// Collects the results of applying the partial function `f` to every element in `a`.
     ///
     pub def filterMap(rc: Region[r2], f: a -> Option[b] \ ef, a: Array[a, r1]): Array[b, r2] \ { ef, Read[r1], Write[r2] } =
-        foldRight(
-            (x, xs) -> match f(x) {
-                case None    => xs
-                case Some(b) => b :: xs
+        foldLeft(
+            (k, x) -> match f(x) {
+                case None    => k
+                case Some(b) => ks -> k(b :: ks)
             },
-            Nil,
+            identity,
             a
         )
+            |> k -> k(Nil)
             |> List.toArray(rc)
 
     ///

@@ -1146,11 +1146,13 @@ pub mod List {
         use Applicative.{<*>};
         @Tailrec
         def loop(l1, l2, k) = match (l1, l2) {
-            case (x :: rs1, y :: rs2) => loop(rs1, rs2, ks -> k(((z, zs) -> z :: zs) <$> f(x, y) <*> ks))
+            case (x :: rs1, y :: rs2) => { 
+                let ans = f(x, y);
+                loop(rs1, rs2, ks -> k(((z, zs) -> z :: zs) <$> ans <*> ks))
+            }
             case (_, _)               => k(Applicative.point(Nil))
         };
         loop(xs, ys, x -> x)
-
     ///
     /// Returns a pair of lists, the first containing all first components in `l`
     /// and the second containing all second components in `l`.

@@ -402,7 +402,7 @@ pub mod Nec {
     pub def map(f: a -> b \ ef, c: Nec[a]): Nec[b] \ ef =
         def loop(c1: Nec[a], k: Nec[b] -> Nec[b] \ ef) = match viewLeft(c1) {
             case ViewLeft.OneLeft(x)      => { let a = f(x); k(NecOne(a)) }
-            case ViewLeft.SomeLeft(x, rs) => loop(rs, ks -> { let a = f(x); k(cons(a, ks)) })
+            case ViewLeft.SomeLeft(x, rs) => { let a = f(x); loop(rs, ks -> k(cons(a, ks))) }
         };
         loop(c, x -> x)
 
@@ -414,7 +414,7 @@ pub mod Nec {
     pub def mapWithIndex(f: (Int32, a) -> b \ ef, c: Nec[a]): Nec[b] \ ef =
         def loop(c1: Nec[a], i: Int32, k: Nec[b] -> Nec[b] \ ef) = match viewLeft(c1) {
             case ViewLeft.OneLeft(x)      => { let a = f(i, x); k(NecOne(a)) }
-            case ViewLeft.SomeLeft(x, rs) => loop(rs, i + 1, ks -> { let a = f(i, x); k(cons(a, ks)) })
+            case ViewLeft.SomeLeft(x, rs) => { let a = f(i, x); loop(rs, i + 1, ks -> k(cons(a, ks))) }
         };
         loop(c, 0, x -> x)
 
@@ -425,8 +425,14 @@ pub mod Nec {
     ///
     pub def ap(f: Nec[a -> b \ ef], c: Nec[a]): Nec[b] \ ef =
         def loop(f1: Nec[a -> b \ ef], k: Nec[b] -> Nec[b] \ ef) = match viewLeft(f1) {
-            case ViewLeft.OneLeft(f2)      => k(map(f2, c))
-            case ViewLeft.SomeLeft(f2, rs) => loop(rs, ks -> k(map(f2, c) `append` ks))
+            case ViewLeft.OneLeft(f2)      => { 
+                let ans = map(f2, c);
+                k(ans)
+            }
+            case ViewLeft.SomeLeft(f2, rs) => { 
+                let ans = map(f2, c); 
+                loop(rs, ks -> k(ans `append` ks))
+            }
         };
         loop(f, x -> x)
 
@@ -436,7 +442,7 @@ pub mod Nec {
     pub def flatMap(f: a -> Nec[b] \ ef, c: Nec[a]): Nec[b] \ ef =
         def loop(c1: Nec[a], k: Nec[b] -> Nec[b] \ ef) = match viewLeft(c1) {
             case ViewLeft.OneLeft(x)      => { let a = f(x); k(a) }
-            case ViewLeft.SomeLeft(x, rs) => loop(rs, ks -> { let a = f(x); k(append(a, ks)) })
+            case ViewLeft.SomeLeft(x, rs) => {let a = f(x); loop(rs, ks -> k(append(a, ks))) }
         };
         loop(c, x -> x)
 
@@ -719,10 +725,22 @@ pub mod Nec {
     ///
     pub def zipWithA(f: (a, b) -> f[c] \ ef, xs: Nec[a], ys: Nec[b]): f[Nec[c]] \ ef with Applicative[f] =
         def loop(v1, v2, k) = match (v1, v2) {
-            case (ViewLeft.SomeLeft(x, c1), ViewLeft.SomeLeft(y, c2)) => loop(viewLeft(c1), viewLeft(c2), ks -> k(cons <$> f(x, y) <*> ks))
-            case (ViewLeft.SomeLeft(x, _), ViewLeft.OneLeft(y))       => k(singleton <$> f(x, y))
-            case (ViewLeft.OneLeft(x), ViewLeft.SomeLeft(y, _))       => k(singleton <$> f(x, y))
-            case (ViewLeft.OneLeft(x), ViewLeft.OneLeft(y))           => k(singleton <$> f(x, y))
+            case (ViewLeft.SomeLeft(x, c1), ViewLeft.SomeLeft(y, c2)) => { 
+                let ans = f(x, y);
+                loop(viewLeft(c1), viewLeft(c2), ks -> k(cons <$> ans <*> ks))
+            }
+            case (ViewLeft.SomeLeft(x, _), ViewLeft.OneLeft(y))       => {
+                let ans = f(x, y);
+                k(singleton <$> ans)
+            }
+            case (ViewLeft.OneLeft(x), ViewLeft.SomeLeft(y, _))       => {
+                let ans = f(x, y);
+                k(singleton <$> ans)
+            }
+            case (ViewLeft.OneLeft(x), ViewLeft.OneLeft(y))           => {
+                let ans = f(x, y);
+                k(singleton <$> ans)
+            }
         };
         loop(viewLeft(xs), viewLeft(ys), x -> x)
 

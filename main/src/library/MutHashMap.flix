@@ -861,7 +861,8 @@ pub mod MutHashMap {
     /// Returns a string formed by applying `f` to each key-value pair and joining with `sep`.
     ///
     pub def joinWith(f: (k, v) -> String \ ef, sep: String, m: MutHashMap[k, v, r]): String \ { ef, Read[r] } =
-        let strs = foldRightWithKey((k, v, acc) -> f(k, v) :: acc, Nil, m);
+        let strsf = foldLeftWithKey((cont, k, v) -> {let a = f(k, v); ks -> cont(a :: ks)}, identity, m);
+        let strs = strsf(Nil);
         String.intercalate(sep, strs)
 
     ///

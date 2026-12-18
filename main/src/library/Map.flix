@@ -692,13 +692,13 @@ pub mod Map {
     /// Returns the union of `m1` and `m2` where key collisions are resolved with the merge function `f`, taking both the key and values.
     ///
     pub def unionWithKey(f: (k, v, v) -> v \ ef, m1: Map[k, v], m2: Map[k, v]): Map[k, v] \ ef with Order[k] =
-        use RedBlackTree.{blackHeight, foldRight, insertWith};
+        use RedBlackTree.{blackHeight, foldLeft, insertWith};
         let Map(t1) = m1;
         let Map(t2) = m2;
         if (blackHeight(t1) < blackHeight(t2))
-            Map(foldRight((k, v, acc) -> insertWith(f, k, v, acc), t2, t1))
+            Map(foldLeft((acc, k, v) -> insertWith(f, k, v, acc), t2, t1))
         else
-            Map(foldRight((k, v, acc) -> insertWith((_, v1, v2) -> f(k, v2, v1), k, v, acc), t1, t2))
+            Map(foldLeft((acc, k, v) -> insertWith((_, v1, v2) -> f(k, v2, v1), k, v, acc), t1, t2))
 
     ///
     /// Returns the left-biased intersection of `m1` and `m2`.
@@ -747,7 +747,7 @@ pub mod Map {
     ///
     pub def differenceWithKey(f: (k, v, v) -> Option[v] \ ef, m1: Map[k, v], m2: Map[k, v]): Map[k, v] \ ef with Order[k] =
         let diff = filterWithKey((k, _) -> not memberOf(k, m2), m1);
-        let g = (k, v, acc) ->
+        let g = (acc, k, v) ->
             if (memberOf(k, m1))
                 match get(k, m1) {
                     case Some(v1) =>
@@ -759,7 +759,7 @@ pub mod Map {
                 }
             else
                 acc;
-        foldRightWithKey(g, diff, m2)
+        foldLeftWithKey(g, diff, m2)
 
     ///
     /// Returns the inverse map of `m`.
@@ -769,7 +769,7 @@ pub mod Map {
     ///
     pub def invert(m: Map[k, v]): Map[v, Set[k]] with Order[k], Order[v] =
         let f = (acc, k, v) -> Map.insertWith(Set.union, v, Set#{k}, acc);
-        Map.foldLeftWithKey(f, empty(), m)
+        foldLeftWithKey(f, empty(), m)
 
     ///
     /// Returns the map `m` as a list of key-value pairs.

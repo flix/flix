@@ -418,6 +418,41 @@ mod TestRedBlackTree {
     def neq01(): Unit \ Assert =
         assertTrue(toRedBlackTree((1, 1) :: Nil) != RedBlackTree.empty())
 
+    /////////////////////////////////////////////////////////////////////////////
+    // exists                                                                  //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def exists01(): Unit \ Assert =
+        let l = List.range(1, 2001);
+        let Map.Map(t) = List.zip(l, l) |> List.toMap;
+        assertTrue(RedBlackTree.exists((k, v) -> k == 1002 and v == 1002, t))
+
+
+    @Test
+    def exists02(): Unit \ Assert =
+        let l1 = List.range(1, 2001);
+        let l2 = List.range(-2000, 0);
+        let Map.Map(t) = List.zip(l1, l2) |> List.toMap;
+        assertTrue(RedBlackTree.exists((k, v) -> k == 1002 and v == -999, t))
+
+    @Test
+    def exists03(): Unit \ Assert =
+        let l = List.range(1, 2001);
+        let Map.Map(t) = List.zip(l, l) |> List.toMap;
+        assertFalse(RedBlackTree.exists((k, v) -> k < 0 or v > 3000, t))
+
+    @Test
+    def exists04(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(x, _) = {
+            StringBuilder.append("${x};", sb);
+            x == 7
+        };
+        let rbt = List.foldLeft((t, x) -> RedBlackTree.insert(x, x, t), RedBlackTree.empty(), List#{2, 1, 3, 5, 4, 6, 7});
+        assertTrue(RedBlackTree.exists(f, rbt));
+        assertEq(expected = "1;2;3;4;5;6;7;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // parExists                                                               //
@@ -442,6 +477,40 @@ mod TestRedBlackTree {
         let Map.Map(t) = List.zip(l, l) |> List.toMap;
         assertFalse(RedBlackTree.parExists((k, v) -> k < 0 or v > 3000, t))
 
+    /////////////////////////////////////////////////////////////////////////////
+    // forAll                                                                  //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def forAll01(): Unit \ Assert =
+        let l = List.range(1, 2001);
+        let Map.Map(t) = List.zip(l, l) |> List.toMap;
+        assertTrue(RedBlackTree.forAll((k, v) -> k == v, t))
+
+    @Test
+    def forAll02(): Unit \ Assert =
+        let l = List.range(1, 2001);
+        let Map.Map(t) = List.zip(l, l) |> List.toMap;
+        assertFalse(RedBlackTree.forAll((k, _) -> k == 1, t))
+
+    @Test
+    def forAll03(): Unit \ Assert =
+        let l1 = List.range(1, 2001);
+        let l2 = List.range(-2000, 0);
+        let Map.Map(t) = List.zip(l1, l2) |> List.toMap;
+        assertTrue(RedBlackTree.forAll((k, v) -> k > v, t))
+
+    @Test
+    def forAll04(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            k > 0 and v > 0
+        };
+        let rbt = List.foldLeft((t, x) -> RedBlackTree.insert(x, x, t), RedBlackTree.empty(), List#{2, 1, 3, 5, 4, 6, 7});
+        assertTrue(RedBlackTree.forAll(f, rbt));
+        assertEq(expected = "1,1;2,2;3,3;4,4;5,5;6,6;7,7;", StringBuilder.toString(sb))
+    }
 
     /////////////////////////////////////////////////////////////////////////////
     // parForAll                                                               //
@@ -728,6 +797,8 @@ mod TestRedBlackTree {
     def joinWith04(): Unit \ Assert =
         let Map.Map(t) = Map#{0 => "1", 1 => "2", 2 => "2"};
         assertEq(expected = "0 => 1, 1 => 2, 2 => 2", RedBlackTree.joinWith((k, v) -> "${k} => ${v}", ", ", t))
+
+
 
     /////////////////////////////////////////////////////////////////////////////
     // filter                                                                  //
@@ -1027,6 +1098,22 @@ mod TestRedBlackTree {
                             |> RedBlackTree.insert(2, 'b') |> RedBlackTree.insert(3, 'c');
         assertEq(expected = Some("3c"), RedBlackTree.findMapRight(f, t));
         assertEq(expected = "3,c;", StringBuilder.toString(sb))
+    }
+
+    /////////////////////////////////////////////////////////////////////////////
+    // foldLeft                                                                //
+    /////////////////////////////////////////////////////////////////////////////
+
+    @Test
+    def foldLeft01(): Unit \ Assert = region rc {
+        let sb = StringBuilder.empty(rc);
+        def f(b, k, v) = {
+            StringBuilder.append("${k},${v};", sb);
+            Int32.max(b, v)
+        };
+        let rbt = List.foldLeft((t, x) -> RedBlackTree.insert(x, x, t), RedBlackTree.empty(), List#{2, 1, 3, 5, 4, 6, 7});
+        assertEq(expected = 7, RedBlackTree.foldLeft(f, 0, rbt));
+        assertEq(expected = "1,1;2,2;3,3;4,4;5,5;6,6;7,7;", StringBuilder.toString(sb))
     }
 
 }
