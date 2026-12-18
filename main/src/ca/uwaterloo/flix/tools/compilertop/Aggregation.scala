@@ -166,12 +166,15 @@ object Aggregation {
     case Sort.Evars => m.totalEvars.toDouble
   }
 
+  /** Returns the name of the module of the def `s`: its dot-joined namespace, or `(root)` when empty. */
+  def moduleName(s: DefnStats): String = {
+    val ns = s.sym.namespace
+    if (ns.isEmpty) "(root)" else ns.mkString(".")
+  }
+
   /** Groups `snap` by namespace, sums each metric, and returns rows sorted by `srt` descending. */
   def aggregateByModule(snap: Vector[DefnStats], srt: Sort): Vector[ModuleStats] = {
-    val groups = snap.groupBy { s =>
-      val ns = s.sym.namespace
-      if (ns.isEmpty) "(root)" else ns.mkString(".")
-    }
+    val groups = snap.groupBy(moduleName)
     groups.iterator.map { case (mod, defs) =>
       val totalNanos = defs.iterator.map(_.totalNanos).sum
       val totalLines = defs.iterator.map(s => lineCount(s.loc)).sum

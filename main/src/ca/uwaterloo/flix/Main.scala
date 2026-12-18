@@ -98,8 +98,9 @@ object Main {
     )
 
     // Don't use progress bar / --top TUI if not attached to a console.
+    // Without its TUI, --top only has an effect with --json, which writes the profile to files.
     if (System.console() == null) {
-      options = options.copy(progress = false, compilerTop = false)
+      options = options.copy(progress = false, compilerTop = cmdOpts.top && cmdOpts.json)
     }
 
     // Don't use progress bar if --top is set: the live TUI repaints the screen
@@ -795,7 +796,7 @@ object Main {
         text("number of threads to use for compilation.")
 
       opt[Unit]("top").action((_, c) => c.copy(top = true)).
-        text("displays a live view of where the compiler spends its time.")
+        text("displays a live view of where the compiler spends its time. With --json, also writes it to ./build/top/.")
 
       opt[Unit]("yes").action((_, c) => c.copy(assumeYes = true)).
         text("automatically answer yes to all prompts.")
