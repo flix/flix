@@ -1793,6 +1793,56 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
     rejectError[RedundancyError.UnusedDefSym](result)
   }
 
+  test("UnusedValSym.01") {
+    val input =
+      """
+        |mod N {
+        |    val v: Bool = true
+        |}
+        |""".stripMargin
+
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.UnusedValSym](result)
+  }
+
+  test("UnusedValSym.02") {
+    val input =
+      """
+        |mod N {
+        |    pub val v: Bool = true
+        |}
+        |""".stripMargin
+
+    val result = check(input, Options.TestWithLibNix)
+    rejectError[RedundancyError.UnusedValSym](result)
+  }
+
+  test("UnusedValSym.03") {
+    val input =
+      """
+        |mod N {
+        |    val v: Bool = true
+        |    pub def f(): Bool = v
+        |}
+        |""".stripMargin
+
+    val result = check(input, Options.TestWithLibNix)
+    rejectError[RedundancyError.UnusedValSym](result)
+  }
+
+  test("UnusedValSym.04") {
+    val input =
+      """
+        |mod N {
+        |    val v: Bool = true
+        |    pub val w: Bool = v
+        |}
+        |""".stripMargin
+
+    val result = check(input, Options.TestWithLibNix)
+    rejectError[RedundancyError.UnusedValSym](result)
+  }
+
   test("UnusedEffSym.01") {
     val input =
       """

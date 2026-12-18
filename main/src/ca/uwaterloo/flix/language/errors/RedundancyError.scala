@@ -319,6 +319,27 @@ object RedundancyError {
   }
 
   /**
+    * An error raised to indicate that the val with the symbol `sym` is not used.
+    *
+    * @param sym the unused val symbol.
+    */
+  case class UnusedValSym(sym: Symbol.ValSym) extends RedundancyError {
+    def code: ErrorCode = ErrorCode.E7957
+
+    def summary: String = s"Unused val '${sym.name}'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Unused val '${red(sym.name)}'. The val is never referenced.
+         |
+         |${highlight(sym.loc, "unused val.", fmt)}
+         |""".stripMargin
+    }
+
+    def loc: SourceLocation = sym.loc
+  }
+
+  /**
     * An error raised to indicate that the effect with the symbol `sym` is not used.
     *
     * @param sym the unused effect symbol.
