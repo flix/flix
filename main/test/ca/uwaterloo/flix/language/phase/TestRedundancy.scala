@@ -1781,7 +1781,6 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
   }
 
   test("UnusedDefSym.Val.01") {
-    // A def referenced only from a val's body is used, not dead.
     val input =
       """
         |mod N {
