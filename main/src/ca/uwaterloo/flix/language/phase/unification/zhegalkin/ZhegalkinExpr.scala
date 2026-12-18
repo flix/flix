@@ -28,7 +28,7 @@ object ZhegalkinExpr {
     * }}}
     *
     * A term whose coefficient is empty is dropped. The terms of the result are therefore in the
-    * order of [[compareVars]], with distinct variables and non-empty coefficients.
+    * order of [[compareVarSets]], with distinct variables and non-empty coefficients.
     *
     * This is also xor: the xor of any number of expressions is the xor of their constants and all
     * of their terms (see [[computeXor]] and [[mkXorAll]]).
@@ -36,7 +36,7 @@ object ZhegalkinExpr {
   def mkZhegalkinExpr[T](cst: T, terms: List[ZhegalkinTerm[T]])(implicit alg: ZhegalkinAlgebra[T], lat: BoolLattice[T]): ZhegalkinExpr[T] = {
     // Sort the terms by their variables.
     val sorted = mutable.ArrayBuffer.from(terms)
-    sorted.sortInPlaceWith((t1, t2) => compareVars(t1.vars, t2.vars) < 0)
+    sorted.sortInPlaceWith((t1, t2) => compareVarSets(t1.vars, t2.vars) < 0)
 
     // Combine every run of terms with the same variables.
     val ts = mutable.ListBuffer.empty[ZhegalkinTerm[T]]
@@ -46,7 +46,7 @@ object ZhegalkinExpr {
       val t = sorted(i)
       var c = t.cst
       var j = i + 1
-      while (j < n && compareVars(sorted(j).vars, t.vars) == 0) {
+      while (j < n && compareVarSets(sorted(j).vars, t.vars) == 0) {
         c = mkXor(c, sorted(j).cst)
         j += 1
       }
@@ -76,7 +76,7 @@ object ZhegalkinExpr {
     * The terms of a Zhegalkin expression are kept in this order, with distinct variables (see
     * [[mkZhegalkinExpr]]). This makes the representation of a polynomial unique.
     */
-  private def compareVars(vars1: SortedSet[ZhegalkinVar], vars2: SortedSet[ZhegalkinVar]): Int = {
+  private def compareVarSets(vars1: SortedSet[ZhegalkinVar], vars2: SortedSet[ZhegalkinVar]): Int = {
     if (vars1 eq vars2) {
       return 0
     }
@@ -338,7 +338,7 @@ case class ZhegalkinExpr[T](cst: T, terms: List[ZhegalkinTerm[T]]) {
 
   // Representation Invariants:
   //  The terms have non-empty coefficients and distinct variables, and are sorted by their
-  //  variables (see ZhegalkinExpr.compareVars).
+  //  variables (see ZhegalkinExpr.compareVarSets).
   //  if (this == ZhegalkinExpr.zero) {
   //    assert(this eq ZhegalkinExpr.zero)
   //  }
