@@ -51,17 +51,13 @@ jobs:
       fail-fast: false
       matrix:
         repo:
-          - "flix/chalk"
-          - "flix/datalog2"
           - "flix/extras"
+          - "flix/jvm"
           - "flix/museum"
           - "flix/sqlslop"
-          - "JonathanStarup/Flix-ANSI-Terminal"
-          - "JonathanStarup/ListSet"
           - "JonathanStarup/talpin1992-in-flix"
           - "ababup1192/flix_game_engine"
           - "magnus-madsen/bibblitz"
-          - "mlutze/flix-json"
           - "mlutze/flixball-2"
           - "rywiese/scope-graphs"
           - "stephentetley/flix-htmldoc"
