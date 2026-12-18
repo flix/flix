@@ -37,13 +37,20 @@ object PredDeps {
     val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(ParOps.parMapValues(_)(visitTrait))
     val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances, (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor)(ParOps.parMapValueList(_)(visitInstance))
 
+    val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(ParOps.parMapValues(_)(visitVal))
+
     val g = LabelledPrecedenceGraph(sctx.edges.asScala.toVector)
-    (root.copy(defs = defs, traits = traits, instances = instances, precedenceGraph = g), List.empty)
+    (root.copy(defs = defs, traits = traits, instances = instances, vals = vals, precedenceGraph = g), List.empty)
   }
 
   private def visitDef(defn: Def)(implicit sctx: SharedContext): Def = {
     visitExp(defn.exp)
     defn
+  }
+
+  private def visitVal(vl: Val)(implicit sctx: SharedContext): Val = {
+    visitExp(vl.exp)
+    vl
   }
 
   private def visitTrait(trt: Trait)(implicit sctx: SharedContext): Trait = {

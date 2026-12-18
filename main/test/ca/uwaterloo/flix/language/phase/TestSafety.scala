@@ -181,6 +181,17 @@ class TestSafety extends AnyFunSuite with TestUtils {
   }
 
   // TODO NS-REFACTOR find out if wildcard and wild variable are different
+  test("NonPositivelyBoundVariable.Val.01") {
+    val input =
+      """
+        |pub val v: #{ A(Int32), B(Int32) } = #{
+        |    A(x) :- not B(x).
+        |}
+      """.stripMargin
+    val result = check(input, DefaultOptions)
+    expectError[IllegalNonPositivelyBoundVar](result)
+  }
+
   test("NegativelyBoundWildVariable.01") {
     val input =
       """

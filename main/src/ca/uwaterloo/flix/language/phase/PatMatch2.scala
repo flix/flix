@@ -611,14 +611,21 @@ object PatMatch2 {
       val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances,
         (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor
       )(ParOps.parMapValueList(_)(visitInstance))
+      val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(ParOps.parMapValues(_)(visitVal))
 
-      (root.copy(defs = defs, traits = traits, instances = instances), sctx.errors.asScala.toList)
+      (root.copy(defs = defs, traits = traits, instances = instances, vals = vals), sctx.errors.asScala.toList)
     }
 
   /** Visits a definition, checking all match expressions in its body. */
   private def visitDef(defn: TypedAst.Def)(implicit sctx: SharedContext, root: Root, flix: Flix): TypedAst.Def = {
     visitExp(defn.exp)
     defn
+  }
+
+  /** Visits a val, checking all match expressions in its body. */
+  private def visitVal(vl: TypedAst.Val)(implicit sctx: SharedContext, root: Root, flix: Flix): TypedAst.Val = {
+    visitExp(vl.exp)
+    vl
   }
 
   /** Visits a trait, checking match expressions in all signature default implementations. */

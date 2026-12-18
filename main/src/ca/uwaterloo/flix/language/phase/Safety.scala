@@ -34,8 +34,9 @@ object Safety {
     val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(ParOps.parMapValues(_)(visitTrait))
     val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances, (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor)(ParOps.parMapValueList(_)(visitInstance))
     val uses = changeSet.updateStaleValueLists(root.uses, oldRoot.uses, (uoi1: UseOrImport, uoi2: UseOrImport) => uoi1 == uoi2)(ParOps.parMapValueList(_)(visitUseOrImport))
+    val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(ParOps.parMapValues(_)(visitVal))
 
-    (root.copy(defs = defs, traits = traits, instances = instances, uses = uses), sctx.errors.asScala.toList)
+    (root.copy(defs = defs, traits = traits, instances = instances, uses = uses, vals = vals), sctx.errors.asScala.toList)
   }
 
   /** Checks the safety and well-formedness of `defn`. */
@@ -44,6 +45,14 @@ object Safety {
     checkSpecPermissions(defn.spec)
     visitExp(defn.exp)
     defn
+  }
+
+  /** Checks the safety and well-formedness of `vl`. */
+  private def visitVal(vl: Val)(implicit sctx: SharedContext, root: Root, flix: Flix): Val = {
+    implicit val renv: RigidityEnv = RigidityEnv.empty
+    checkIOPermissions(vl.tpe.effects, vl.tpe.loc)
+    visitExp(vl.exp)
+    vl
   }
 
   /** Checks the safety and well-formedness of `trt`. */
