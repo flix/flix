@@ -342,12 +342,6 @@ case class ZhegalkinExpr[T](cst: T, terms: List[ZhegalkinTerm[T]]) {
   // Representation Invariants:
   //  The terms have non-empty coefficients and distinct variables, and are sorted by their
   //  variables (see ZhegalkinExpr.compareVarSets).
-  //  if (this == ZhegalkinExpr.zero) {
-  //    assert(this eq ZhegalkinExpr.zero)
-  //  }
-  //  if (this == ZhegalkinExpr.one) {
-  //    assert(this eq ZhegalkinExpr.one)
-  //  }
 
   /**
     * Returns all flexible variables in the given Zhegalkin expression `e`.
