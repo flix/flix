@@ -75,6 +75,7 @@ object Redundancy {
       errorsFromVals ++
       errorsFromTraits ++
       checkUnusedDefs()(sctx, root) ++
+      checkUnusedVals()(sctx, root) ++
       checkUnusedEffects()(sctx, root) ++
       checkUnusedTypeParamsEffects()(root) ++
       checkUnusedEnumsAndTags()(sctx, root) ++
@@ -95,6 +96,19 @@ object Redundancy {
     for ((_, defn) <- root.defs) {
       if (deadDef(defn)) {
         result += UnusedDefSym(defn.sym)
+      }
+    }
+    result.toList
+  }
+
+  /**
+    * Checks for unused val symbols.
+    */
+  private def checkUnusedVals()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
+    val result = new ArrayBuffer[RedundancyError]
+    for ((_, vl) <- root.vals) {
+      if (deadVal(vl)) {
+        result += UnusedValSym(vl.sym)
       }
     }
     result.toList
@@ -392,7 +406,9 @@ object Redundancy {
       case (true, true) => Used.empty + HiddenVarSym(sym, loc)
     }
 
-    case Expr.Val(_, _, _) => Used.empty
+    case Expr.Val(symUse, _, _) =>
+      sctx.valSyms.put(symUse.sym, ())
+      Used.empty
 
     case Expr.Hole(sym, _, _, _, _) =>
       lctx.holeSyms += sym
@@ -1216,6 +1232,14 @@ object Redundancy {
       !sctx.defSyms.containsKey(decl.sym)
 
   /**
+    * Returns `true` if the given val `decl` is unused according to `used`.
+    */
+  private def deadVal(decl: Val)(implicit sctx: SharedContext): Boolean =
+    !decl.mod.isPublic &&
+      !decl.sym.name.startsWith("_") &&
+      !sctx.valSyms.containsKey(decl.sym)
+
+  /**
     * Returns `true` if the given definition `decl` is unused according to `used`.
     */
   private def deadEffect(decl: Effect)(implicit ctx: SharedContext): Boolean =
@@ -1408,6 +1432,7 @@ object Redundancy {
       new ConcurrentHashMap(),
       new ConcurrentHashMap(),
       new ConcurrentHashMap(),
+      new ConcurrentHashMap(),
       new ConcurrentHashMap())
   }
 
@@ -1415,12 +1440,14 @@ object Redundancy {
     * A global shared context. Must be thread-safe.
     *
     * @param defSyms  the def symbols used anywhere in the program.
+    * @param valSyms  the val symbols used anywhere in the program.
     * @param sigSyms  the sig symbols used anywhere in the program.
     * @param effSyms  the eff symbols used anywhere in the program.
     * @param enumSyms the enum symbols used anywhere in the program.
     * @param caseSyms the case symbols used anywhere in the program.
     */
   private case class SharedContext(defSyms: ConcurrentHashMap[Symbol.DefnSym, Unit],
+                                   valSyms: ConcurrentHashMap[Symbol.ValSym, Unit],
                                    sigSyms: ConcurrentHashMap[Symbol.SigSym, Unit],
                                    effSyms: ConcurrentHashMap[Symbol.EffSym, Unit],
                                    structSyms: ConcurrentHashMap[Symbol.StructSym, Unit],
