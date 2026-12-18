@@ -47,11 +47,13 @@ object ZhegalkinExpr {
       val t = sorted(i)
       var c = t.cst
       var j = i + 1
+      // Xor into c the coefficient of every following term with the same variables as t.
       while (j < n && compareVarSets(sorted(j).vars, t.vars) == 0) {
         c = mkXor(c, sorted(j).cst)
         j += 1
       }
       if (!lat.isBot(c)) {
+        // The coefficient is non-empty: keep the term, and reuse t if the run is t alone.
         ts += (if (j == i + 1) t else ZhegalkinTerm(c, t.vars))
       }
       i = j
