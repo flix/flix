@@ -56,6 +56,10 @@ object Redundancy {
       case (acc, (_, decl)) => acc ++ visitSig(decl)(sctx, root, flix)
     }, _ ++ _).errors.toList
 
+    val errorsFromVals = ParOps.parAgg(root.vals, Used.empty)({
+      case (acc, (_, decl)) => acc ++ visitVal(decl)(sctx, root, flix)
+    }, _ ++ _).errors.toList
+
     val errorsFromInst = ParOps.parAgg(TypedAstOps.instanceDefsOf(root), Used.empty)({
       case (acc, decl) => acc ++ visitDef(decl)(sctx, root, flix)
     }, _ ++ _).errors.toList
@@ -68,6 +72,7 @@ object Redundancy {
     val errors = errorsFromDefs ++
       errorsFromInst ++
       errorsFromSigs ++
+      errorsFromVals ++
       errorsFromTraits ++
       checkUnusedDefs()(sctx, root) ++
       checkUnusedEffects()(sctx, root) ++
@@ -306,6 +311,28 @@ object Redundancy {
     val usedAll = (usedExp ++
       unusedFormalParams ++
       unusedTypeParams).copy(varSyms = Set.empty)
+
+    // If the expression has no holes nor errors then we return usedAll.
+    // Otherwise, we discard all unused variable errors.
+    if (lctx.holeSyms.isEmpty && lctx.errorLocs.isEmpty)
+      usedAll
+    else
+      usedAll.withoutUnusedVars
+  }
+
+  /**
+    * Checks for unused symbols in the given val and returns all used symbols.
+    */
+  private def visitVal(vl: Val)(implicit sctx: SharedContext, root: Root, flix: Flix): Used = {
+    // Create fresh local context.
+    implicit val lctx: LocalContext = LocalContext.mk()
+
+    // Compute the used symbols inside the val. A val has no formal or type parameters, so there is
+    // nothing to seed the environment with, and nothing to report as an unused parameter.
+    val usedExp = visitExp(vl.exp, Env.empty, RecursionContext.ofVal)
+
+    // Remove all variable symbols.
+    val usedAll = usedExp.copy(varSyms = Set.empty)
 
     // If the expression has no holes nor errors then we return usedAll.
     // Otherwise, we discard all unused variable errors.
@@ -1414,6 +1441,12 @@ object Redundancy {
       * Initializes a context under the given signature.
       */
     def ofSig(sig: Symbol.SigSym): RecursionContext = RecursionContext(defn = None, sig = Some(sig), vars = Set.empty)
+
+    /**
+      * Initializes a context under a val. A val cannot be recursive, so there is no enclosing
+      * symbol whose uses must be discounted.
+      */
+    def ofVal: RecursionContext = RecursionContext(defn = None, sig = None, vars = Set.empty)
   }
 
   /**
