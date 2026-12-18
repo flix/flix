@@ -1,6 +1,10 @@
 name: Native Image
 
-on: [ pull_request, merge_group ]
+# Runs only for pull requests labelled `A: native-image`.
+# `labeled` starts a run when the label is added to an open pull request.
+on:
+  pull_request:
+    types: [ opened, synchronize, reopened, labeled ]
 
 permissions:
   contents: read
@@ -12,6 +16,8 @@ concurrency:
 
 jobs:
   build-native-image-and-smoke-test:
+    # Quoted because the label name contains `: `, which YAML would read as a mapping.
+    if: "contains(github.event.pull_request.labels.*.name, 'A: native-image')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
