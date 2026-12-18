@@ -1477,6 +1477,18 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
     expectError[TypeError](result)
   }
 
+  test("UnusedVarSym.Val.01") {
+    val input =
+      s"""
+         |pub val v: Int32 =
+         |  let x = 123;
+         |  456
+         |
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.UnusedVarSym](result)
+  }
+
   test("UselessExpression.01") {
     val input =
       s"""
@@ -1766,6 +1778,19 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
 
     val result = check(input, Options.TestWithLibNix)
     expectError[RedundancyError.UnusedDefSym](result)
+  }
+
+  test("UnusedDefSym.Val.01") {
+    val input =
+      """
+        |mod N {
+        |    def foo(): Bool = true
+        |    pub val v: Bool = foo()
+        |}
+        |""".stripMargin
+
+    val result = check(input, Options.TestWithLibNix)
+    rejectError[RedundancyError.UnusedDefSym](result)
   }
 
   test("UnusedEffSym.01") {
