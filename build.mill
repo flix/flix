@@ -90,7 +90,7 @@ object flix extends ScalaModule with NativeImageModule {
 
     def mvnDeps = Seq(
       mvn"org.scalatest::scalatest:3.2.20",
-      mvn"org.scala-lang.modules::scala-xml:2.4.0",
+      mvn"org.scala-lang.modules::scala-xml:2.5.0",
     )
 
     def forkArgs = Seq("-Xmx3g")
