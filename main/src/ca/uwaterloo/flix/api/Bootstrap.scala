@@ -15,7 +15,6 @@ import ca.uwaterloo.flix.language.ast.{Scheme, TypedAst}
 import ca.uwaterloo.flix.language.jvm.ClassDescs
 import ca.uwaterloo.flix.language.phase.jvm.JvmClass
 
-import java.lang.constant.ClassDesc
 import ca.uwaterloo.flix.runtime.{CompilationResult, JvmLoader}
 import ca.uwaterloo.flix.runtime.shell.FileWatcher
 import ca.uwaterloo.flix.tools.{Stat, Tester}
@@ -1566,9 +1565,9 @@ class Bootstrap(val projectPath: Path, token: Option[String]) {
     *
     * @see [[Bootstrap.getClassDirectory]]
     */
-  private def writeClasses(classes: Map[ClassDesc, JvmClass]): Result[Unit, BootstrapError] = {
+  private def writeClasses(classes: Seq[JvmClass]): Result[Unit, BootstrapError] = {
     val classDir = Bootstrap.getClassDirectory(projectPath)
-    Result.traverse(classes.values.toList)(writeClass(classDir, _)).map(_ => ())
+    Result.traverse(classes.toList)(writeClass(classDir, _)).map(_ => ())
   }
 
   /**
@@ -1690,10 +1689,10 @@ class Bootstrap(val projectPath: Path, token: Option[String]) {
   /**
     * Adds all `classes` to `zip`, writing the bytecode directly from memory.
     */
-  private def addClassesToZip(classes: Map[ClassDesc, JvmClass], zip: ZipOutputStream): Unit = {
+  private def addClassesToZip(classes: Seq[JvmClass], zip: ZipOutputStream): Unit = {
     // Add all classes.
     // Here we sort entries by their entry name to apply https://reproducible-builds.org/
-    val entries = classes.values.map(clazz => (ClassDescs.classFileNameOf(clazz.name), clazz)).toList.sortBy(_._1)
+    val entries = classes.map(clazz => (ClassDescs.classFileNameOf(clazz.name), clazz)).toList.sortBy(_._1)
     for ((entryName, clazz) <- entries) {
       FileOps.addToZip(zip, entryName, clazz.bytecode)
     }

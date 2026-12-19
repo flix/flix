@@ -11,8 +11,6 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.BytecodeAst
 import ca.uwaterloo.flix.language.phase.jvm.JvmClass
 
-import java.lang.constant.ClassDesc
-
 /**
   * A class representing the result of a compilation.
   *
@@ -28,7 +26,7 @@ class CompilationResult(val root: BytecodeAst.Root,
                        ) {
 
   /** Returns the generated JVM classes. */
-  def getClasses: Map[ClassDesc, JvmClass] =
+  def getClasses: Seq[JvmClass] =
     root.classes
 
   /** Returns the total number of lines of compiled code. */

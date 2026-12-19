@@ -49,7 +49,7 @@ object JvmLoader {
       val root = result.root
 
       // Load each class into the JVM in a fresh class loader.
-      implicit val loadedClasses: Map[ClassDesc, Class[?]] = loadAll(root.classes.values, flix.jarLoader)
+      implicit val loadedClasses: Map[ClassDesc, Class[?]] = loadAll(root.classes, flix.jarLoader)
 
       // The methods are looked up here, once, so that a missing one is reported at load time.
       val tests = MapOps.mapValuesWithKey(root.tests) {

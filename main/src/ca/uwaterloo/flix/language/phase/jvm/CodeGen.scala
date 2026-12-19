@@ -121,7 +121,7 @@ object CodeGen {
 
     val otherClasses = ParOps.parMap(namespaceFamilies ::: families)(family => family()).flatten
 
-    val classes = (functionAndClosureClasses ++ otherClasses).map(clazz => clazz.name -> clazz).toMap
+    val classes = functionAndClosureClasses ++ otherClasses
 
     val tests = testDefs.map {
       case defn =>
