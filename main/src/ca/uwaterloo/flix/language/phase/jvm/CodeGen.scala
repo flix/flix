@@ -9,7 +9,7 @@
 package ca.uwaterloo.flix.language.phase.jvm
 
 import ca.uwaterloo.flix.api.Flix
-import ca.uwaterloo.flix.language.ast.{BytecodeAst, SimpleType}
+import ca.uwaterloo.flix.language.ast.{BytecodeAst, SimpleType, Symbol}
 import ca.uwaterloo.flix.language.ast.JvmAst.*
 import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugNoOp
 import ca.uwaterloo.flix.language.phase.jvm.classes.{GenAbstractArrow, GenArrow, GenCastError, GenEffectCall, GenExtTag, GenExtTagged, GenFlixError, GenFrame, GenFrames, GenFramesCons, GenFramesNil, GenHandler, GenHoleError, GenHost, GenLazy, GenMain, GenMatchError, GenNullaryTag, GenRecord, GenRecordEmpty, GenRecordExtend, GenRegion, GenReifiedSourceLocation, GenResult, GenResumption, GenResumptionCons, GenResumptionNil, GenResumptionWrapper, GenStruct, GenSuspension, GenTag, GenTagged, GenThunk, GenTuple, GenUncaughtExceptionHandler, GenUnhandledEffectError, GenUnit, GenValue}
@@ -19,6 +19,18 @@ import java.lang.constant.ClassDesc
 
 
 object CodeGen {
+
+  /**
+    * A unit of work for the thread pool: the classes of a family, the class of a function, or
+    * the class of a closure.
+    */
+  private sealed trait Task
+
+  private object Task {
+    case class Family(gen: () => Iterable[JvmClass]) extends Task
+    case class Function(defn: Def) extends Task
+    case class Closure(clo: Clo) extends Task
+  }
 
   /** Emits JVM bytecode for `root`. */
   def run(root: Root)(implicit flix: Flix): BytecodeAst.Root = flix.phase("CodeGen") {
@@ -38,15 +50,10 @@ object CodeGen {
     )
     val allTypes = root.types ++ requiredTypes
 
-    // Generate function and closure classes. This is by far the largest family and it is generated
-    // in parallel internally, so it gets the whole thread pool to itself before the other families.
-    val functionAndClosureClasses = GenFunAndClosureClasses.gen(root.defs, root.clos)
-
     // Both the function interfaces and the closure abstract classes are derived from these.
     val erasedFunctionTypes = getErasedArrowsOf(allTypes)
 
-    // Every other family of classes, as a thunk. The families are independent of each other, so
-    // they are generated in parallel.
+    // Every family of classes other than the function and closure classes, as a thunk.
     //
     // A thunk runs on a worker of the thread pool, so it must not itself use `ParOps`: a worker
     // that waits for other workers takes a thread away from them, and can starve the pool.
@@ -106,16 +113,26 @@ object CodeGen {
       )
     )
 
-    val otherClasses = ParOps.parMap(families)(family => family()).flatten
+    // The families, the functions, and the closures are independent of each other, so a single
+    // parallel pass generates all classes. The families come first: a few of them are far larger
+    // than any function or closure class, so none of them must be left for last.
+    val tasks: Iterable[Task] = families.view.map(Task.Family(_)) ++
+      root.defs.values.view.map(Task.Function(_)) ++
+      root.clos.values.view.map(Task.Closure(_))
 
-    val classes = functionAndClosureClasses ++ otherClasses
+    val classes = ParOps.parFlatMap(tasks) {
+      case Task.Family(gen) => gen()
+      case Task.Function(defn) => List(GenFunAndClosureClasses.genFunctionClass(defn))
+      case Task.Closure(clo) => List(GenFunAndClosureClasses.genClosureClass(clo))
+    }
 
     // The method that runs a test is on the function class of the test.
-    val tests = root.defs.values.collect {
-      case defn if defn.ann.isTest =>
+    val tests = ParOps.parAgg(root.defs.values, Map.empty[Symbol.DefnSym, BytecodeAst.Test])({
+      case (acc, defn) if defn.ann.isTest =>
         val shim = GenFunAndClosureClasses.testShimMethod(defn.sym)
-        defn.sym -> BytecodeAst.Test(shim.clazz, shim.name, defn.ann.isSkip)
-    }.toMap
+        acc + (defn.sym -> BytecodeAst.Test(shim.clazz, shim.name, defn.ann.isSkip))
+      case (acc, _) => acc
+    }, _ ++ _)
     val main = root.mainEntryPoint.map{
       case _ =>
         BytecodeAst.Def(GenMain.Desc, GenMain.MainMethod.name)
