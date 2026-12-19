@@ -12,7 +12,7 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.{BytecodeAst, SimpleType}
 import ca.uwaterloo.flix.language.ast.JvmAst.*
 import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugNoOp
-import ca.uwaterloo.flix.language.phase.jvm.classes.{GenAbstractArrow, GenArrow, GenCastError, GenEffectCall, GenExtTag, GenExtTagged, GenFlixError, GenFrame, GenFrames, GenFramesCons, GenFramesNil, GenHandler, GenHoleError, GenHost, GenLazy, GenMain, GenMatchError, GenNamespace, GenNullaryTag, GenRecord, GenRecordEmpty, GenRecordExtend, GenRegion, GenReifiedSourceLocation, GenResult, GenResumption, GenResumptionCons, GenResumptionNil, GenResumptionWrapper, GenStruct, GenSuspension, GenTag, GenTagged, GenThunk, GenTuple, GenUncaughtExceptionHandler, GenUnhandledEffectError, GenUnit, GenValue}
+import ca.uwaterloo.flix.language.phase.jvm.classes.{GenAbstractArrow, GenArrow, GenCastError, GenEffectCall, GenExtTag, GenExtTagged, GenFlixError, GenFrame, GenFrames, GenFramesCons, GenFramesNil, GenHandler, GenHoleError, GenHost, GenLazy, GenMain, GenMatchError, GenNullaryTag, GenRecord, GenRecordEmpty, GenRecordExtend, GenRegion, GenReifiedSourceLocation, GenResult, GenResumption, GenResumptionCons, GenResumptionNil, GenResumptionWrapper, GenStruct, GenSuspension, GenTag, GenTagged, GenThunk, GenTuple, GenUncaughtExceptionHandler, GenUnhandledEffectError, GenUnit, GenValue}
 import ca.uwaterloo.flix.util.ParOps
 
 import java.lang.constant.ClassDesc
@@ -41,10 +41,6 @@ object CodeGen {
     // Generate function and closure classes. This is by far the largest family and it is generated
     // in parallel internally, so it gets the whole thread pool to itself before the other families.
     val functionAndClosureClasses = GenFunAndClosureClasses.gen(root.defs, root.clos)
-
-    // A namespace class holds the shim methods of the namespace's tests, so only namespaces
-    // with tests get one.
-    val testDefs = root.defs.values.filter(_.ann.isTest).toList
 
     // Both the function interfaces and the closure abstract classes are derived from these.
     val erasedFunctionTypes = getErasedArrowsOf(allTypes)
@@ -110,22 +106,14 @@ object CodeGen {
       )
     )
 
-    // A namespace class has one method per test of its namespace, which makes it far larger than
-    // any of the classes above, so each namespace class gets a thunk of its own. The namespaces
-    // with the most tests come first, so that no large class is left for last.
-    val namespaceFamilies: List[() => Iterable[JvmClass]] = testDefs.groupBy(_.sym.namespace).toList.sortBy {
-      case (_, defs) => -defs.length
-    }.map {
-      case (ns, defs) => () => List(GenNamespace.gen(ns, defs.map(_.sym)))
-    }
-
-    val otherClasses = ParOps.parMap(namespaceFamilies ::: families)(family => family()).flatten
+    val otherClasses = ParOps.parMap(families)(family => family()).flatten
 
     val classes = functionAndClosureClasses ++ otherClasses
 
-    val tests = testDefs.map {
-      case defn =>
-        val shim = GenNamespace.ShimMethod(defn.sym)
+    // The method that runs a test is on the function class of the test.
+    val tests = root.defs.values.collect {
+      case defn if defn.ann.isTest =>
+        val shim = GenFunAndClosureClasses.testShimMethod(defn.sym)
         defn.sym -> BytecodeAst.Test(shim.clazz, shim.name, defn.ann.isSkip)
     }.toMap
     val main = root.mainEntryPoint.map{

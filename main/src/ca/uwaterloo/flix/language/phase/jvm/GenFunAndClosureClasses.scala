@@ -66,6 +66,14 @@ object GenFunAndClosureClasses {
   }
 
   /**
+    * Returns the `static void runTest()` method on the function class of the test `sym`.
+    *
+    * The method runs the test (see [[runUnitDef]]). Only the function class of a test has it.
+    */
+  def testShimMethod(sym: Symbol.DefnSym): StaticMethod =
+    StaticMethod(defnDesc(sym), "runTest", MethodTypeDescs.NothingToVoid)
+
+  /**
     * Returns the function- and closure-classes for the given `defs` and `clos`.
     */
   def gen(defs: Map[Symbol.DefnSym, Def], clos: Map[Symbol.DefnSym, Clo])(implicit root: Root, flix: Flix): List[JvmClass] = {
@@ -117,6 +125,9 @@ object GenFunAndClosureClasses {
     *     EnterLabel:
     *     // body code ...
     *   }
+    *
+    *   // only if the function is a test
+    *   public static final void runTest() { ... }
     * }
     * }}}
     */
@@ -134,6 +145,7 @@ object GenFunAndClosureClasses {
     // Methods
     compileStaticInvokeMethod(visitor, className, defn)
     compileStaticApplyMethod(visitor, className, defn)
+    if (defn.ann.isTest) compileTestShimMethod(visitor, defn)
 
     visitor.visitEnd()
     visitor.toByteArray
@@ -177,6 +189,9 @@ object GenFunAndClosureClasses {
     *     x.l2 = this.l2;
     *     return x;
     *   }
+    *
+    *   // only if the function is a test
+    *   public static final void runTest() { ... }
     * }
     * }}}
     */
@@ -202,6 +217,7 @@ object GenFunAndClosureClasses {
     compileInvokeMethod(visitor, className)
     compileFrameMethod(visitor, className, Nil, defn.fparams, defn.lparams, defn.pcPoints, defn.expr, defn.loc)
     compileCopyMethod(visitor, className, Nil, defn.fparams, defn.lparams)
+    if (defn.ann.isTest) compileTestShimMethod(visitor, defn)
 
     visitor.visitEnd()
     visitor.toByteArray
@@ -294,6 +310,21 @@ object GenFunAndClosureClasses {
 
     visitor.visitEnd()
     visitor.toByteArray
+  }
+
+  /**
+    * Compiles the method that runs the test `defn` (see [[testShimMethod]]).
+    */
+  private def compileTestShimMethod(visitor: ClassWriter, defn: Def): Unit = {
+    val method = testShimMethod(defn.sym)
+    implicit val m: MethodVisitor = visitor.visitMethod(Opcodes.ACC_PUBLIC + Opcodes.ACC_FINAL + Opcodes.ACC_STATIC, method.name, method.d.descriptorString(), null, null)
+    m.visitCode()
+
+    runUnitDef(defn.sym, s"in shim method of ${defn.sym}")
+    RETURN()
+
+    m.visitMaxs(999, 999)
+    m.visitEnd()
   }
 
   private def compileConstructor(superClass: ClassDesc, visitor: ClassWriter): Unit = {
