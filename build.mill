@@ -27,8 +27,8 @@ object flix extends ScalaModule with NativeImageModule {
     mvn"net.bytebuddy:byte-buddy:1.18.17",
     mvn"com.google.code.findbugs:jsr305:3.0.2", // Byte Buddy's nullability annotations (needed by scalac)
     mvn"org.ow2.asm:asm:9.11.1",
-    mvn"org.commonmark:commonmark:0.24.0",
-    mvn"org.commonmark:commonmark-ext-gfm-tables:0.24.0",
+    mvn"org.commonmark:commonmark:0.33.0",
+    mvn"org.commonmark:commonmark-ext-gfm-tables:0.33.0",
     mvn"com.github.scopt::scopt:4.2.0",
     mvn"io.get-coursier::coursier:2.1.27",
     mvn"org.tomlj:tomlj:1.1.1",            // determines antlr version
