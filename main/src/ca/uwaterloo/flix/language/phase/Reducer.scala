@@ -273,38 +273,49 @@ object Reducer {
     * branches, so the variables of every branch are live throughout the expression.
     */
   private def liveAfterPcPoints(exp0: ErasedAst.Expr)(implicit root: ErasedAst.Root): (Set[Symbol.VarSym], Int) = {
-    // The free variables of an expression are needed once for each expression that precedes it.
+    // The free variables of an expression are needed once for each expression that precedes it,
+    // so they are computed once and cached.
+    //
+    // The cache is keyed on the identity of an expression, not on its structure:
+    //   - An expression is a case class, so its `hashCode` and `equals` visit the whole expression.
+    //     A structural lookup for each sub-expression would take time quadratic in the size of the
+    //     function, which is what the cache is there to avoid.
+    //   - A lookup is always for the very node that was added, so identity finds it.
+    //
+    // The cache is local to this call, so it needs no synchronization.
     val cache = new java.util.IdentityHashMap[ErasedAst.Expr, Set[Symbol.VarSym]]()
     var live = Set.empty[Symbol.VarSym]
     var pcPoints = 0
 
     /** Returns the free variables of `exp`. */
     def freeVars(exp: ErasedAst.Expr): Set[Symbol.VarSym] = {
-      val cachedOpt = Option(cache.get(exp))
-      cachedOpt match {
-        case Some(fvs) => fvs
-        case None =>
-          val fvs = exp match {
-            case ErasedAst.Expr.Cst(_, _) => Set.empty[Symbol.VarSym]
-            case ErasedAst.Expr.Var(sym, _, _) => Set(sym)
-            case ErasedAst.Expr.ApplyAtomic(_, exps, _, _, _) => freeVarsOf(exps)
-            case ErasedAst.Expr.ApplyClo(exp1, exp2, _, _, _, _) => freeVars(exp1) ++ freeVars(exp2)
-            case ErasedAst.Expr.ApplyDef(_, exps, _, _, _, _) => freeVarsOf(exps)
-            case ErasedAst.Expr.ApplyOp(_, exps, _, _, _) => freeVarsOf(exps)
-            case ErasedAst.Expr.ApplySelfTail(_, exps, _, _, _) => freeVarsOf(exps)
-            case ErasedAst.Expr.IfThenElse(exp1, exp2, exp3, _, _, _) => freeVars(exp1) ++ freeVars(exp2) ++ freeVars(exp3)
-            case ErasedAst.Expr.Branch(exp1, branches, _, _, _) => freeVars(exp1) ++ freeVarsOf(branches.values)
-            case ErasedAst.Expr.JumpTo(_, _, _, _) => Set.empty[Symbol.VarSym]
-            case ErasedAst.Expr.Switch(exp1, _, cases, defaultExp, _, _, _) => freeVars(exp1) ++ freeVarsOf(cases.map(_._2)) ++ freeVars(defaultExp)
-            case ErasedAst.Expr.Let(sym, exp1, exp2, _) => freeVars(exp1) ++ (freeVars(exp2) - sym)
-            case ErasedAst.Expr.Stm(exps, exp1, _) => freeVarsOf(exps) ++ freeVars(exp1)
-            case ErasedAst.Expr.Region(sym, exp1, _, _, _) => freeVars(exp1) - sym
-            case ErasedAst.Expr.TryCatch(exp1, rules, _, _, _) => freeVars(exp1) ++ freeVarsOfRules(rules)
-            case ErasedAst.Expr.RunWith(exp1, _, rules, _, _, _, _) => freeVars(exp1) ++ freeVarsOf(rules.map(_.exp))
-            case ErasedAst.Expr.NewObject(_, _, _, _, constructors, methods, _) => freeVarsOf(constructors.map(_.exp)) ++ freeVarsOf(methods.map(_.exp))
-          }
-          cache.put(exp, fvs)
-          fvs
+      // `get` returns `null` if `exp` is not in the cache. The result is tested for `null` directly:
+      // wrapping it in an `Option` would allocate on every lookup.
+      val cached = cache.get(exp)
+      if (cached != null) {
+        cached
+      } else {
+        val fvs = exp match {
+          case ErasedAst.Expr.Cst(_, _) => Set.empty[Symbol.VarSym]
+          case ErasedAst.Expr.Var(sym, _, _) => Set(sym)
+          case ErasedAst.Expr.ApplyAtomic(_, exps, _, _, _) => freeVarsOf(exps)
+          case ErasedAst.Expr.ApplyClo(exp1, exp2, _, _, _, _) => freeVars(exp1) ++ freeVars(exp2)
+          case ErasedAst.Expr.ApplyDef(_, exps, _, _, _, _) => freeVarsOf(exps)
+          case ErasedAst.Expr.ApplyOp(_, exps, _, _, _) => freeVarsOf(exps)
+          case ErasedAst.Expr.ApplySelfTail(_, exps, _, _, _) => freeVarsOf(exps)
+          case ErasedAst.Expr.IfThenElse(exp1, exp2, exp3, _, _, _) => freeVars(exp1) ++ freeVars(exp2) ++ freeVars(exp3)
+          case ErasedAst.Expr.Branch(exp1, branches, _, _, _) => freeVars(exp1) ++ freeVarsOf(branches.values)
+          case ErasedAst.Expr.JumpTo(_, _, _, _) => Set.empty[Symbol.VarSym]
+          case ErasedAst.Expr.Switch(exp1, _, cases, defaultExp, _, _, _) => freeVars(exp1) ++ freeVarsOf(cases.map(_._2)) ++ freeVars(defaultExp)
+          case ErasedAst.Expr.Let(sym, exp1, exp2, _) => freeVars(exp1) ++ (freeVars(exp2) - sym)
+          case ErasedAst.Expr.Stm(exps, exp1, _) => freeVarsOf(exps) ++ freeVars(exp1)
+          case ErasedAst.Expr.Region(sym, exp1, _, _, _) => freeVars(exp1) - sym
+          case ErasedAst.Expr.TryCatch(exp1, rules, _, _, _) => freeVars(exp1) ++ freeVarsOfRules(rules)
+          case ErasedAst.Expr.RunWith(exp1, _, rules, _, _, _, _) => freeVars(exp1) ++ freeVarsOf(rules.map(_.exp))
+          case ErasedAst.Expr.NewObject(_, _, _, _, constructors, methods, _) => freeVarsOf(constructors.map(_.exp)) ++ freeVarsOf(methods.map(_.exp))
+        }
+        cache.put(exp, fvs)
+        fvs
       }
     }
 
