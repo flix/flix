@@ -18,11 +18,12 @@ object flix extends ScalaModule with NativeImageModule {
   def mainClass = Some("ca.uwaterloo.flix.Main")
 
   // Pin the heap of every JVM forked for this module (e.g. `./mill flix.run`).
-  def forkArgs = Seq("-Xms8g", "-Xmx8g")
+  def forkArgs = Seq("-Xms8g", "-Xmx8g", "--enable-native-access=ALL-UNNAMED")
 
   def mvnDeps = Seq(
     mvn"org.java-websocket:Java-WebSocket:1.6.0",
-    mvn"org.jline:jline:3.30.9",
+    mvn"org.jline:jline:4.7.1",
+    mvn"org.jline:jline-native:4.7.1", // must match jline: coursier pulls in an older copy
     mvn"org.json4s::json4s-native:4.0.7",
     mvn"net.bytebuddy:byte-buddy:1.18.17",
     mvn"com.google.code.findbugs:jsr305:3.0.2", // Byte Buddy's nullability annotations (needed by scalac)
@@ -38,6 +39,7 @@ object flix extends ScalaModule with NativeImageModule {
 
   def scalacOptions = Seq(
     "-Xfatal-warnings",
+    "-deprecation",
     "-Ypatmat-exhaust-depth", "400",
     "-release", "21",
     "-opt:inline:ca.uwaterloo.**",
