@@ -1,5 +1,8 @@
 # Changelog
 
+Version 0.82.2:
+- Compiler: Minor bug fixes (thanks Magnus!)
+
 Version 0.82.1:
 - Library: Minor changes to the Standard Library (thanks Magnus!)
 
