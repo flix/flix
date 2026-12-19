@@ -9,12 +9,11 @@
 package ca.uwaterloo.flix.language.phase.jvm
 
 import ca.uwaterloo.flix.api.Flix
-import ca.uwaterloo.flix.language.ast.{BytecodeAst, SimpleType, SourceLocation}
+import ca.uwaterloo.flix.language.ast.{BytecodeAst, SimpleType}
 import ca.uwaterloo.flix.language.ast.JvmAst.*
 import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugNoOp
-import ca.uwaterloo.flix.language.jvm.ClassDescs
 import ca.uwaterloo.flix.language.phase.jvm.classes.{GenAbstractArrow, GenArrow, GenCastError, GenEffectCall, GenExtTag, GenExtTagged, GenFlixError, GenFrame, GenFrames, GenFramesCons, GenFramesNil, GenHandler, GenHoleError, GenHost, GenLazy, GenMain, GenMatchError, GenNamespace, GenNullaryTag, GenRecord, GenRecordEmpty, GenRecordExtend, GenRegion, GenReifiedSourceLocation, GenResult, GenResumption, GenResumptionCons, GenResumptionNil, GenResumptionWrapper, GenStruct, GenSuspension, GenTag, GenTagged, GenThunk, GenTuple, GenUncaughtExceptionHandler, GenUnhandledEffectError, GenUnit, GenValue}
-import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
+import ca.uwaterloo.flix.util.ParOps
 
 import java.lang.constant.ClassDesc
 
@@ -122,16 +121,7 @@ object CodeGen {
 
     val otherClasses = ParOps.parMap(namespaceFamilies ::: families)(family => family()).flatten
 
-    val allClasses = functionAndClosureClasses ++ otherClasses
-    val classMap = allClasses.map(clazz => clazz.name -> clazz).toMap
-
-    // Check for duplicate JVM class names. Two classes with the same name collapse into one entry
-    // of the map, so the names are only grouped when the map is smaller than the list.
-    if (classMap.size != allClasses.length) {
-      val duplicates = allClasses.groupBy(_.name).collect { case (name, classes) if classes.length > 1 => name }
-      val names = duplicates.map(ClassDescs.internalNameOf).mkString(", ")
-      throw InternalCompilerException(s"Duplicate JVM class names: $names", SourceLocation.Unknown)
-    }
+    val classes = (functionAndClosureClasses ++ otherClasses).map(clazz => clazz.name -> clazz).toMap
 
     val tests = testDefs.map {
       case defn =>
@@ -142,7 +132,7 @@ object CodeGen {
       case _ =>
         BytecodeAst.Def(GenMain.Desc, GenMain.MainMethod.name)
     }
-    BytecodeAst.Root(classMap, tests, main, root.sources)
+    BytecodeAst.Root(classes, tests, main, root.sources)
   }(DebugNoOp())
 
   /** Returns the set of erased function types in `types` without searching recursively. */
