@@ -172,14 +172,14 @@ final class CompilerTop(flix: Flix, profiler: Profiler) {
   /** Returns the terminal height in rows, or [[DefaultRows]] if unavailable. */
   private def terminalRows(): Int = {
     if (terminal == null) return DefaultRows
-    val h = terminal.getHeight
+    val h = terminal.getRows
     if (h > 0) h else DefaultRows
   }
 
   /** Returns the terminal width in columns, or [[DefaultCols]] if unavailable. */
   private def terminalCols(): Int = {
     if (terminal == null) return DefaultCols
-    val w = terminal.getWidth
+    val w = terminal.getColumns
     if (w > 0) w else DefaultCols
   }
 
