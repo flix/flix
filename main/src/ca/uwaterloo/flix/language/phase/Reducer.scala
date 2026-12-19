@@ -21,7 +21,8 @@ import scala.jdk.CollectionConverters.*
 
 /**
   * Objectives of this phase:
-  *   - Collect a list of the local parameters of each def
+  *   - Collect a list of the local parameters of each def, i.e. the local variables that are
+  *     stored in its frame when it is suspended.
   *   - Collect a set of all anonymous class / new object expressions
   *   - Collect a flat set of all types of the program, i.e., if `List[String]` is
   *     in the list, so is `String`.
@@ -55,7 +56,7 @@ object Reducer {
       val fparams = fparams0.map(visitOffsetFormalParam)
       val e = visitExpr(exp)
       // The local parameters are only known once `visitExpr` has populated `lctx`.
-      val lparams = lctx.getLocalParams
+      val lparams = frameParams(exp)
       val pcPoints = lctx.getPcPoints
       val unboxedType = JvmAst.UnboxedType(unboxedType0.tpe)
       val defn = JvmAst.Def(ann, mod, sym, fparams, lparams, pcPoints, e, tpe, unboxedType, loc)
@@ -77,7 +78,7 @@ object Reducer {
       val fparams = fparams0.map(visitOffsetFormalParam)
       val e = visitExpr(exp)
       // The local parameters are only known once `visitExpr` has populated `lctx`.
-      val lparams = lctx.getLocalParams
+      val lparams = frameParams(exp)
       val pcPoints = lctx.getPcPoints
       val clo = JvmAst.Clo(sym, cparams, fparams, lparams, pcPoints, e, tpe, loc)
 
@@ -239,6 +240,164 @@ object Reducer {
         sctx.addAnonClass(JvmAst.AnonClass(sym, clazz, tpe, cs, ms, Nil, loc))
         JvmAst.Expr.NewObject(sym, clazz, tpe, purity, cs, ms, loc)
     }
+  }
+
+  /**
+    * Returns the local variables of the function with body `exp` that must be stored in its frame.
+    *
+    * A local variable must be stored if it is live after a pc point, i.e. if the function may read it
+    * after it is resumed. No other local variable is read again before it is written.
+    *
+    * A control-pure function is never suspended, so it stores nothing.
+    */
+  private def frameParams(exp: ErasedAst.Expr)(implicit lctx: LocalContext, root: ErasedAst.Root): List[JvmAst.LocalParam] = {
+    if (Purity.isControlPure(exp.purity)) {
+      Nil
+    } else {
+      val (live, pcPoints) = liveAfterPcPoints(exp)
+      if (pcPoints != lctx.getPcPoints) {
+        throw InternalCompilerException(s"Mismatched pc points: $pcPoints and ${lctx.getPcPoints}", exp.loc)
+      }
+      lctx.getLocalParams.filter(lp => live.contains(lp.sym))
+    }
+  }
+
+  /**
+    * Returns the variables that are live after at least one pc point of `exp0` and the number of pc
+    * points of `exp0`.
+    *
+    * A variable is live after a pc point if it occurs free in an expression that may be evaluated
+    * after it. The pc points are those of [[visitExpr]].
+    *
+    * The result is an over-approximation at [[ErasedAst.Expr.Branch]]: a jump may reach any of the
+    * branches, so the variables of every branch are live throughout the expression.
+    */
+  private def liveAfterPcPoints(exp0: ErasedAst.Expr)(implicit root: ErasedAst.Root): (Set[Symbol.VarSym], Int) = {
+    import ErasedAst.Expr
+
+    // The free variables of an expression are needed once for each expression that precedes it.
+    val cache = new java.util.IdentityHashMap[Expr, Set[Symbol.VarSym]]()
+    var live = Set.empty[Symbol.VarSym]
+    var pcPoints = 0
+
+    /** Returns the free variables of `exp`. */
+    def freeVars(exp: Expr): Set[Symbol.VarSym] = {
+      val cachedOpt = Option(cache.get(exp))
+      cachedOpt match {
+        case Some(fvs) => fvs
+        case None =>
+          val fvs = exp match {
+            case Expr.Cst(_, _) => Set.empty[Symbol.VarSym]
+            case Expr.Var(sym, _, _) => Set(sym)
+            case Expr.ApplyAtomic(_, exps, _, _, _) => freeVarsOf(exps)
+            case Expr.ApplyClo(exp1, exp2, _, _, _, _) => freeVars(exp1) ++ freeVars(exp2)
+            case Expr.ApplyDef(_, exps, _, _, _, _) => freeVarsOf(exps)
+            case Expr.ApplyOp(_, exps, _, _, _) => freeVarsOf(exps)
+            case Expr.ApplySelfTail(_, exps, _, _, _) => freeVarsOf(exps)
+            case Expr.IfThenElse(exp1, exp2, exp3, _, _, _) => freeVars(exp1) ++ freeVars(exp2) ++ freeVars(exp3)
+            case Expr.Branch(exp1, branches, _, _, _) => freeVars(exp1) ++ freeVarsOf(branches.values)
+            case Expr.JumpTo(_, _, _, _) => Set.empty[Symbol.VarSym]
+            case Expr.Switch(exp1, _, cases, defaultExp, _, _, _) => freeVars(exp1) ++ freeVarsOf(cases.map(_._2)) ++ freeVars(defaultExp)
+            case Expr.Let(sym, exp1, exp2, _) => freeVars(exp1) ++ (freeVars(exp2) - sym)
+            case Expr.Stm(exps, exp1, _) => freeVarsOf(exps) ++ freeVars(exp1)
+            case Expr.Region(sym, exp1, _, _, _) => freeVars(exp1) - sym
+            case Expr.TryCatch(exp1, rules, _, _, _) => freeVars(exp1) ++ freeVarsOfRules(rules)
+            case Expr.RunWith(exp1, _, rules, _, _, _, _) => freeVars(exp1) ++ freeVarsOf(rules.map(_.exp))
+            case Expr.NewObject(_, _, _, _, constructors, methods, _) => freeVarsOf(constructors.map(_.exp)) ++ freeVarsOf(methods.map(_.exp))
+          }
+          cache.put(exp, fvs)
+          fvs
+      }
+    }
+
+    /** Returns the free variables of `exps`. */
+    def freeVarsOf(exps: Iterable[Expr]): Set[Symbol.VarSym] =
+      exps.foldLeft(Set.empty[Symbol.VarSym])((acc, exp) => acc ++ freeVars(exp))
+
+    /** Returns the free variables of `rules`. */
+    def freeVarsOfRules(rules: List[ErasedAst.CatchRule]): Set[Symbol.VarSym] =
+      rules.foldLeft(Set.empty[Symbol.VarSym])((acc, rule) => acc ++ (freeVars(rule.exp) - rule.sym))
+
+    /** Visits `exps`, which are evaluated from left to right, where `after` is live after the last one. */
+    def visitAll(exps: List[Expr], after: Set[Symbol.VarSym]): Unit = exps match {
+      case Nil => ()
+      case exp :: rest =>
+        visit(exp, after ++ freeVarsOf(rest))
+        visitAll(rest, after)
+    }
+
+    /** Records a pc point after which `after` is live. */
+    def visitPcPoint(after: Set[Symbol.VarSym]): Unit = {
+      pcPoints += 1
+      live = live ++ after
+    }
+
+    /** Visits `exp` where `after` is live after it. */
+    def visit(exp: Expr, after: Set[Symbol.VarSym]): Unit = exp match {
+      case Expr.Cst(_, _) => ()
+
+      case Expr.Var(_, _, _) => ()
+
+      case Expr.ApplyAtomic(_, exps, _, _, _) =>
+        visitAll(exps, after)
+
+      case Expr.ApplyClo(exp1, exp2, ct, _, purity, _) =>
+        visitAll(List(exp1, exp2), after)
+        if (ct == ExpPosition.NonTail && Purity.isControlImpure(purity)) visitPcPoint(after)
+
+      case Expr.ApplyDef(sym, exps, ct, _, _, _) =>
+        visitAll(exps, after)
+        if (ct == ExpPosition.NonTail && Purity.isControlImpure(root.defs(sym).exp.purity)) visitPcPoint(after)
+
+      case Expr.ApplyOp(_, exps, _, _, _) =>
+        visitAll(exps, after)
+        visitPcPoint(after)
+
+      case Expr.ApplySelfTail(_, exps, _, _, _) =>
+        visitAll(exps, after)
+
+      case Expr.IfThenElse(exp1, exp2, exp3, _, _, _) =>
+        visit(exp1, after ++ freeVars(exp2) ++ freeVars(exp3))
+        visit(exp2, after)
+        visit(exp3, after)
+
+      case Expr.Branch(exp1, branches, _, _, _) =>
+        val afterJump = after ++ freeVarsOf(branches.values)
+        visit(exp1, afterJump)
+        branches.values.foreach(visit(_, afterJump))
+
+      case Expr.JumpTo(_, _, _, _) => ()
+
+      case Expr.Switch(exp1, _, cases, defaultExp, _, _, _) =>
+        visit(exp1, after ++ freeVarsOf(cases.map(_._2)) ++ freeVars(defaultExp))
+        cases.foreach(c => visit(c._2, after))
+        visit(defaultExp, after)
+
+      case Expr.Let(sym, exp1, exp2, _) =>
+        visit(exp1, after ++ (freeVars(exp2) - sym))
+        visit(exp2, after)
+
+      case Expr.Stm(exps, exp1, _) =>
+        visitAll(exps :+ exp1, after)
+
+      case Expr.Region(sym, exp1, _, _, _) =>
+        // The region is read when its scope is exited.
+        visit(exp1, after + sym)
+
+      case Expr.TryCatch(exp1, rules, _, _, _) =>
+        visit(exp1, after ++ freeVarsOfRules(rules))
+        rules.foreach(rule => visit(rule.exp, after))
+
+      case Expr.RunWith(exp1, _, rules, ct, _, _, _) =>
+        visitAll(exp1 :: rules.map(_.exp), after)
+        if (ct == ExpPosition.NonTail) visitPcPoint(after)
+
+      case Expr.NewObject(_, _, _, _, constructors, methods, _) =>
+        visitAll(constructors.map(_.exp) ::: methods.map(_.exp), after)
+    }
+
+    visit(exp0, Set.empty)
+    (live, pcPoints)
   }
 
   /** Assigns the next offset to `fp`, mutating `lctx`. */

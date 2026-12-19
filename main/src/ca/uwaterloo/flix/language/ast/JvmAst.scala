@@ -29,12 +29,20 @@ object JvmAst {
 
   }
 
-  /** A top-level def or a lifted local def. It has no captured variables. */
+  /**
+    * A top-level def or a lifted local def. It has no captured variables.
+    *
+    * The local parameters `lparams` are the local variables that are stored in its frame.
+    */
   case class Def(ann: Annotations, mod: Modifiers, sym: Symbol.DefnSym, fparams: List[OffsetFormalParam], lparams: List[LocalParam], pcPoints: Int, expr: Expr, tpe: SimpleType, unboxedType: UnboxedType, loc: SourceLocation) {
     val arrowType: SimpleType.Arrow = SimpleType.mkArrow(fparams.map(_.tpe), tpe)
   }
 
-  /** A lifted lambda. The closure parameters `cparams` are its captured variables. */
+  /**
+    * A lifted lambda. The closure parameters `cparams` are its captured variables.
+    *
+    * The local parameters `lparams` are the local variables that are stored in its frame.
+    */
   case class Clo(sym: Symbol.DefnSym, cparams: List[OffsetFormalParam], fparams: List[OffsetFormalParam], lparams: List[LocalParam], pcPoints: Int, expr: Expr, tpe: SimpleType, loc: SourceLocation) {
     val arrowType: SimpleType.Arrow = SimpleType.mkArrow(fparams.map(_.tpe), tpe)
   }
