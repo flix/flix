@@ -17,6 +17,28 @@ import java.nio.file.Path
 
 class TestNamer extends AnyFunSuite with TestUtils {
 
+  test("IllegalPolymorphicVal.01") {
+    val input =
+      s"""
+         |mod N {
+         |    pub val v: a = ???
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[NameError.IllegalPolymorphicVal](result)
+  }
+
+  test("IllegalPolymorphicVal.02") {
+    val input =
+      s"""
+         |mod N {
+         |    pub val v: List[a] = ???
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[NameError.IllegalPolymorphicVal](result)
+  }
+
   test("DuplicateLowerName.01") {
     val input =
       s"""
