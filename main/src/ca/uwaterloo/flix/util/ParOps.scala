@@ -10,9 +10,11 @@ package ca.uwaterloo.flix.util
 import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.util.collection.ListMap
 
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.{ConcurrentHashMap, CountDownLatch}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import scala.collection.immutable.ArraySeq
+import scala.collection.mutable.ArrayBuffer
+import scala.jdk.CollectionConverters.*
 import scala.reflect.ClassTag
 
 /**
@@ -89,11 +91,15 @@ object ParOps {
 
   /**
     * Applies the function `f` to every value of the map `m` in parallel.
+    *
+    * The result has the structure of `m` (see [[withValues]]).
     */
-  def parMapValues[K, A, B](m: Map[K, A])(f: A => B)(implicit flix: Flix): Map[K, B] =
-    parMap(m) {
-      case (k, v) => (k, f(v))
-    }.toMap
+  def parMapValues[K, A, B](m: Map[K, A])(f: A => B)(implicit flix: Flix): Map[K, B] = {
+    val (keys, in) = entriesOf(m)
+    val out = new Array[Any](in.length)
+    parForeachIndex(in.length)(i => out(i) = f(in(i).asInstanceOf[A]))
+    withValues(m, keys, out)
+  }
 
   /**
     * Applies the function `f` to every value of the map `m` in parallel.
@@ -103,10 +109,91 @@ object ParOps {
     * tasks and thus increase throughput.
     */
   def parMapValuesWithPriority[K, A, B](m: Map[K, A], priorityOf: A => Int)(f: A => B)(implicit flix: Flix): Map[K, B] = {
-    val arr = sortByPriority[(K, A)](m.toArray, kv => priorityOf(kv._2))
-    parMap(ArraySeq.unsafeWrapArray(arr)) {
-      case (k, v) => (k, f(v))
-    }.toMap
+    val (keys, in) = entriesOf(m)
+
+    // The indices of the values, in ascending priority order.
+    val order = sortByPriority[Int](Array.range(0, in.length), i => priorityOf(in(i).asInstanceOf[A]))
+
+    val out = new Array[Any](in.length)
+    parForeachIndex(order.length) { j =>
+      val i = order(j)
+      out(i) = f(in(i).asInstanceOf[A])
+    }
+    withValues(m, keys, out)
+  }
+
+  /**
+    * Returns the keys and the values of `m` as two arrays, both in the iteration order of `m`.
+    */
+  private def entriesOf[K, A](m: Map[K, A]): (Array[Any], Array[Any]) = {
+    val keys = new Array[Any](m.size)
+    val values = new Array[Any](m.size)
+    var i = 0
+    m.foreachEntry { (k, v) =>
+      keys(i) = k
+      values(i) = v
+      i += 1
+    }
+    (keys, values)
+  }
+
+  /**
+    * Returns the map that maps `keys(i)` to `values(i)` for every `i`, where `keys` are the keys
+    * of `m` in the iteration order of `m`.
+    *
+    * == Performance ==
+    *
+    * The result is built with `transform`, which keeps the structure of `m` and replaces its
+    * values. For a hash map that structure is the trie together with the hash of every key. A map
+    * built from scratch has to hash every key again and find its place in the trie, on keys that
+    * have long left the cache, and it does so on the calling thread while the thread pool is idle.
+    *
+    * `transform` is not specified to visit the entries in iteration order. So we check, by
+    * reference, that every key it visits is the key we expect, and build the map from scratch
+    * if one is not.
+    */
+  private def withValues[K, A, B](m: Map[K, A], keys: Array[Any], values: Array[Any]): Map[K, B] = {
+    var i = 0
+    var inOrder = true
+    val result = m.transform { (k, _) =>
+      if (i < keys.length && (keys(i).asInstanceOf[AnyRef] eq k.asInstanceOf[AnyRef])) {
+        val v = values(i).asInstanceOf[B]
+        i += 1
+        v
+      } else {
+        inOrder = false
+        null.asInstanceOf[B]
+      }
+    }
+
+    if (inOrder && i == keys.length) {
+      result
+    } else {
+      val builder = Map.newBuilder[K, B]
+      builder.sizeHint(keys.length)
+      var j = 0
+      while (j < keys.length) {
+        builder += keys(j).asInstanceOf[K] -> values(j).asInstanceOf[B]
+        j += 1
+      }
+      builder.result()
+    }
+  }
+
+  /**
+    * Applies `f` to every index in `0 until size`, in parallel.
+    */
+  private def parForeachIndex(size: Int)(f: Int => Unit)(implicit flix: Flix): Unit = {
+    // Just loop if we're single-threaded.
+    if (singleThreaded) {
+      var i = 0
+      while (i < size) {
+        f(i)
+        i += 1
+      }
+    } else {
+      parFold(size, ())((_, i) => f(i))
+    }
   }
 
   /**
@@ -156,11 +243,7 @@ object ParOps {
     * f will be applied to each value in the list.
     */
   def parMapValueList[K, A, B](m: ListMap[K, A])(f: A => B)(implicit flix: Flix): ListMap[K, B] =
-    ListMap(
-      parMap(m.m) {
-        case (k, v) => (k, v.map(f))
-      }.toMap
-    )
+    ListMap(parMapValues(m.m)(_.map(f)))
 
   /**
     * Applies the function `f` to every value of the map `m` in parallel.
@@ -168,11 +251,7 @@ object ParOps {
     * f will be applied to the list of values.
     */
   def parMapValueList2[K, A, B](m: ListMap[K, A])(f: List[A] => List[B])(implicit flix: Flix): ListMap[K, B] =
-    ListMap(
-      parMap(m.m) {
-        case (k, v) => (k, f(v))
-      }.toMap
-    )
+    ListMap(parMapValues(m.m)(f))
 
   /**
     * Aggregates the result of applying `seq` and `comb` to `xs`.
@@ -213,33 +292,52 @@ object ParOps {
 
   /**
     * Computes the set of reachables Ts starting from `init` and using the `next` function.
+    *
+    * == Performance ==
+    *
+    * The tasks share one concurrent set of the Ts reached so far, and a T belongs to the task
+    * that is the first to add it. This leaves the calling thread with nothing to do between two
+    * iterations but to copy the newly reached Ts into an array.
+    *
+    * Had every task instead returned the set of Ts it found, the calling thread would have to
+    * merge these sets, remove the Ts that were already reachable, and add the rest to the
+    * reachable set: three operations on immutable sets per iteration, all while the thread pool
+    * is idle.
     */
-  def parReach[T](init: Set[T], next: T => Set[T])(implicit flix: Flix): Set[T] = {
+  def parReach[T](init: Set[T], next: T => Set[T])(implicit flix: Flix): scala.collection.Set[T] = {
     if (singleThreaded) {
       return seqReach(init, next)
     }
 
-    // A mutable variable that holds the currently reachable Ts.
-    var reach = init
+    // The reachable Ts. Shared by the tasks.
+    val reach = ConcurrentHashMap.newKeySet[T]()
+    init.foreach(reach.add)
 
-    // A mutable variable that holds the reachable Ts discovered in the last iteration.
-    var delta = init
+    // The reachable Ts discovered in the last iteration.
+    var delta = init.toArray[Any]
 
     // Iterate until the fixpoint is reached.
     while (delta.nonEmpty) {
-      // Compute the set of all inferred Ts in this iteration.
-      // May include Ts discovered in previous iterations.
-      val a = delta.toArray[Any]
-      val partials = parFold(a.length, Set.empty[T])((acc, i) => acc ++ next(a(i).asInstanceOf[T]))
-      val newReach = partials.foldLeft(Set.empty[T])(_ ++ _)
+      // Every task collects the Ts that it is the first to reach.
+      val a = delta
+      val partials = parFold(a.length, new ArrayBuffer[Any]()) { (acc, i) =>
+        next(a(i).asInstanceOf[T]).foreach(t => if (reach.add(t)) acc += t)
+        acc
+      }
 
-      // Update delta and reach.
-      delta = newReach -- reach
-      reach = reach ++ delta
+      // The Ts discovered in this iteration. None of them was reachable before it, and no two
+      // tasks have collected the same T.
+      val newDelta = new Array[Any](partials.foldLeft(0)(_ + _.length))
+      var offset = 0
+      for (partial <- partials) {
+        partial.copyToArray(newDelta, offset)
+        offset += partial.length
+      }
+      delta = newDelta
     }
 
-    // Return the set of reachable Ts.
-    reach
+    // Return the set of reachable Ts. No task is running anymore, so the set no longer changes.
+    reach.asScala
   }
 
   /**
@@ -254,10 +352,11 @@ object ParOps {
     * The latter keeps the scheduling overhead low even for many tiny work items.
     *
     * The price of dynamic balancing is that '''which''' indices end up in '''which''' accumulator
-    * is nondeterministic: it depends on the timing of the tasks. Callers must therefore either
-    * treat each index independently (as [[parMap]] does, writing to a distinct slot per index) or
-    * fold with an operation whose result does not depend on how the indices are grouped and
-    * ordered (as [[parAgg]] and [[parReach]] do; see the contract of [[parAgg]]).
+    * is nondeterministic: it depends on the timing of the tasks. Callers must therefore treat each
+    * index independently (as [[parMap]] does, writing to a distinct slot per index), fold with an
+    * operation whose result does not depend on how the indices are grouped and ordered (as
+    * [[parAgg]] does; see its contract), or use the accumulators only as a whole (as [[parReach]]
+    * does, which concatenates them).
     */
   private def parFold[S](size: Int, z: => S)(step: (S, Int) => S)(implicit flix: Flix): List[S] = {
     // The number of tasks: at most one per thread, and never more than there are indices.
