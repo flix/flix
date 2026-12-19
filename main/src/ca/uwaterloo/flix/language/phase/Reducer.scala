@@ -273,37 +273,35 @@ object Reducer {
     * branches, so the variables of every branch are live throughout the expression.
     */
   private def liveAfterPcPoints(exp0: ErasedAst.Expr)(implicit root: ErasedAst.Root): (Set[Symbol.VarSym], Int) = {
-    import ErasedAst.Expr
-
     // The free variables of an expression are needed once for each expression that precedes it.
-    val cache = new java.util.IdentityHashMap[Expr, Set[Symbol.VarSym]]()
+    val cache = new java.util.IdentityHashMap[ErasedAst.Expr, Set[Symbol.VarSym]]()
     var live = Set.empty[Symbol.VarSym]
     var pcPoints = 0
 
     /** Returns the free variables of `exp`. */
-    def freeVars(exp: Expr): Set[Symbol.VarSym] = {
+    def freeVars(exp: ErasedAst.Expr): Set[Symbol.VarSym] = {
       val cachedOpt = Option(cache.get(exp))
       cachedOpt match {
         case Some(fvs) => fvs
         case None =>
           val fvs = exp match {
-            case Expr.Cst(_, _) => Set.empty[Symbol.VarSym]
-            case Expr.Var(sym, _, _) => Set(sym)
-            case Expr.ApplyAtomic(_, exps, _, _, _) => freeVarsOf(exps)
-            case Expr.ApplyClo(exp1, exp2, _, _, _, _) => freeVars(exp1) ++ freeVars(exp2)
-            case Expr.ApplyDef(_, exps, _, _, _, _) => freeVarsOf(exps)
-            case Expr.ApplyOp(_, exps, _, _, _) => freeVarsOf(exps)
-            case Expr.ApplySelfTail(_, exps, _, _, _) => freeVarsOf(exps)
-            case Expr.IfThenElse(exp1, exp2, exp3, _, _, _) => freeVars(exp1) ++ freeVars(exp2) ++ freeVars(exp3)
-            case Expr.Branch(exp1, branches, _, _, _) => freeVars(exp1) ++ freeVarsOf(branches.values)
-            case Expr.JumpTo(_, _, _, _) => Set.empty[Symbol.VarSym]
-            case Expr.Switch(exp1, _, cases, defaultExp, _, _, _) => freeVars(exp1) ++ freeVarsOf(cases.map(_._2)) ++ freeVars(defaultExp)
-            case Expr.Let(sym, exp1, exp2, _) => freeVars(exp1) ++ (freeVars(exp2) - sym)
-            case Expr.Stm(exps, exp1, _) => freeVarsOf(exps) ++ freeVars(exp1)
-            case Expr.Region(sym, exp1, _, _, _) => freeVars(exp1) - sym
-            case Expr.TryCatch(exp1, rules, _, _, _) => freeVars(exp1) ++ freeVarsOfRules(rules)
-            case Expr.RunWith(exp1, _, rules, _, _, _, _) => freeVars(exp1) ++ freeVarsOf(rules.map(_.exp))
-            case Expr.NewObject(_, _, _, _, constructors, methods, _) => freeVarsOf(constructors.map(_.exp)) ++ freeVarsOf(methods.map(_.exp))
+            case ErasedAst.Expr.Cst(_, _) => Set.empty[Symbol.VarSym]
+            case ErasedAst.Expr.Var(sym, _, _) => Set(sym)
+            case ErasedAst.Expr.ApplyAtomic(_, exps, _, _, _) => freeVarsOf(exps)
+            case ErasedAst.Expr.ApplyClo(exp1, exp2, _, _, _, _) => freeVars(exp1) ++ freeVars(exp2)
+            case ErasedAst.Expr.ApplyDef(_, exps, _, _, _, _) => freeVarsOf(exps)
+            case ErasedAst.Expr.ApplyOp(_, exps, _, _, _) => freeVarsOf(exps)
+            case ErasedAst.Expr.ApplySelfTail(_, exps, _, _, _) => freeVarsOf(exps)
+            case ErasedAst.Expr.IfThenElse(exp1, exp2, exp3, _, _, _) => freeVars(exp1) ++ freeVars(exp2) ++ freeVars(exp3)
+            case ErasedAst.Expr.Branch(exp1, branches, _, _, _) => freeVars(exp1) ++ freeVarsOf(branches.values)
+            case ErasedAst.Expr.JumpTo(_, _, _, _) => Set.empty[Symbol.VarSym]
+            case ErasedAst.Expr.Switch(exp1, _, cases, defaultExp, _, _, _) => freeVars(exp1) ++ freeVarsOf(cases.map(_._2)) ++ freeVars(defaultExp)
+            case ErasedAst.Expr.Let(sym, exp1, exp2, _) => freeVars(exp1) ++ (freeVars(exp2) - sym)
+            case ErasedAst.Expr.Stm(exps, exp1, _) => freeVarsOf(exps) ++ freeVars(exp1)
+            case ErasedAst.Expr.Region(sym, exp1, _, _, _) => freeVars(exp1) - sym
+            case ErasedAst.Expr.TryCatch(exp1, rules, _, _, _) => freeVars(exp1) ++ freeVarsOfRules(rules)
+            case ErasedAst.Expr.RunWith(exp1, _, rules, _, _, _, _) => freeVars(exp1) ++ freeVarsOf(rules.map(_.exp))
+            case ErasedAst.Expr.NewObject(_, _, _, _, constructors, methods, _) => freeVarsOf(constructors.map(_.exp)) ++ freeVarsOf(methods.map(_.exp))
           }
           cache.put(exp, fvs)
           fvs
@@ -311,7 +309,7 @@ object Reducer {
     }
 
     /** Returns the free variables of `exps`. */
-    def freeVarsOf(exps: Iterable[Expr]): Set[Symbol.VarSym] =
+    def freeVarsOf(exps: Iterable[ErasedAst.Expr]): Set[Symbol.VarSym] =
       exps.foldLeft(Set.empty[Symbol.VarSym])((acc, exp) => acc ++ freeVars(exp))
 
     /** Returns the free variables of `rules`. */
@@ -319,7 +317,7 @@ object Reducer {
       rules.foldLeft(Set.empty[Symbol.VarSym])((acc, rule) => acc ++ (freeVars(rule.exp) - rule.sym))
 
     /** Visits `exps`, which are evaluated from left to right, where `after` is live after the last one. */
-    def visitAll(exps: List[Expr], after: Set[Symbol.VarSym]): Unit = exps match {
+    def visitAll(exps: List[ErasedAst.Expr], after: Set[Symbol.VarSym]): Unit = exps match {
       case Nil => ()
       case exp :: rest =>
         visit(exp, after ++ freeVarsOf(rest))
@@ -333,66 +331,66 @@ object Reducer {
     }
 
     /** Visits `exp` where `after` is live after it. */
-    def visit(exp: Expr, after: Set[Symbol.VarSym]): Unit = exp match {
-      case Expr.Cst(_, _) => ()
+    def visit(exp: ErasedAst.Expr, after: Set[Symbol.VarSym]): Unit = exp match {
+      case ErasedAst.Expr.Cst(_, _) => ()
 
-      case Expr.Var(_, _, _) => ()
+      case ErasedAst.Expr.Var(_, _, _) => ()
 
-      case Expr.ApplyAtomic(_, exps, _, _, _) =>
+      case ErasedAst.Expr.ApplyAtomic(_, exps, _, _, _) =>
         visitAll(exps, after)
 
-      case Expr.ApplyClo(exp1, exp2, ct, _, purity, _) =>
+      case ErasedAst.Expr.ApplyClo(exp1, exp2, ct, _, purity, _) =>
         visitAll(List(exp1, exp2), after)
         if (ct == ExpPosition.NonTail && Purity.isControlImpure(purity)) visitPcPoint(after)
 
-      case Expr.ApplyDef(sym, exps, ct, _, _, _) =>
+      case ErasedAst.Expr.ApplyDef(sym, exps, ct, _, _, _) =>
         visitAll(exps, after)
         if (ct == ExpPosition.NonTail && Purity.isControlImpure(root.defs(sym).exp.purity)) visitPcPoint(after)
 
-      case Expr.ApplyOp(_, exps, _, _, _) =>
+      case ErasedAst.Expr.ApplyOp(_, exps, _, _, _) =>
         visitAll(exps, after)
         visitPcPoint(after)
 
-      case Expr.ApplySelfTail(_, exps, _, _, _) =>
+      case ErasedAst.Expr.ApplySelfTail(_, exps, _, _, _) =>
         visitAll(exps, after)
 
-      case Expr.IfThenElse(exp1, exp2, exp3, _, _, _) =>
+      case ErasedAst.Expr.IfThenElse(exp1, exp2, exp3, _, _, _) =>
         visit(exp1, after ++ freeVars(exp2) ++ freeVars(exp3))
         visit(exp2, after)
         visit(exp3, after)
 
-      case Expr.Branch(exp1, branches, _, _, _) =>
+      case ErasedAst.Expr.Branch(exp1, branches, _, _, _) =>
         val afterJump = after ++ freeVarsOf(branches.values)
         visit(exp1, afterJump)
         branches.values.foreach(visit(_, afterJump))
 
-      case Expr.JumpTo(_, _, _, _) => ()
+      case ErasedAst.Expr.JumpTo(_, _, _, _) => ()
 
-      case Expr.Switch(exp1, _, cases, defaultExp, _, _, _) =>
+      case ErasedAst.Expr.Switch(exp1, _, cases, defaultExp, _, _, _) =>
         visit(exp1, after ++ freeVarsOf(cases.map(_._2)) ++ freeVars(defaultExp))
         cases.foreach(c => visit(c._2, after))
         visit(defaultExp, after)
 
-      case Expr.Let(sym, exp1, exp2, _) =>
+      case ErasedAst.Expr.Let(sym, exp1, exp2, _) =>
         visit(exp1, after ++ (freeVars(exp2) - sym))
         visit(exp2, after)
 
-      case Expr.Stm(exps, exp1, _) =>
+      case ErasedAst.Expr.Stm(exps, exp1, _) =>
         visitAll(exps :+ exp1, after)
 
-      case Expr.Region(sym, exp1, _, _, _) =>
+      case ErasedAst.Expr.Region(sym, exp1, _, _, _) =>
         // The region is read when its scope is exited.
         visit(exp1, after + sym)
 
-      case Expr.TryCatch(exp1, rules, _, _, _) =>
+      case ErasedAst.Expr.TryCatch(exp1, rules, _, _, _) =>
         visit(exp1, after ++ freeVarsOfRules(rules))
         rules.foreach(rule => visit(rule.exp, after))
 
-      case Expr.RunWith(exp1, _, rules, ct, _, _, _) =>
+      case ErasedAst.Expr.RunWith(exp1, _, rules, ct, _, _, _) =>
         visitAll(exp1 :: rules.map(_.exp), after)
         if (ct == ExpPosition.NonTail) visitPcPoint(after)
 
-      case Expr.NewObject(_, _, _, _, constructors, methods, _) =>
+      case ErasedAst.Expr.NewObject(_, _, _, _, constructors, methods, _) =>
         visitAll(constructors.map(_.exp) ::: methods.map(_.exp), after)
     }
 
