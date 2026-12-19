@@ -158,11 +158,19 @@ object ClassMaker {
     * Returns a freshly created class writer object.
     *
     * The object is constructed to compute stack map frames automatically.
+    *
+    * ASM caps the memory and the number of operations it spends on computing the frames of each method,
+    * and throws a `LimitExceededException` beyond them. Large Flix functions exceed the default caps,
+    * so they are lifted.
     */
-  private[jvm] def mkClassWriter(): ClassWriter = new ClassWriter(ClassWriter.COMPUTE_FRAMES) {
-    override def getCommonSuperClass(tpe1: String, tpe2: String): String = {
-      ClassDescs.internalNameOf(JavaClasses.Object)
+  private[jvm] def mkClassWriter(): ClassWriter = {
+    val cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES) {
+      override def getCommonSuperClass(tpe1: String, tpe2: String): String = {
+        ClassDescs.internalNameOf(JavaClasses.Object)
+      }
     }
+    cw.setComputeLimits(Int.MaxValue, Long.MaxValue)
+    cw
   }
 
   private def mkClassWriter(name: ClassDesc, v: Visibility, f: Final, a: Abstract, i: Interface, superClass: ClassDesc, interfaces: List[ClassDesc])(implicit flix: Flix): ClassWriter = {
