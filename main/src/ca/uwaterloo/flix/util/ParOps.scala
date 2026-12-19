@@ -92,13 +92,21 @@ object ParOps {
   /**
     * Applies the function `f` to every value of the map `m` in parallel.
     *
-    * The result has the structure of `m` (see [[withValues]]).
+    * == Performance ==
+    *
+    * The result is built from `m` with `transform`, which keeps the structure of `m` and replaces
+    * its values. For a hash map that structure is the trie together with the hash of every key. A
+    * map built from scratch has to hash every key again and find its place in a new trie, and it
+    * does so on the calling thread while the thread pool is idle.
+    *
+    * `transform` runs on the calling thread, so it cannot apply `f` itself. We use it twice
+    * instead: first to put every value into a [[Cell]] of its own, and then, when the tasks have
+    * filled the cells, to replace every cell by its content.
     */
   def parMapValues[K, A, B](m: Map[K, A])(f: A => B)(implicit flix: Flix): Map[K, B] = {
-    val (keys, in) = entriesOf(m)
-    val out = new Array[Any](in.length)
-    parForeachIndex(in.length)(i => out(i) = f(in(i).asInstanceOf[A]))
-    withValues(m, keys, out)
+    val (boxed, cells) = boxValues[K, A, B](m)
+    parForeach(cells)(cell => cell.out = f(cell.in))
+    unboxValues(boxed)
   }
 
   /**
@@ -109,90 +117,48 @@ object ParOps {
     * tasks and thus increase throughput.
     */
   def parMapValuesWithPriority[K, A, B](m: Map[K, A], priorityOf: A => Int)(f: A => B)(implicit flix: Flix): Map[K, B] = {
-    val (keys, in) = entriesOf(m)
-
-    // The indices of the values, in ascending priority order.
-    val order = sortByPriority[Int](Array.range(0, in.length), i => priorityOf(in(i).asInstanceOf[A]))
-
-    val out = new Array[Any](in.length)
-    parForeachIndex(order.length) { j =>
-      val i = order(j)
-      out(i) = f(in(i).asInstanceOf[A])
-    }
-    withValues(m, keys, out)
+    val (boxed, cells) = boxValues[K, A, B](m)
+    val sorted = sortByPriority[Cell[A, B]](cells.toArray, cell => priorityOf(cell.in))
+    parForeach(ArraySeq.unsafeWrapArray(sorted))(cell => cell.out = f(cell.in))
+    unboxValues(boxed)
   }
 
   /**
-    * Returns the keys and the values of `m` as two arrays, both in the iteration order of `m`.
+    * Holds a value `in` of a map and, once a task has computed it, the value `out` that replaces it.
     */
-  private def entriesOf[K, A](m: Map[K, A]): (Array[Any], Array[Any]) = {
-    val keys = new Array[Any](m.size)
-    val values = new Array[Any](m.size)
-    var i = 0
-    m.foreachEntry { (k, v) =>
-      keys(i) = k
-      values(i) = v
-      i += 1
-    }
-    (keys, values)
+  private final class Cell[A, B](val in: A) {
+    var out: B = _
   }
 
   /**
-    * Returns the map that maps `keys(i)` to `values(i)` for every `i`, where `keys` are the keys
-    * of `m` in the iteration order of `m`.
-    *
-    * == Performance ==
-    *
-    * The result is built with `transform`, which keeps the structure of `m` and replaces its
-    * values. For a hash map that structure is the trie together with the hash of every key. A map
-    * built from scratch has to hash every key again and find its place in the trie, on keys that
-    * have long left the cache, and it does so on the calling thread while the thread pool is idle.
-    *
-    * `transform` is not specified to visit the entries in iteration order. So we check, by
-    * reference, that every key it visits is the key we expect, and build the map from scratch
-    * if one is not.
+    * Returns the map `m` with every value in a [[Cell]] of its own, together with all the cells.
     */
-  private def withValues[K, A, B](m: Map[K, A], keys: Array[Any], values: Array[Any]): Map[K, B] = {
-    var i = 0
-    var inOrder = true
-    val result = m.transform { (k, _) =>
-      if (i < keys.length && (keys(i).asInstanceOf[AnyRef] eq k.asInstanceOf[AnyRef])) {
-        val v = values(i).asInstanceOf[B]
-        i += 1
-        v
-      } else {
-        inOrder = false
-        null.asInstanceOf[B]
-      }
+  private def boxValues[K, A, B](m: Map[K, A]): (Map[K, Cell[A, B]], ArrayBuffer[Cell[A, B]]) = {
+    val cells = new ArrayBuffer[Cell[A, B]](m.size)
+    val boxed = m.transform { (_, v) =>
+      val cell = new Cell[A, B](v)
+      cells += cell
+      cell
     }
-
-    if (inOrder && i == keys.length) {
-      result
-    } else {
-      val builder = Map.newBuilder[K, B]
-      builder.sizeHint(keys.length)
-      var j = 0
-      while (j < keys.length) {
-        builder += keys(j).asInstanceOf[K] -> values(j).asInstanceOf[B]
-        j += 1
-      }
-      builder.result()
-    }
+    (boxed, cells)
   }
 
   /**
-    * Applies `f` to every index in `0 until size`, in parallel.
+    * Returns the map `m` with every cell replaced by its `out` value.
     */
-  private def parForeachIndex(size: Int)(f: Int => Unit)(implicit flix: Flix): Unit = {
+  private def unboxValues[K, A, B](m: Map[K, Cell[A, B]]): Map[K, B] =
+    m.transform((_, cell) => cell.out)
+
+  /**
+    * Applies the function `f` to every element of `xs` in parallel.
+    */
+  private def parForeach[A](xs: Iterable[A])(f: A => Unit)(implicit flix: Flix): Unit = {
     // Just loop if we're single-threaded.
     if (singleThreaded) {
-      var i = 0
-      while (i < size) {
-        f(i)
-        i += 1
-      }
+      xs.foreach(f)
     } else {
-      parFold(size, ())((_, i) => f(i))
+      val in = xs.toArray[Any]
+      parFold(in.length, ())((_, i) => f(in(i).asInstanceOf[A]))
     }
   }
 

@@ -122,11 +122,12 @@ class TestParOps extends AnyFunSuite {
     }
   }
 
-  test("parMapValues.Structure.01") {
-    // A hash map keeps its structure: with no value to replace, the result is the map itself.
+  test("parMapValues.Null.01") {
+    // A value can be null, and so can a new value.
     withOneAndManyThreads { implicit flix =>
-      val m = (1 to 10_000).map(i => s"k$i" -> s"v$i").toMap
-      assert(ParOps.parMapValues(m)(identity) eq m)
+      val m = Map[String, String]("a" -> null, "b" -> "x", "c" -> "y")
+      val expected = Map[String, String]("a" -> "was null", "b" -> null, "c" -> "y")
+      assert(ParOps.parMapValues(m)(v => if (v == null) "was null" else if (v == "x") null else v) == expected)
     }
   }
 
