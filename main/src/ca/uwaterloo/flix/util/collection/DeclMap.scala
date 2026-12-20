@@ -243,11 +243,15 @@ final class DeclMap[K, +V] private(private val ks: Array[AnyRef], private val vs
 
   /**
     * Returns the keys, in insertion order.
+    *
+    * The result is an immutable view: it wraps the key array of this map and copies nothing.
     */
   def keys: Iterable[K] = ArraySeq.unsafeWrapArray(ks).asInstanceOf[Iterable[K]]
 
   /**
     * Returns the values, in insertion order.
+    *
+    * The result is an immutable view: it wraps the value array of this map and copies nothing.
     */
   def values: Iterable[V] = ArraySeq.unsafeWrapArray(vs).asInstanceOf[Iterable[V]]
 
