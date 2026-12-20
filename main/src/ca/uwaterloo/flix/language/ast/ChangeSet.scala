@@ -6,6 +6,7 @@
  */
 package ca.uwaterloo.flix.language.ast
 
+import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.shared.{DependencyGraph, SourceName}
 import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap}
 
@@ -100,6 +101,15 @@ sealed trait ChangeSet {
       val stale = newMap.filter((k, _) => !fresh.contains(k))
       fresh ++ f(stale)
   }
+
+  /**
+    * Applies `f` in parallel to the stale values of the declaration map and reuses the fresh values.
+    *
+    * An entry of `oldMap` is reused if it is not dirty and its key is in `newMap`.
+    * Every other entry of `newMap` is stale and its value is passed to `f`.
+    */
+  def parMapStaleValues[K <: Sourceable, V1, V2](newMap: DeclMap[K, V1], oldMap: DeclMap[K, V2])(f: V1 => V2)(implicit flix: Flix): DeclMap[K, V2] =
+    updateStaleValues(newMap, oldMap)(_.parMapValues(f))
 
   /**
     * Updates the stale part of the list map with the given function `f`.

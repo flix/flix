@@ -29,11 +29,11 @@ object Safety {
     implicit val sctx: SharedContext = SharedContext.mk()
     implicit val _r: Root = root
 
-    val defs = changeSet.updateStaleValues(root.defs, oldRoot.defs)(_.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
-    val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(_.parMapValues(visitTrait))
+    val defs = changeSet.parMapStaleValues(root.defs, oldRoot.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
+    val traits = changeSet.parMapStaleValues(root.traits, oldRoot.traits)(visitTrait)
     val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances, (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor)(_.parMapValues(visitInstance))
     val uses = changeSet.updateStaleValueLists(root.uses, oldRoot.uses, (uoi1: UseOrImport, uoi2: UseOrImport) => uoi1 == uoi2)(_.parMapValues(visitUseOrImport))
-    val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(_.parMapValues(visitVal))
+    val vals = changeSet.parMapStaleValues(root.vals, oldRoot.vals)(visitVal)
 
     (root.copy(defs = defs, traits = traits, instances = instances, uses = uses, vals = vals), sctx.errors.asScala.toList)
   }

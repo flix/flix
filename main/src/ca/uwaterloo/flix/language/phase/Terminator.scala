@@ -76,10 +76,8 @@ object Terminator {
     flix.phase("Terminator") {
       implicit val sctx: SharedContext = SharedContext.mk()
       implicit val _r: Root = root
-      val defs = changeSet.updateStaleValues(root.defs, oldRoot.defs)(
-        _.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
-      val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(
-        _.parMapValues(visitTrait))
+      val defs = changeSet.parMapStaleValues(root.defs, oldRoot.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
+      val traits = changeSet.parMapStaleValues(root.traits, oldRoot.traits)(visitTrait)
       val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances,
         (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor)(
         _.parMapValues(visitInstance))

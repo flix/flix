@@ -233,7 +233,7 @@ object Kinder {
     * Performs kinding on the all the traits in the given root.
     */
   private def visitTraits(root: ResolvedAst.Root, oldRoot: KindedAst.Root, changeSet: ChangeSet)(implicit renv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): DeclMap[Symbol.TraitSym, KindedAst.Trait] = {
-    val res = changeSet.updateStaleValues(root.traits, oldRoot.traits)(_.parMapValues(visitTrait(_, root)))
+    val res = changeSet.parMapStaleValues(root.traits, oldRoot.traits)(visitTrait(_, root))
     res
   }
 
@@ -335,7 +335,7 @@ object Kinder {
     * Performs kinding on the all the definitions in the given root.
     */
   private def visitDefs(root: ResolvedAst.Root, oldRoot: KindedAst.Root, changeSet: ChangeSet)(implicit rootEnv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): DeclMap[Symbol.DefnSym, KindedAst.Def] = {
-    changeSet.updateStaleValues(root.defs, oldRoot.defs)(_.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn, KindEnv.empty, root))))
+    changeSet.parMapStaleValues(root.defs, oldRoot.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn, KindEnv.empty, root)))
   }
 
   /**
