@@ -6,10 +6,25 @@
  */
 package ca.uwaterloo.flix.util
 
+import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.util.collection.ListMap
 import org.scalatest.funsuite.AnyFunSuite
 
 class TestListMap extends AnyFunSuite {
+
+  /**
+    * Runs `test` with a Flix instance that has `threads` threads.
+    */
+  private def withThreads(threads: Int)(test: Flix => Unit): Unit = {
+    val flix = new Flix()
+    flix.setOptions(flix.options.copy(threads = threads))
+    flix.threadPool = new ThreadPool(threads)
+    try {
+      test(flix)
+    } finally {
+      flix.threadPool.shutdown()
+    }
+  }
 
   test("ListMap.apply.01") {
     val lm = ListMap(1 -> List(1, 2), 2 -> List(3, 4))
@@ -115,6 +130,32 @@ class TestListMap extends AnyFunSuite {
     val ks = 1 :: 2 :: Nil;
     val res = lm1 -- ks
     assert(res == ListMap(3 -> List(5, 6)))
+  }
+
+  test("ListMap.parMapValues.01") {
+    for (threads <- List(1, 4)) {
+      withThreads(threads) { implicit flix =>
+        val lm = ListMap(1 -> List(1, 2), 2 -> List(3, 4), 3 -> Nil)
+        assert(lm.parMapValues(_ * 10) == ListMap(1 -> List(10, 20), 2 -> List(30, 40), 3 -> Nil))
+      }
+    }
+  }
+
+  test("ListMap.parMapValues.02") {
+    for (threads <- List(1, 4)) {
+      withThreads(threads) { implicit flix =>
+        assert(ListMap.empty[Int, Int].parMapValues(_ + 1) == ListMap.empty[Int, Int])
+      }
+    }
+  }
+
+  test("ListMap.parMapValueLists.01") {
+    for (threads <- List(1, 4)) {
+      withThreads(threads) { implicit flix =>
+        val lm = ListMap(1 -> List(1, 2), 2 -> List(3, 4))
+        assert(lm.parMapValueLists(_.reverse) == ListMap(1 -> List(2, 1), 2 -> List(4, 3)))
+      }
+    }
   }
 
   test("ListMap.invert.01") {

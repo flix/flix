@@ -51,7 +51,7 @@ object CodeLensProvider {
   /**
     * Returns all entry points in the given `name`.
     */
-  private def getEntryPoints(name: SourceName)(implicit root: Root): List[Symbol.DefnSym] = root.defs.foldLeft(List.empty[Symbol.DefnSym]) {
+  private def getEntryPoints(name: SourceName)(implicit root: Root): List[Symbol.DefnSym] = root.defs.iterator.foldLeft(List.empty[Symbol.DefnSym]) {
     case (acc, (sym, defn)) if matchesSource(name, sym.loc) && isEntryPoint(defn.spec) => defn.sym :: acc
     case (acc, _) => acc
   }
@@ -59,7 +59,7 @@ object CodeLensProvider {
   /**
     * Returns all tests in the given `name`.
     */
-  private def getTests(name: SourceName)(implicit root: Root): List[Symbol.DefnSym] = root.defs.foldLeft(List.empty[Symbol.DefnSym]) {
+  private def getTests(name: SourceName)(implicit root: Root): List[Symbol.DefnSym] = root.defs.iterator.foldLeft(List.empty[Symbol.DefnSym]) {
     case (acc, (sym, defn)) if matchesSource(name, sym.loc) && isEntryPoint(defn.spec) && isTest(defn.spec) => defn.sym :: acc
     case (acc, _) => acc
   }

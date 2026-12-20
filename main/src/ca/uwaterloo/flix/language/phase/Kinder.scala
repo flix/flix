@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.ast.shared.SymUse.AssocTypeSymUse
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.KindError
 import ca.uwaterloo.flix.language.phase.unification.KindUnification.unify
-import ca.uwaterloo.flix.util.collection.{ListOps, Nel}
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListOps, Nel}
 import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
 
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -61,9 +61,9 @@ object Kinder {
     implicit val taenv: TypeAliasEnv = SimpleTypeAliasEnv(visitTypeAliases(root.taOrder, root))
 
     // We visit other type declarations under the type alias environment
-    val enums = ParOps.parMapValues(root.enums)(visitEnum(_, root))
-    val structs = ParOps.parMapValues(root.structs)(visitStruct(_, root))
-    val restrictableEnums = ParOps.parMapValues(root.restrictableEnums)(visitRestrictableEnum(_, root))
+    val enums = root.enums.parMapValues(visitEnum(_, root))
+    val structs = root.structs.parMapValues(visitStruct(_, root))
+    val restrictableEnums = root.restrictableEnums.parMapValues(visitRestrictableEnum(_, root))
 
     // We visit def specs to provide a `specEnv` for knowing kinds in type signatures
     val defSpecs = visitDefSpecs(root)
@@ -79,15 +79,15 @@ object Kinder {
 
       val traits = visitTraits(root, oldRoot, changeSet)
 
-      val instances = ParOps.parMapValueList(root.instances)(visitInstance(_, root))
+      val instances = root.instances.parMapValues(visitInstance(_, root))
 
-      val effects = ParOps.parMapValues(root.effects)(visitEffect(_, root))
+      val effects = root.effects.parMapValues(visitEffect(_, root))
 
       val modules = root.modules.map {
         case (sym, m) => sym -> KindedAst.Mod(m.doc, m.ann, m.mod, m.sym, m.loc)
       }
 
-      val newRoot = KindedAst.Root(modules, traits, instances, defs, vals, enums, structs, restrictableEnums, effects, taenv.aliases, root.uses, root.mainEntryPoint, root.sources, root.tokens)
+      val newRoot = KindedAst.Root(modules, traits, instances, defs, vals, enums, structs, restrictableEnums, effects, DeclMap.from(taenv.aliases), root.uses, root.mainEntryPoint, root.sources, root.tokens)
 
       (newRoot, sctx.errors.asScala.toList)
     }
@@ -232,8 +232,8 @@ object Kinder {
   /**
     * Performs kinding on the all the traits in the given root.
     */
-  private def visitTraits(root: ResolvedAst.Root, oldRoot: KindedAst.Root, changeSet: ChangeSet)(implicit renv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): Map[Symbol.TraitSym, KindedAst.Trait] = {
-    val res = changeSet.updateStaleValues(root.traits, oldRoot.traits)(ParOps.parMapValues(_)(visitTrait(_, root)))
+  private def visitTraits(root: ResolvedAst.Root, oldRoot: KindedAst.Root, changeSet: ChangeSet)(implicit renv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): DeclMap[Symbol.TraitSym, KindedAst.Trait] = {
+    val res = changeSet.updateStaleValues(root.traits, oldRoot.traits)(_.parMapValues(visitTrait(_, root)))
     res
   }
 
@@ -307,8 +307,8 @@ object Kinder {
     * Returns each spec together with the kind environment inferred for it, so that
     * `visitDef` can reuse the environment instead of recomputing it.
     */
-  private def visitDefSpecs(root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): Map[Symbol.DefnSym, (KindedAst.Spec, KindEnv)] = {
-    ParOps.parMapValues(root.defs) {
+  private def visitDefSpecs(root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): DeclMap[Symbol.DefnSym, (KindedAst.Spec, KindEnv)] = {
+    root.defs.parMapValues {
       case defn => flix.profile(defn.sym, defn.loc) {
         val kenv = getKindEnvFromSpec(defn.spec, KindEnv.empty, root)
         val spec = visitSpec(defn.spec, Nil, None, kenv, root)
@@ -334,8 +334,8 @@ object Kinder {
   /**
     * Performs kinding on the all the definitions in the given root.
     */
-  private def visitDefs(root: ResolvedAst.Root, oldRoot: KindedAst.Root, changeSet: ChangeSet)(implicit rootEnv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): Map[Symbol.DefnSym, KindedAst.Def] = {
-    changeSet.updateStaleValues(root.defs, oldRoot.defs)(ParOps.parMapValues(_)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn, KindEnv.empty, root))))
+  private def visitDefs(root: ResolvedAst.Root, oldRoot: KindedAst.Root, changeSet: ChangeSet)(implicit rootEnv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): DeclMap[Symbol.DefnSym, KindedAst.Def] = {
+    changeSet.updateStaleValues(root.defs, oldRoot.defs)(_.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn, KindEnv.empty, root))))
   }
 
   /**
@@ -361,8 +361,8 @@ object Kinder {
     * variable against: its declared type is kinded under an empty kind environment,
     * the same way a struct field's type is.
     */
-  private def visitVals(root: ResolvedAst.Root)(implicit renv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): Map[Symbol.ValSym, KindedAst.Val] = {
-    ParOps.parMapValues(root.vals)(visitVal(_, root))
+  private def visitVals(root: ResolvedAst.Root)(implicit renv: RootEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): DeclMap[Symbol.ValSym, KindedAst.Val] = {
+    root.vals.parMapValues(visitVal(_, root))
   }
 
   /**
@@ -1930,11 +1930,11 @@ object Kinder {
       * recomputing it at every occurrence of the type in [[visitType]] and [[inferType]].
       */
     def mk(root: ResolvedAst.Root)(implicit flix: Flix): DeclKinds = DeclKinds(
-      ParOps.parMapValues(root.enums)(getEnumKind),
-      ParOps.parMapValues(root.structs)(getStructKind),
-      ParOps.parMapValues(root.effects)(getEffectKind),
-      ParOps.parMapValues(root.restrictableEnums)(getRestrictableEnumKind),
-      ParOps.parMapValues(root.traits)(getTraitKind)
+      root.enums.parMapValues(getEnumKind),
+      root.structs.parMapValues(getStructKind),
+      root.effects.parMapValues(getEffectKind),
+      root.restrictableEnums.parMapValues(getRestrictableEnumKind),
+      root.traits.parMapValues(getTraitKind)
     )
 
     /**
@@ -2004,11 +2004,11 @@ object Kinder {
     * @param traitKinds            the kind of each trait.
     */
   private case class DeclKinds(
-                                enumKinds: Map[Symbol.EnumSym, Kind],
-                                structKinds: Map[Symbol.StructSym, Kind],
-                                effectKinds: Map[Symbol.EffSym, Kind],
-                                restrictableEnumKinds: Map[Symbol.RestrictableEnumSym, Kind],
-                                traitKinds: Map[Symbol.TraitSym, Kind]
+                                enumKinds: DeclMap[Symbol.EnumSym, Kind],
+                                structKinds: DeclMap[Symbol.StructSym, Kind],
+                                effectKinds: DeclMap[Symbol.EffSym, Kind],
+                                restrictableEnumKinds: DeclMap[Symbol.RestrictableEnumSym, Kind],
+                                traitKinds: DeclMap[Symbol.TraitSym, Kind]
                               )
 
 
@@ -2032,7 +2032,7 @@ object Kinder {
     */
   private case class RootEnv(
                               aliases: Map[Symbol.TypeAliasSym, KindedAst.TypeAlias],
-                              defSpecs: Map[Symbol.DefnSym, (KindedAst.Spec, KindEnv)],
+                              defSpecs: DeclMap[Symbol.DefnSym, (KindedAst.Spec, KindEnv)],
                               sigSpecs: Map[Symbol.SigSym, KindedAst.Spec]
                             ) extends TypeAliasEnv
 

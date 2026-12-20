@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.EntryPointError
 import ca.uwaterloo.flix.runtime.shell.Shell
 import ca.uwaterloo.flix.util.collection.{CofiniteSet, Nel}
-import ca.uwaterloo.flix.util.{ParOps, Result}
+import ca.uwaterloo.flix.util.Result
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
@@ -152,7 +152,7 @@ object EntryPoints {
     implicit val r: TypedAst.Root = root
 
     // The checks report errors through the shared context, so the mapped result is unused.
-    ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(checkDef(defn)))
+    root.defs.parMapValues(defn => flix.profile(defn.sym, defn.loc)(checkDef(defn)))
 
     // Remove the entrypoint if it is not valid.
     val root1 = if (sctx.invalidMain.get()) root.copy(mainEntryPoint = None) else root
@@ -314,7 +314,7 @@ object EntryPoints {
   /** Returns a new root where [[TypedAst.Root.entryPoints]] contains all entry points (main/test). */
   private def findEntryPoints(root: TypedAst.Root): TypedAst.Root = {
     val s = mutable.Set.empty[Symbol.DefnSym]
-    for ((sym, defn) <- root.defs if TypedAstOps.isEntryPoint(defn)(root)) {
+    for ((sym, defn) <- root.defs.iterator if TypedAstOps.isEntryPoint(defn)(root)) {
       s += sym
     }
     val entryPoints = s.toSet

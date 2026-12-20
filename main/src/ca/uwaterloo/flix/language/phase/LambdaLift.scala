@@ -11,8 +11,8 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.{AtomicOp, LiftedAst, SimpleType, Purity, SimplifiedAst, Symbol}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
-import ca.uwaterloo.flix.util.collection.MapOps
-import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
+import ca.uwaterloo.flix.util.collection.{DeclMap, MapOps}
+import ca.uwaterloo.flix.util.InternalCompilerException
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
@@ -28,18 +28,16 @@ object LambdaLift {
   def run(root: SimplifiedAst.Root)(implicit flix: Flix): LiftedAst.Root = flix.phase("LambdaLift") {
     implicit val sctx: SharedContext = SharedContext.mk()
 
-    val defs = ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
-    val enums = ParOps.parMapValues(root.enums)(visitEnum)
-    val structs = ParOps.parMapValues(root.structs)(visitStruct)
-    val effects = ParOps.parMapValues(root.effects)(visitEffect)
+    val defs = root.defs.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
+    val enums = root.enums.parMapValues(visitEnum)
+    val structs = root.structs.parMapValues(visitStruct)
+    val effects = root.effects.parMapValues(visitEffect)
 
     // Add lifted defs from the shared context to the existing defs.
-    val newDefs = sctx.liftedDefs.asScala.foldLeft(defs) {
-      case (macc, (sym, defn)) => macc + (sym -> defn)
-    }
+    val newDefs = defs ++ sctx.liftedDefs.asScala
 
     // Collect the lifted closures from the shared context.
-    val clos = sctx.liftedClos.asScala.toMap
+    val clos = DeclMap.from(sctx.liftedClos.asScala)
 
     LiftedAst.Root(newDefs, clos, enums, structs, effects, root.mainEntryPoint, root.entryPoints, root.sources)
   }

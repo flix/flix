@@ -16,7 +16,7 @@ import ca.uwaterloo.flix.language.errors.TypeError
 import ca.uwaterloo.flix.language.phase.typer.*
 import ca.uwaterloo.flix.language.phase.unification.{EqualityEnv, Substitution, TraitEnv}
 import ca.uwaterloo.flix.util.*
-import ca.uwaterloo.flix.util.collection.{ListMap, MapOps}
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap, MapOps}
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.collection.mutable
@@ -43,7 +43,7 @@ object Typer {
     val effs = visitEffs(root)
     val typeAliases = visitTypeAliases(root)
     val precedenceGraph = LabelledPrecedenceGraph.empty
-    val sigs = traits.values.flatMap(_.sigs).map(sig => sig.sym -> sig).toMap
+    val sigs = DeclMap.from(traits.values.flatMap(_.sigs).map(sig => sig.sym -> sig))
     val modules = collectModules(root)
     val (defaultHandlers, defaultHandlerErrors) = DefaultHandlers.visitDefaultHandlers(root)(eqEnv, flix)
     val result = TypedAst.Root(modules, traits, instances, sigs, defs, vals, enums, structs, restrictableEnums, effs, typeAliases, root.uses, root.mainEntryPoint, Set.empty, defaultHandlers, root.sources, traitEnv, eqEnv, precedenceGraph, DependencyGraph.empty, root.tokens)
@@ -71,17 +71,17 @@ object Typer {
       // so we collect the distinct namespaces (in order of first occurrence) before we compute their prefixes.
       val fullNamespaces = mutable.LinkedHashSet.empty[List[String]]
 
-      traits.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
-      defs.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
-      vals.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
-      enums.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
-      structs.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
-      effects.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
-      typeAliases.keysIterator.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      traits.keys.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      defs.keys.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      vals.keys.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      enums.keys.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      structs.keys.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      effects.keys.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
+      typeAliases.keys.foreach { sym => symsBuilder += sym; fullNamespaces += sym.namespace }
 
       // Signatures and operations belong to the module of their trait or effect, which is not a namespace.
-      traits.valuesIterator.foreach { trt => trt.sigs.valuesIterator.foreach(sig => symsBuilder += sig.sym) }
-      effects.valuesIterator.foreach { eff => eff.ops.foreach(op => symsBuilder += op.sym) }
+      traits.values.foreach { trt => trt.sigs.valuesIterator.foreach(sig => symsBuilder += sig.sym) }
+      effects.values.foreach { eff => eff.ops.foreach(op => symsBuilder += op.sym) }
 
       // collect namespaces from prefixes of other symbols
       // TODO this should be done in resolver once the duplicate namespace issue is managed
@@ -137,8 +137,8 @@ object Typer {
   /**
     * Creates a trait environment from the traits and instances in the root.
     */
-  private def mkTraitEnv(traits0: Map[Symbol.TraitSym, KindedAst.Trait], instances0: ListMap[Symbol.TraitSym, KindedAst.Instance]): TraitEnv = {
-    val m = traits0.map {
+  private def mkTraitEnv(traits0: DeclMap[Symbol.TraitSym, KindedAst.Trait], instances0: ListMap[Symbol.TraitSym, KindedAst.Instance]): TraitEnv = {
+    val m = traits0.iterator.map {
       case (traitSym, trt) =>
         val instances = instances0.get(traitSym)
         val envInsts = instances.flatMap {
@@ -150,14 +150,14 @@ object Typer {
         // ignore the super trait parameters since they should all be the same as the trait param
         val superTraits = trt.superTraits.map(_.symUse.sym)
         (traitSym, TraitContext(superTraits, envInsts))
-    }
+    }.toMap
     TraitEnv(m)
   }
 
   /**
     * Creates an equality environment from the traits and instances in the root.
     */
-  private def mkEqualityEnv(traits0: Map[Symbol.TraitSym, KindedAst.Trait], instances0: ListMap[Symbol.TraitSym, KindedAst.Instance]): EqualityEnv = {
+  private def mkEqualityEnv(traits0: DeclMap[Symbol.TraitSym, KindedAst.Trait], instances0: ListMap[Symbol.TraitSym, KindedAst.Instance]): EqualityEnv = {
     val assocs = for {
       (traitSym, trt) <- traits0.iterator
       inst <- instances0.get(traitSym)
@@ -184,11 +184,11 @@ object Typer {
   /**
     * Reconstructs types in the given defs.
     */
-  private def visitDefs(root: KindedAst.Root, oldRoot: TypedAst.Root, changeSet: ChangeSet, traitEnv: TraitEnv, eqEnv: EqualityEnv)(implicit sctx: SharedContext, flix: Flix): Map[Symbol.DefnSym, TypedAst.Def] = {
+  private def visitDefs(root: KindedAst.Root, oldRoot: TypedAst.Root, changeSet: ChangeSet, traitEnv: TraitEnv, eqEnv: EqualityEnv)(implicit sctx: SharedContext, flix: Flix): DeclMap[Symbol.DefnSym, TypedAst.Def] = {
     // Schedule the biggest defs first to increase throughput.
     def priorityOf(defn: KindedAst.Def): Int = defn.loc.startLine - defn.loc.endLine
 
-    changeSet.updateStaleValues(root.defs, oldRoot.defs)(ParOps.parMapValuesWithPriority(_, priorityOf) {
+    changeSet.updateStaleValues(root.defs, oldRoot.defs)(_.parMapValuesWithPriority(priorityOf) {
       case defn => flix.profile(defn.sym, defn.loc) {
         visitDef(defn, tconstrs0 = Nil, econstrs0 = Nil, RigidityEnv.empty, root, traitEnv, eqEnv)
       }
@@ -219,8 +219,8 @@ object Typer {
   /**
     * Reconstructs types in the given vals.
     */
-  private def visitVals(root: KindedAst.Root, traitEnv: TraitEnv, eqEnv: EqualityEnv)(implicit sctx: SharedContext, flix: Flix): Map[Symbol.ValSym, TypedAst.Val] = {
-    ParOps.parMapValues(root.vals)(visitVal(_, root, traitEnv, eqEnv))
+  private def visitVals(root: KindedAst.Root, traitEnv: TraitEnv, eqEnv: EqualityEnv)(implicit sctx: SharedContext, flix: Flix): DeclMap[Symbol.ValSym, TypedAst.Val] = {
+    root.vals.parMapValues(visitVal(_, root, traitEnv, eqEnv))
   }
 
   /**
@@ -248,7 +248,7 @@ object Typer {
   /**
     * Performs type inference and reassembly on all traits in the given AST root.
     */
-  private def visitTraits(root: KindedAst.Root, traitEnv: TraitEnv, eqEnv: EqualityEnv, oldRoot: TypedAst.Root, changeSet: ChangeSet)(implicit sctx: SharedContext, flix: Flix): Map[Symbol.TraitSym, TypedAst.Trait] = {
+  private def visitTraits(root: KindedAst.Root, traitEnv: TraitEnv, eqEnv: EqualityEnv, oldRoot: TypedAst.Root, changeSet: ChangeSet)(implicit sctx: SharedContext, flix: Flix): DeclMap[Symbol.TraitSym, TypedAst.Trait] = {
     changeSet.updateStaleValues(root.traits, oldRoot.traits) { staleTraits =>
       // Performance: We check the signatures of all the traits in parallel and then reassemble the
       // traits. If we checked the traits in parallel, the signatures of each trait would be checked
@@ -263,7 +263,7 @@ object Typer {
         case (trt, sig) => sig.sym -> visitTraitSig(trt, sig, root, traitEnv, eqEnv)
       }.toMap
 
-      MapOps.mapValues(staleTraits)(visitTrait(_, typedSigs))
+      staleTraits.mapValues(visitTrait(_, typedSigs))
     }
   }
 
@@ -358,8 +358,8 @@ object Typer {
   /**
     * Reconstructs types in the given enums.
     */
-  private def visitEnums(root: KindedAst.Root)(implicit sctx: SharedContext): Map[Symbol.EnumSym, TypedAst.Enum] = {
-    MapOps.mapValues(root.enums)(visitEnum)
+  private def visitEnums(root: KindedAst.Root)(implicit sctx: SharedContext): DeclMap[Symbol.EnumSym, TypedAst.Enum] = {
+    root.enums.mapValues(visitEnum)
   }
 
   /**
@@ -385,8 +385,8 @@ object Typer {
   /**
     * Reconstructs types in the given structs.
     */
-  private def visitStructs(root: KindedAst.Root)(implicit sctx: SharedContext): Map[Symbol.StructSym, TypedAst.Struct] = {
-    MapOps.mapValues(root.structs)(visitStruct)
+  private def visitStructs(root: KindedAst.Root)(implicit sctx: SharedContext): DeclMap[Symbol.StructSym, TypedAst.Struct] = {
+    root.structs.mapValues(visitStruct)
   }
 
   /**
@@ -412,8 +412,8 @@ object Typer {
   /**
     * Reconstructs types in the given restrictable enums.
     */
-  private def visitRestrictableEnums(root: KindedAst.Root)(implicit sctx: SharedContext): Map[Symbol.RestrictableEnumSym, TypedAst.RestrictableEnum] = {
-    MapOps.mapValues(root.restrictableEnums)(visitRestrictableEnum)
+  private def visitRestrictableEnums(root: KindedAst.Root)(implicit sctx: SharedContext): DeclMap[Symbol.RestrictableEnumSym, TypedAst.RestrictableEnum] = {
+    root.restrictableEnums.mapValues(visitRestrictableEnum)
   }
 
   /**
@@ -440,8 +440,8 @@ object Typer {
   /**
     * Reconstructs types in the given effects.
     */
-  private def visitEffs(root: KindedAst.Root): Map[Symbol.EffSym, TypedAst.Effect] = {
-    MapOps.mapValues(root.effects)(visitEff)
+  private def visitEffs(root: KindedAst.Root): DeclMap[Symbol.EffSym, TypedAst.Effect] = {
+    root.effects.mapValues(visitEff)
   }
 
   /**
@@ -457,8 +457,8 @@ object Typer {
   /**
     * Reconstructs types in the given type aliases.
     */
-  private def visitTypeAliases(root: KindedAst.Root)(implicit sctx: SharedContext): Map[Symbol.TypeAliasSym, TypedAst.TypeAlias] = {
-    MapOps.mapValues(root.typeAliases)(visitTypeAlias)
+  private def visitTypeAliases(root: KindedAst.Root)(implicit sctx: SharedContext): DeclMap[Symbol.TypeAliasSym, TypedAst.TypeAlias] = {
+    root.typeAliases.mapValues(visitTypeAlias)
   }
 
   /**

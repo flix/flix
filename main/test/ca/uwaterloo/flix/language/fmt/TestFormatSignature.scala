@@ -131,7 +131,7 @@ class TestFormatSignature extends AnyFunSuite with TestUtils {
   private def declarationOf(name: String, input: String): String = {
     val (root, errors) = check(input, TestOptions)
     expectSuccess((root, errors))
-    val defn = root.get.defs.collectFirst { case (sym, defn) if sym.text == name => defn }.get
+    val defn = root.get.defs.iterator.collectFirst { case (sym, defn) if sym.text == name => defn }.get
     Pretty.spec(defn.sym, defn.spec)(fmt).plain
   }
 

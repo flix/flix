@@ -97,7 +97,7 @@ object SemanticTokensProvider {
     //
     // Construct an iterator of the semantic tokens from type aliases.
     //
-    val typeAliasTokens = root.typeAliases.flatMap {
+    val typeAliasTokens = root.typeAliases.iterator.flatMap {
       case (_, decl) if include(name, decl.loc) => visitTypeAlias(decl)
       case _ => Nil
     }
@@ -105,7 +105,7 @@ object SemanticTokensProvider {
     //
     // Construct an iterator of the semantic tokens from effects.
     //
-    val effectTokens = root.effects.flatMap {
+    val effectTokens = root.effects.iterator.flatMap {
       case (_, decl) if include(name, decl.loc) => visitEffect(decl)
       case _ => Nil
     }

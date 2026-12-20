@@ -13,7 +13,6 @@ import ca.uwaterloo.flix.language.ast.TypedAst.{Expr, ExtMatchRule, ExtPattern, 
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.*
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
-import ca.uwaterloo.flix.util.ParOps
 import ca.uwaterloo.flix.util.collection.MultiMap
 
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentMap}
@@ -29,14 +28,14 @@ object Dependencies {
     */
   def run(root: Root, oldRoot: Root, changeSet: ChangeSet)(implicit flix: Flix): (Root, Unit) = flix.phase("Dependencies") {
     implicit val sctx: SharedContext = SharedContext(new ConcurrentHashMap[(SourceName, SourceName), Unit]())
-    val defs = changeSet.updateStaleValues(root.defs, oldRoot.defs)(ParOps.parMapValues(_)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
-    val effects = changeSet.updateStaleValues(root.effects, oldRoot.effects)(ParOps.parMapValues(_)(visitEff))
-    val enums = changeSet.updateStaleValues(root.enums, oldRoot.enums)(ParOps.parMapValues(_)(visitEnum))
-    val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances, (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor)(ParOps.parMapValueList(_)(visitInstance))
-    val structs = changeSet.updateStaleValues(root.structs, oldRoot.structs)(ParOps.parMapValues(_)(visitStruct))
-    val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(ParOps.parMapValues(_)(visitTrait))
-    val typeAliases = changeSet.updateStaleValues(root.typeAliases, oldRoot.typeAliases)(ParOps.parMapValues(_)(visitTypeAlias))
-    val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(ParOps.parMapValues(_)(visitVal))
+    val defs = changeSet.updateStaleValues(root.defs, oldRoot.defs)(_.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
+    val effects = changeSet.updateStaleValues(root.effects, oldRoot.effects)(_.parMapValues(visitEff))
+    val enums = changeSet.updateStaleValues(root.enums, oldRoot.enums)(_.parMapValues(visitEnum))
+    val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances, (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor)(_.parMapValues(visitInstance))
+    val structs = changeSet.updateStaleValues(root.structs, oldRoot.structs)(_.parMapValues(visitStruct))
+    val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(_.parMapValues(visitTrait))
+    val typeAliases = changeSet.updateStaleValues(root.typeAliases, oldRoot.typeAliases)(_.parMapValues(visitTypeAlias))
+    val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(_.parMapValues(visitVal))
 
     // The edges recorded above come only from the entries that were revisited. The fresh entries
     // were not revisited, and their edges are still valid: keep them from the old graph. An edge

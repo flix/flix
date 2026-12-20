@@ -12,7 +12,6 @@ import ca.uwaterloo.flix.language.ast.{Purity, Symbol}
 import ca.uwaterloo.flix.language.ast.ReducedAst.*
 import ca.uwaterloo.flix.language.ast.shared.ExpPosition
 import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugReducedAst
-import ca.uwaterloo.flix.util.ParOps
 import ca.uwaterloo.flix.util.collection.MapOps
 
 /**
@@ -32,8 +31,8 @@ object TailPos {
 
   /** Identifies expressions in tail position in `root`. */
   def run(root: Root)(implicit flix: Flix): Root = flix.phase("TailPos") {
-    val defns = ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
-    val clos = ParOps.parMapValues(root.clos)(clo => flix.profile(clo.sym, clo.loc)(visitClo(clo)))
+    val defns = root.defs.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
+    val clos = root.clos.parMapValues(clo => flix.profile(clo.sym, clo.loc)(visitClo(clo)))
     root.copy(defs = defns, clos = clos)
   }
 

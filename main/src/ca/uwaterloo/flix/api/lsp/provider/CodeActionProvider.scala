@@ -158,7 +158,7 @@ object CodeActionProvider {
     * }}}
     */
   private def mkUseDef(ident: Name.Ident, uri: String, ap: AnchorPosition)(implicit root: Root, flix: Flix): List[CodeAction] = {
-    val syms = root.defs.collect {
+    val syms = root.defs.toList.collect {
       case (sym, defn) if CompletionUtils.isAvailable(defn) => sym
     }
     mkUseSym(ident, syms.map(_.name), syms, uri, ap)
@@ -168,7 +168,7 @@ object CodeActionProvider {
     * Returns a code action that proposes to `use` a trait.
     */
   private def mkUseTrait(ident: Name.Ident, uri: String, ap: AnchorPosition)(implicit root: Root, flix: Flix): List[CodeAction] = {
-    val syms = root.traits.collect {
+    val syms = root.traits.toList.collect {
       case (sym, trt) if CompletionUtils.isAvailable(trt) => sym
     }
     mkUseSym(ident, syms.map(_.name), syms, uri, ap)
@@ -178,7 +178,7 @@ object CodeActionProvider {
     * Returns a code action that proposes to `use` an effect.
     */
   private def mkUseEffect(ident: Name.Ident, uri: String, ap: AnchorPosition)(implicit root: Root, flix: Flix): List[CodeAction] = {
-    val syms = root.effects.collect {
+    val syms = root.effects.toList.collect {
       case (sym, eff) if CompletionUtils.isAvailable(eff) => sym
     }
     mkUseSym(ident, syms.map(_.name), syms, uri, ap)
@@ -248,17 +248,17 @@ object CodeActionProvider {
     * Returns a code action that proposes to `use` a type.
     */
   private def mkUseType(ident: Name.Ident, uri: String, ap: AnchorPosition)(implicit root: Root, flix: Flix): List[CodeAction] = {
-    val enumNames = root.enums.collect { case (sym, enm) if CompletionUtils.isAvailable(enm) => sym.name }
-    val enumSyms = root.enums.collect { case (sym, enm) if CompletionUtils.isAvailable(enm) => sym }
+    val enumNames = root.enums.toList.collect { case (sym, enm) if CompletionUtils.isAvailable(enm) => sym.name }
+    val enumSyms = root.enums.toList.collect { case (sym, enm) if CompletionUtils.isAvailable(enm) => sym }
 
-    val restrictableEnumNames = root.restrictableEnums.collect { case (sym, enm) if CompletionUtils.isAvailable(enm) => sym.name }
-    val restrictableEnumSyms = root.restrictableEnums.collect { case (sym, enm) if CompletionUtils.isAvailable(enm) => sym }
+    val restrictableEnumNames = root.restrictableEnums.toList.collect { case (sym, enm) if CompletionUtils.isAvailable(enm) => sym.name }
+    val restrictableEnumSyms = root.restrictableEnums.toList.collect { case (sym, enm) if CompletionUtils.isAvailable(enm) => sym }
 
-    val traitNames = root.traits.collect { case (sym, trt) if CompletionUtils.isAvailable(trt) => sym.name }
-    val traitSyms = root.traits.collect { case (sym, trt) if CompletionUtils.isAvailable(trt) => sym }
+    val traitNames = root.traits.toList.collect { case (sym, trt) if CompletionUtils.isAvailable(trt) => sym.name }
+    val traitSyms = root.traits.toList.collect { case (sym, trt) if CompletionUtils.isAvailable(trt) => sym }
 
-    val typeAliasNames = root.typeAliases.collect { case (sym, alias) if CompletionUtils.isAvailable(alias) => sym.name }
-    val typeAliasSyms = root.typeAliases.collect { case (sym, alias) if CompletionUtils.isAvailable(alias) => sym }
+    val typeAliasNames = root.typeAliases.toList.collect { case (sym, alias) if CompletionUtils.isAvailable(alias) => sym.name }
+    val typeAliasSyms = root.typeAliases.toList.collect { case (sym, alias) if CompletionUtils.isAvailable(alias) => sym }
 
     val names = enumNames ++ restrictableEnumNames ++ traitNames ++ typeAliasNames
     val syms = enumSyms ++ restrictableEnumSyms ++ traitSyms ++ typeAliasSyms
@@ -270,7 +270,7 @@ object CodeActionProvider {
     * Returns a code action that proposes to `use` a struct.
     */
   private def mkUseStruct(ident: Name.Ident, uri: String, position: AnchorPosition)(implicit root: Root, flix: Flix): List[CodeAction] = {
-    val syms = root.structs.map {
+    val syms = root.structs.toList.map {
       case (sym, _) => sym
     }
     mkUseSym(ident, syms.map(_.name), syms, uri, position)

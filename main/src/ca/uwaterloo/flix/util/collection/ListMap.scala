@@ -8,6 +8,9 @@
 
 package ca.uwaterloo.flix.util.collection
 
+import ca.uwaterloo.flix.api.Flix
+import ca.uwaterloo.flix.util.ParOps
+
 /**
   * Companion object for the [[ListMap]] class.
   */
@@ -138,6 +141,16 @@ case class ListMap[K, V](m: Map[K, List[V]]) {
       }
     }
   }
+
+  /**
+    * Applies the function `f` to every value in parallel. The lists of different keys are mapped in parallel.
+    */
+  def parMapValues[B](f: V => B)(implicit flix: Flix): ListMap[K, B] = ListMap(ParOps.parMapValues(m)(_.map(f)))
+
+  /**
+    * Applies the function `f` to the list of values of every key in parallel.
+    */
+  def parMapValueLists[B](f: List[V] => List[B])(implicit flix: Flix): ListMap[K, B] = ListMap(ParOps.parMapValues(m)(f))
 
   /**
     * Returns `this` list map extended with an additional mapping from `k` to `v`.

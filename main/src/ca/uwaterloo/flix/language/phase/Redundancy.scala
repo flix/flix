@@ -48,24 +48,24 @@ object Redundancy {
   def run(root: Root)(implicit flix: Flix): (Root, List[RedundancyError]) = flix.phase("Redundancy") {
     implicit val sctx: SharedContext = SharedContext.mk()
 
-    val errorsFromDefs = ParOps.parAgg(root.defs, Used.empty)({
-      case (acc, (sym, decl)) => acc ++ flix.profile(sym, decl.loc)(visitDef(decl)(sctx, root, flix))
+    val errorsFromDefs = ParOps.parAgg(root.defs.values, Used.empty)({
+      case (acc, decl) => acc ++ flix.profile(decl.sym, decl.loc)(visitDef(decl)(sctx, root, flix))
     }, _ ++ _).errors.toList
 
-    val errorsFromSigs = ParOps.parAgg(root.sigs, Used.empty)({
-      case (acc, (_, decl)) => acc ++ visitSig(decl)(sctx, root, flix)
+    val errorsFromSigs = ParOps.parAgg(root.sigs.values, Used.empty)({
+      case (acc, decl) => acc ++ visitSig(decl)(sctx, root, flix)
     }, _ ++ _).errors.toList
 
-    val errorsFromVals = ParOps.parAgg(root.vals, Used.empty)({
-      case (acc, (_, decl)) => acc ++ visitVal(decl)(sctx, root, flix)
+    val errorsFromVals = ParOps.parAgg(root.vals.values, Used.empty)({
+      case (acc, decl) => acc ++ visitVal(decl)(sctx, root, flix)
     }, _ ++ _).errors.toList
 
     val errorsFromInst = ParOps.parAgg(TypedAstOps.instanceDefsOf(root), Used.empty)({
       case (acc, decl) => acc ++ visitDef(decl)(sctx, root, flix)
     }, _ ++ _).errors.toList
 
-    val errorsFromTraits = root.traits.foldLeft(Used.empty)({
-      case (acc, (_, t)) => acc ++ findShadowedTraitTypeParams(t)
+    val errorsFromTraits = root.traits.values.foldLeft(Used.empty)({
+      case (acc, t) => acc ++ findShadowedTraitTypeParams(t)
     }).errors.toList
 
     // Check for unused symbols.
@@ -93,7 +93,7 @@ object Redundancy {
     */
   private def checkUnusedDefs()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
-    for ((_, defn) <- root.defs) {
+    for (defn <- root.defs.values) {
       if (deadDef(defn)) {
         result += UnusedDefSym(defn.sym)
       }
@@ -106,7 +106,7 @@ object Redundancy {
     */
   private def checkUnusedVals()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
-    for ((_, vl) <- root.vals) {
+    for (vl <- root.vals.values) {
       if (deadVal(vl)) {
         result += UnusedValSym(vl.sym)
       }
@@ -119,7 +119,7 @@ object Redundancy {
     */
   private def checkUnusedEffects()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
-    for ((_, eff) <- root.effects) {
+    for (eff <- root.effects.values) {
       if (deadEffect(eff)) {
         result += UnusedEffSym(eff.sym)
       }
@@ -137,7 +137,7 @@ object Redundancy {
   private def checkUnusedTypeParamsEffects()(implicit root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     // A heap effect, i.e. `Read` or `Write`, has no operations: its region parameter is used by the type checker.
-    for ((_, decl) <- root.effects if !Symbol.isHeapEff(decl.sym)) {
+    for (decl <- root.effects.values if !Symbol.isHeapEff(decl.sym)) {
       val usedTypeVars = Set.newBuilder[Symbol.KindedTypeVarSym]
       def addTypeVars(tpe: Type): Unit = tpe.typeVars.foreach(tvar => usedTypeVars += tvar.sym)
       for (op <- decl.ops) {
@@ -163,7 +163,7 @@ object Redundancy {
     */
   private def checkUnusedEnumsAndTags()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
-    for ((_, enm) <- root.enums) {
+    for (enm <- root.enums.values) {
       if (deadEnum(enm)) {
         result += UnusedEnumSym(enm.sym)
       }
@@ -182,7 +182,7 @@ object Redundancy {
     */
   private def checkUnusedTypeParamsEnums()(implicit root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
-    for ((_, decl) <- root.enums) {
+    for (decl <- root.enums.values) {
       val usedTypeVars = decl.cases.foldLeft(Set.empty[Symbol.KindedTypeVarSym]) {
         case (sacc, (_, Case(_, _, tpes, _, _))) => sacc ++ tpes.flatMap(_.typeVars.map(_.sym))
       }
@@ -201,7 +201,7 @@ object Redundancy {
     */
   private def checkUnusedTypeParamsTypeAliases()(implicit root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
-    for ((_, decl) <- root.typeAliases) {
+    for (decl <- root.typeAliases.values) {
       val usedTypeVars = decl.tpe.typeVars.map(_.sym)
       val unusedTypeParams = decl.tparams.filter {
         tparam =>
@@ -218,7 +218,7 @@ object Redundancy {
     */
   private def checkUnusedStructsAndFields()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
-    for ((_, struct) <- root.structs) {
+    for (struct <- root.structs.values) {
       if (deadStruct(struct)) {
         result += UnusedStructSym(struct.sym)
       }
@@ -232,7 +232,7 @@ object Redundancy {
     */
   private def checkUnusedTypeParamsStructs()(implicit root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
-    for ((_, decl) <- root.structs) {
+    for (decl <- root.structs.values) {
       val usedTypeVars = decl.fields.foldLeft(Set.empty[Symbol.KindedTypeVarSym]) {
         case (acc, (_, field)) =>
           acc ++ field.tpe.typeVars.map(_.sym)

@@ -16,7 +16,7 @@ import ca.uwaterloo.flix.language.ast.shared.SymUse.CaseSymUse
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.PatMatchError
 import ca.uwaterloo.flix.language.jvm.JavaMetadata
-import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
+import ca.uwaterloo.flix.util.InternalCompilerException
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.CollectionHasAsScala
@@ -606,12 +606,12 @@ object PatMatch2 {
       implicit val r: Root = root
       implicit val sctx: SharedContext = SharedContext.mk()
 
-      val defs = changeSet.updateStaleValues(root.defs, oldRoot.defs)(ParOps.parMapValues(_)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
-      val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(ParOps.parMapValues(_)(visitTrait))
+      val defs = changeSet.updateStaleValues(root.defs, oldRoot.defs)(_.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
+      val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(_.parMapValues(visitTrait))
       val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances,
         (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor
-      )(ParOps.parMapValueList(_)(visitInstance))
-      val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(ParOps.parMapValues(_)(visitVal))
+      )(_.parMapValues(visitInstance))
+      val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(_.parMapValues(visitVal))
 
       (root.copy(defs = defs, traits = traits, instances = instances, vals = vals), sctx.errors.asScala.toList)
     }

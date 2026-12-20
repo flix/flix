@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.ast.shared.{CheckedCastType, RegionScope, VarT
 import ca.uwaterloo.flix.language.ast.{InferredAst, Kind, KindedAst, Name, Scheme, SemanticOp, SourceLocation, Symbol, Type, TypeConstructor}
 import ca.uwaterloo.flix.language.phase.typer.jvm.JavaTypes
 import ca.uwaterloo.flix.language.phase.unification.Substitution
-import ca.uwaterloo.flix.util.collection.{ListOps, Nel}
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListOps, Nel}
 import ca.uwaterloo.flix.util.InternalCompilerException
 
 import scala.annotation.tailrec
@@ -1548,7 +1548,7 @@ object ConstraintGen {
     * Every struct has a region parameter and it is always the last type parameter: the parser requires
     * at least one type parameter, and the kinder adds a synthetic region parameter if the user left them out.
     */
-  private def instantiateStruct(sym: Symbol.StructSym, structs: Map[Symbol.StructSym, KindedAst.Struct])(implicit c: TypeContext, flix: Flix): (Map[Symbol.StructFieldSym, (Boolean, Type)], Type, Type.Var) = {
+  private def instantiateStruct(sym: Symbol.StructSym, structs: DeclMap[Symbol.StructSym, KindedAst.Struct])(implicit c: TypeContext, flix: Flix): (Map[Symbol.StructFieldSym, (Boolean, Type)], Type, Type.Var) = {
     implicit val scope: RegionScope = c.getScope
     val struct = structs(sym)
     val regionTparam = struct.tparams.lastOption match {

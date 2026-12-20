@@ -392,7 +392,7 @@ class TestIncremental extends AnyFunSuite with BeforeAndAfter with TestUtils {
     flix.remSource(FileA)
     val (optRoot, errors) = flix.check()
     expectError[ResolutionError.UndefinedName]((optRoot, errors))
-    val main = optRoot.get.defs.collectFirst { case (sym, defn) if sym.text == "main" => defn }.get
+    val main = optRoot.get.defs.iterator.collectFirst { case (sym, defn) if sym.text == "main" => defn }.get
     assert(main.exp.toString.contains("UndefinedName"))
   }
 }

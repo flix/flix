@@ -14,7 +14,6 @@ import ca.uwaterloo.flix.language.phase.typer.jvm.JavaTypes
 import ca.uwaterloo.flix.language.phase.typer.{ConstraintGen, ConstraintSolver2}
 import ca.uwaterloo.flix.language.phase.unification.EqualityEnv
 import ca.uwaterloo.flix.util.collection.ListOps
-import ca.uwaterloo.flix.util.ParOps
 
 import java.lang.constant.ClassDesc
 import java.lang.constant.ConstantDescs.{CD_Object, CD_String}
@@ -30,11 +29,11 @@ object Safety {
     implicit val sctx: SharedContext = SharedContext.mk()
     implicit val _r: Root = root
 
-    val defs = changeSet.updateStaleValues(root.defs, oldRoot.defs)(ParOps.parMapValues(_)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
-    val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(ParOps.parMapValues(_)(visitTrait))
-    val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances, (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor)(ParOps.parMapValueList(_)(visitInstance))
-    val uses = changeSet.updateStaleValueLists(root.uses, oldRoot.uses, (uoi1: UseOrImport, uoi2: UseOrImport) => uoi1 == uoi2)(ParOps.parMapValueList(_)(visitUseOrImport))
-    val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(ParOps.parMapValues(_)(visitVal))
+    val defs = changeSet.updateStaleValues(root.defs, oldRoot.defs)(_.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
+    val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(_.parMapValues(visitTrait))
+    val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances, (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor)(_.parMapValues(visitInstance))
+    val uses = changeSet.updateStaleValueLists(root.uses, oldRoot.uses, (uoi1: UseOrImport, uoi2: UseOrImport) => uoi1 == uoi2)(_.parMapValues(visitUseOrImport))
+    val vals = changeSet.updateStaleValues(root.vals, oldRoot.vals)(_.parMapValues(visitVal))
 
     (root.copy(defs = defs, traits = traits, instances = instances, uses = uses, vals = vals), sctx.errors.asScala.toList)
   }

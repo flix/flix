@@ -7,7 +7,7 @@
 package ca.uwaterloo.flix.language.ast
 
 import ca.uwaterloo.flix.language.ast.shared.{DependencyGraph, SourceName}
-import ca.uwaterloo.flix.util.collection.ListMap
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap}
 
 sealed trait ChangeSet {
 
@@ -83,6 +83,22 @@ sealed trait ChangeSet {
   def updateStaleValues[K <: Sourceable, V1, V2](newMap: Map[K, V1], oldMap: Map[K, V2])(f: Map[K, V1] => Map[K, V2]): Map[K, V2] = {
     val (stale, fresh) = partition(newMap, oldMap)
     fresh ++ f(stale)
+  }
+
+  /**
+    * Updates the stale part of the declaration map with the given function `f`.
+    *
+    * An entry of `oldMap` is reused if it is not dirty and its key is in `newMap`.
+    * Every other entry of `newMap` is stale and is passed to `f`.
+    */
+  def updateStaleValues[K <: Sourceable, V1, V2](newMap: DeclMap[K, V1], oldMap: DeclMap[K, V2])(f: DeclMap[K, V1] => DeclMap[K, V2]): DeclMap[K, V2] = this match {
+    case ChangeSet.Everything =>
+      f(newMap)
+
+    case ChangeSet.Dirty(dirty) =>
+      val fresh = oldMap.filter((k, _) => !dirty.contains(k.src.sourceName) && newMap.contains(k))
+      val stale = newMap.filter((k, _) => !fresh.contains(k))
+      fresh ++ f(stale)
   }
 
   /**

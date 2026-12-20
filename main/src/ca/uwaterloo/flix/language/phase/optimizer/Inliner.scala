@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.ast.shared.Constant
 import ca.uwaterloo.flix.language.ast.{AtomicOp, MonoAst, SourceLocation, Symbol, Type}
 import ca.uwaterloo.flix.util.collection.ListOps
 import ca.uwaterloo.flix.util.collection.Nel
-import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
+import ca.uwaterloo.flix.util.InternalCompilerException
 
 import java.util.concurrent.ConcurrentHashMap
 import scala.annotation.tailrec
@@ -64,10 +64,10 @@ object Inliner {
   /** Performs inlining on the given AST `root`. */
   def run(root: MonoAst.Root)(implicit flix: Flix): (MonoAst.Root, Set[Symbol.DefnSym]) = {
     val sctx: SharedContext = SharedContext.mk()
-    val defs = ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)(sctx, root, flix)))
+    val defs = root.defs.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)(sctx, root, flix)))
     val newDelta = sctx.changed.asScala.keys.toSet
     val liveSyms = root.entryPoints ++ sctx.live.asScala.keys.toSet
-    val liveDefs = defs.filter(kv => liveSyms.contains(kv._1))
+    val liveDefs = defs.filter((sym, _) => liveSyms.contains(sym))
     (root.copy(defs = liveDefs), newDelta)
   }
 

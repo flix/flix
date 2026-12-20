@@ -13,7 +13,6 @@ import ca.uwaterloo.flix.language.ast.shared.{Decreasing, QualifiedSym}
 import ca.uwaterloo.flix.language.ast.{ChangeSet, SourceLocation, Symbol, Type, TypeConstructor, TypedAst}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.TerminationError
-import ca.uwaterloo.flix.util.ParOps
 import ca.uwaterloo.flix.util.collection.{ListOps, Nel, OptionOps}
 
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -78,12 +77,12 @@ object Terminator {
       implicit val sctx: SharedContext = SharedContext.mk()
       implicit val _r: Root = root
       val defs = changeSet.updateStaleValues(root.defs, oldRoot.defs)(
-        ParOps.parMapValues(_)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
+        _.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn))))
       val traits = changeSet.updateStaleValues(root.traits, oldRoot.traits)(
-        ParOps.parMapValues(_)(visitTrait))
+        _.parMapValues(visitTrait))
       val instances = changeSet.updateStaleValueLists(root.instances, oldRoot.instances,
         (i1: TypedAst.Instance, i2: TypedAst.Instance) => i1.tpe.typeConstructor == i2.tpe.typeConstructor)(
-        ParOps.parMapValueList(_)(visitInstance))
+        _.parMapValues(visitInstance))
       val updatedSigs = traits.values.flatMap(_.sigs).map(s => s.sym -> s).toMap
       (root.copy(defs = defs, traits = traits, instances = instances, sigs = root.sigs ++ updatedSigs), sctx.errors.asScala.toList)
     }

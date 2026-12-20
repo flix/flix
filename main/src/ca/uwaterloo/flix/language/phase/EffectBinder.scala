@@ -13,7 +13,6 @@ import ca.uwaterloo.flix.language.ast.shared.{BoundBy, ExpPosition, RegionScope}
 import ca.uwaterloo.flix.language.ast.{AtomicOp, LiftedAst, Purity, ReducedAst, SemanticOp, SourceLocation, Symbol}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugReducedAst
 import ca.uwaterloo.flix.language.phase.jvm.GenExpression
-import ca.uwaterloo.flix.util.ParOps
 import ca.uwaterloo.flix.util.collection.MapOps
 
 import scala.annotation.tailrec
@@ -44,11 +43,11 @@ object EffectBinder {
     * operand stack.
     */
   def run(root: LiftedAst.Root)(implicit flix: Flix): ReducedAst.Root = flix.phase("EffectBinder") {
-    val newDefs = ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
-    val newClos = ParOps.parMapValues(root.clos)(clo => flix.profile(clo.sym, clo.loc)(visitClo(clo)))
-    val newEnums = ParOps.parMapValues(root.enums)(visitEnum)
-    val newStructs = ParOps.parMapValues(root.structs)(visitStruct)
-    val newEffects = ParOps.parMapValues(root.effects)(visitEffect)
+    val newDefs = root.defs.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
+    val newClos = root.clos.parMapValues(clo => flix.profile(clo.sym, clo.loc)(visitClo(clo)))
+    val newEnums = root.enums.parMapValues(visitEnum)
+    val newStructs = root.structs.parMapValues(visitStruct)
+    val newEffects = root.effects.parMapValues(visitEffect)
     ReducedAst.Root(newDefs, newClos, newEnums, newStructs, newEffects, root.mainEntryPoint, root.sources)
   }
 

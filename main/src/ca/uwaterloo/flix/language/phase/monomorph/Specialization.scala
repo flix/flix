@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.ast.{Kind, MonoAst, Name, RigidityEnv, Semanti
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.phase.typer.{ConstraintSolver2, Progress, TypeReduction2}
 import ca.uwaterloo.flix.language.phase.unification.Substitution
-import ca.uwaterloo.flix.util.collection.{CofiniteSet, ListMap, ListOps, MapOps, Nel}
+import ca.uwaterloo.flix.util.collection.{CofiniteSet, DeclMap, ListMap, ListOps, MapOps, Nel}
 import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
 
 
@@ -261,9 +261,9 @@ object Specialization {
       }
 
     /** Returns the specialized definitions as an immutable map. */
-    def getSpecializedDefs: Map[Symbol.DefnSym, MonoAst.Def] =
+    def getSpecializedDefs: DeclMap[Symbol.DefnSym, MonoAst.Def] =
       synchronized {
-        specializedDefns.toMap
+        DeclMap.from(specializedDefns)
       }
   }
 
@@ -319,21 +319,19 @@ object Specialization {
     implicit val ctx: Context = new Context()
 
     // Collect all non-parametric function definitions.
-    val nonParametricDefns = root.defs.filter {
-      case (_, defn) => defn.spec.tparams.isEmpty
-    }
+    val nonParametricDefns = root.defs.values.filter(_.spec.tparams.isEmpty)
 
     // Perform specialization of all non-parametric function definitions.
     // We perform specialization in parallel.
     // This will enqueue additional functions for specialization.
     ParOps.parMap(nonParametricDefns) {
-      case (sym, defn) => flix.profile(defn.sym, defn.loc) {
+      defn => flix.profile(defn.sym, defn.loc) {
         // We use an empty substitution because the defs are non-parametric.
         // It's important that non-parametric functions keep their symbol to not
         // invalidate the set of entryPoints functions.
-        val specializedDefn = specializeDef(sym, defn, StrictSubstitution.empty)
+        val specializedDefn = specializeDef(defn.sym, defn, StrictSubstitution.empty)
         val loweredDefn = Lowering.lowerDef(specializedDefn)
-        ctx.addSpecializedDef(sym, loweredDefn)
+        ctx.addSpecializedDef(defn.sym, loweredDefn)
       }
     }
 
@@ -351,14 +349,14 @@ object Specialization {
       }
     }
 
-    val effects = ParOps.parMapValues(root.effects) {
+    val effects = root.effects.parMapValues {
       case TypedAst.Effect(doc, ann, mod, sym, targs, ops0, loc) =>
         val ops = ops0.map(visitEffectOp)
         val specializedEffect = TypedAst.Effect(doc, ann, mod, sym, targs, ops, loc)
         Lowering.lowerEffect(specializedEffect)
     }
 
-    val enums = ParOps.parMapValues(root.enums) {
+    val enums = root.enums.parMapValues {
       case TypedAst.Enum(doc, ann, mod, sym, tparams0, derives, cases, loc) =>
         val newCases = MapOps.mapValues(cases)(visitEnumCase)
         val tparams = tparams0.map(visitTypeParam)
@@ -366,7 +364,7 @@ object Specialization {
         Lowering.lowerEnum(specializedEnum)
     }
 
-    val restrictableEnums = ParOps.parMapValues(root.restrictableEnums) {
+    val restrictableEnums = root.restrictableEnums.parMapValues {
       case TypedAst.RestrictableEnum(doc, ann, mod, sym, index, tparams0, derives, cases, loc) =>
         val newCases = MapOps.mapValues(cases)(visitRestrictableEnumCase)
         val tparams = tparams0.map(visitTypeParam)
@@ -374,7 +372,7 @@ object Specialization {
         Lowering.lowerRestrictableEnum(specializedEnum)
     }
 
-    val structs = ParOps.parMapValues(root.structs) {
+    val structs = root.structs.parMapValues {
       case TypedAst.Struct(doc, ann, mod, sym, tparams0, sc, fields, loc) =>
         val newFields = MapOps.mapValues(fields)(visitStructField)
         val tparams = tparams0.map(visitTypeParam)
@@ -382,9 +380,7 @@ object Specialization {
         Lowering.lowerStruct(specializedStruct)
     }
 
-    val newEnums = enums ++ restrictableEnums.map {
-      case (_, v) => v.sym -> v
-    }
+    val newEnums = enums ++ restrictableEnums.values.map(v => v.sym -> v)
 
     MonoAst.Root(
       ctx.getSpecializedDefs,
