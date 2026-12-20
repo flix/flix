@@ -44,7 +44,7 @@ object DeclMap {
       val k = kv._1.asInstanceOf[AnyRef]
       val v = kv._2.asInstanceOf[AnyRef]
       val h = mix(k.hashCode())
-      val i = indexOf(ks, t, k, h)
+      val i = probe(ks, t, k, h)
       if (i >= 0) {
         vs(i) = v
       } else {
@@ -87,9 +87,11 @@ object DeclMap {
   }
 
   /**
-    * Returns the index of the key `k` with the (mixed) hash `h`, or `-1` if it is absent.
+    * Probes the table `t` for the key `k` with the (mixed) hash `h`.
+    *
+    * Returns the index of its entry, or `-1` if it is absent.
     */
-  private def indexOf(ks: Array[AnyRef], t: Array[Int], k: AnyRef, h: Int): Int = {
+  private def probe(ks: Array[AnyRef], t: Array[Int], k: AnyRef, h: Int): Int = {
     val mask = (t.length >> 1) - 1
     var i = h & mask
     while (true) {
@@ -410,7 +412,7 @@ final class DeclMap[K, +V] private(private val ks: Array[AnyRef], private val vs
     var j = 0
     while (j < n2) {
       val k = that.ks(j)
-      val i = DeclMap.indexOf(ks, table, k, hs2(j))
+      val i = DeclMap.probe(ks, table, k, hs2(j))
       if (i >= 0) {
         newVs(i) = that.vs(j)
       } else {
@@ -462,7 +464,7 @@ final class DeclMap[K, +V] private(private val ks: Array[AnyRef], private val vs
     */
   private def indexOf(k: K): Int = {
     val key = k.asInstanceOf[AnyRef]
-    DeclMap.indexOf(ks, table, key, DeclMap.mix(key.hashCode()))
+    DeclMap.probe(ks, table, key, DeclMap.mix(key.hashCode()))
   }
 
 }
