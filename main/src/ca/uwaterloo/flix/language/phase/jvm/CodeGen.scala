@@ -27,9 +27,9 @@ object CodeGen {
   private sealed trait Task
 
   private object Task {
-    case class Family(gen: () => Iterable[JvmClass]) extends Task
-    case class Function(defn: Def) extends Task
-    case class Closure(clo: Clo) extends Task
+    case class FamilyTask(gen: () => Iterable[JvmClass]) extends Task
+    case class DefTask(defn: Def) extends Task
+    case class CloTask(clo: Clo) extends Task
   }
 
   /** Emits JVM bytecode for `root`. */
@@ -116,14 +116,14 @@ object CodeGen {
     // The families, the functions, and the closures are independent of each other, so a single
     // parallel pass generates all classes. The families come first: a few of them are far larger
     // than any function or closure class, so none of them must be left for last.
-    val tasks: Iterable[Task] = families.view.map(Task.Family(_)) ++
-      root.defs.values.view.map(Task.Function(_)) ++
-      root.clos.values.view.map(Task.Closure(_))
+    val tasks: Iterable[Task] = families.view.map(Task.FamilyTask(_)) ++
+      root.defs.values.view.map(Task.DefTask(_)) ++
+      root.clos.values.view.map(Task.CloTask(_))
 
     val classes = ParOps.parFlatMap(tasks) {
-      case Task.Family(gen) => gen()
-      case Task.Function(defn) => List(GenFunAndClosureClasses.genFunctionClass(defn))
-      case Task.Closure(clo) => List(GenFunAndClosureClasses.genClosureClass(clo))
+      case Task.FamilyTask(gen) => gen()
+      case Task.DefTask(defn) => List(GenFunAndClosureClasses.genFunctionClass(defn))
+      case Task.CloTask(clo) => List(GenFunAndClosureClasses.genClosureClass(clo))
     }
 
     // The method that runs a test is on the function class of the test.
