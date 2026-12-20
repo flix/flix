@@ -16,7 +16,7 @@ import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.KindError
 import ca.uwaterloo.flix.language.phase.unification.KindUnification.unify
 import ca.uwaterloo.flix.util.collection.{DeclMap, ListOps, Nel}
-import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
+import ca.uwaterloo.flix.util.InternalCompilerException
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.collection.immutable.SortedSet
@@ -320,9 +320,9 @@ object Kinder {
   /**
     * Performs kinding on the all the signature specifications in the given root.
     */
-  private def visitSigSpecs(root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): Map[Symbol.SigSym, KindedAst.Spec] = {
-    val sigs = root.traits.values.flatMap(_.sigs).toMap
-    ParOps.parMapValues(sigs) {
+  private def visitSigSpecs(root: ResolvedAst.Root)(implicit taenv: TypeAliasEnv, declKinds: DeclKinds, sctx: SharedContext, flix: Flix): DeclMap[Symbol.SigSym, KindedAst.Spec] = {
+    val sigs = DeclMap.from(root.traits.values.flatMap(_.sigs))
+    sigs.parMapValues {
       case sig =>
         val trt = root.traits(sig.sym.trt)
         val kenv0 = getKindEnvFromTypeParam(trt.tparam)
@@ -2033,7 +2033,7 @@ object Kinder {
   private case class RootEnv(
                               aliases: Map[Symbol.TypeAliasSym, KindedAst.TypeAlias],
                               defSpecs: DeclMap[Symbol.DefnSym, (KindedAst.Spec, KindEnv)],
-                              sigSpecs: Map[Symbol.SigSym, KindedAst.Spec]
+                              sigSpecs: DeclMap[Symbol.SigSym, KindedAst.Spec]
                             ) extends TypeAliasEnv
 
 
