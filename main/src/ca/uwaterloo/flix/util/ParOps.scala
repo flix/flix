@@ -175,18 +175,15 @@ object ParOps {
   }
 
   /**
-    * Computes the set of reachables Ts starting from `init` and using the `next` function.
+    * Returns the set of Ts reachable from `init` through `next`.
     *
-    * == Performance ==
+    * Works in iterations: every iteration applies `next` in parallel to the Ts discovered in the
+    * previous iteration, starting with `init`, until an iteration discovers no new Ts.
     *
-    * The tasks share one concurrent set of the Ts reached so far, and a T belongs to the task
-    * that is the first to add it. This leaves the calling thread with nothing to do between two
-    * iterations but to copy the newly reached Ts into an array.
+    * The tasks share one concurrent set of the Ts reached so far. A task collects the Ts that it
+    * is the first to add to that set, and these are the input of the next iteration.
     *
-    * Had every task instead returned the set of Ts it found, the calling thread would have to
-    * merge these sets, remove the Ts that were already reachable, and add the rest to the
-    * reachable set: three operations on immutable sets per iteration, all while the thread pool
-    * is idle.
+    * The returned set is a read-only view of the shared set.
     */
   def parReach[T](init: Set[T], next: T => Set[T])(implicit flix: Flix): scala.collection.Set[T] = {
     if (singleThreaded) {
