@@ -59,6 +59,23 @@ object ParOps {
   }
 
   /**
+    * Applies the function `f` to every element of `xs` in parallel and returns all the results.
+    *
+    * The results are in no particular order: every task collects the results of the elements
+    * that it claims.
+    */
+  def parFlatMap[A, B](xs: Iterable[A])(f: A => IterableOnce[B])(implicit flix: Flix): Seq[B] = {
+    // Just flat map if we're single-threaded.
+    if (singleThreaded) {
+      return xs.iterator.flatMap(f).toVector
+    }
+
+    val in = xs.toArray[Any]
+    val partials = parFold(in.length, Vector.newBuilder[B])((acc, i) => acc ++= f(in(i).asInstanceOf[A]))
+    partials.foldLeft(Vector.newBuilder[B])((acc, partial) => acc ++= partial.result()).result()
+  }
+
+  /**
     * Applies the function `f` to every element of `xs` in parallel.
     *
     * The elements are scheduled in ascending `priorityOf` order, i.e. the element with the smallest

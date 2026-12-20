@@ -14,7 +14,6 @@ import ca.uwaterloo.flix.language.jvm.ClassDescs
 import ca.uwaterloo.flix.language.phase.jvm.ClassMaker.{ConstructorMethod, InstanceField, StaticMethod}
 import ca.uwaterloo.flix.language.phase.jvm.Instructions.*
 import ca.uwaterloo.flix.language.phase.jvm.classes.{GenAbstractArrow, GenArrow, GenFrame, GenResult, GenThunk, GenUnit, GenValue}
-import ca.uwaterloo.flix.util.ParOps
 import org.objectweb.asm.{ClassWriter, Label, MethodVisitor, Opcodes}
 
 import java.lang.constant.{ClassDesc, MethodTypeDesc}
@@ -74,18 +73,9 @@ object GenFunAndClosureClasses {
     StaticMethod(defnDesc(sym), "runTest", MethodTypeDescs.NothingToVoid)
 
   /**
-    * Returns the function- and closure-classes for the given `defs` and `clos`.
-    */
-  def gen(defs: Map[Symbol.DefnSym, Def], clos: Map[Symbol.DefnSym, Clo])(implicit root: Root, flix: Flix): List[JvmClass] = {
-    val functionClasses = ParOps.parMap(defs.values)(genFunctionClass)
-    val closureClasses = ParOps.parMap(clos.values)(genClosureClass)
-    (functionClasses ++ closureClasses).toList
-  }
-
-  /**
     * Returns the function class of `defn`.
     */
-  private def genFunctionClass(defn: Def)(implicit root: Root, flix: Flix): JvmClass =
+  def genFunctionClass(defn: Def)(implicit root: Root, flix: Flix): JvmClass =
     flix.profile(defn.sym, defn.loc) {
       val functionName = defnDesc(defn.sym)
       val code = if (isControlPure(defn))
@@ -99,7 +89,7 @@ object GenFunAndClosureClasses {
   /**
     * Returns the closure class of `clo`.
     */
-  private def genClosureClass(clo: Clo)(implicit root: Root, flix: Flix): JvmClass =
+  def genClosureClass(clo: Clo)(implicit root: Root, flix: Flix): JvmClass =
     flix.profile(clo.sym, clo.loc) {
       val closureName = closureDesc(clo.sym)
       val code = genClosure(closureName, clo)
