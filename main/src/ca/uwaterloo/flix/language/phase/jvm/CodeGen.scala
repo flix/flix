@@ -21,8 +21,8 @@ import java.lang.constant.ClassDesc
 object CodeGen {
 
   /**
-    * A unit of work for the thread pool: the classes of a family, the class of a function, or
-    * the class of a closure.
+    * A unit of work for the thread pool: the classes of a family, the class of a def, or the
+    * class of a closure.
     */
   private sealed trait Task
 
@@ -53,7 +53,7 @@ object CodeGen {
     // Both the function interfaces and the closure abstract classes are derived from these.
     val erasedFunctionTypes = getErasedArrowsOf(allTypes)
 
-    // Every family of classes other than the function and closure classes, as a thunk.
+    // Every family of classes other than the def and closure classes, as a thunk.
     //
     // A thunk runs on a worker of the thread pool, so it must not itself use `ParOps`: a worker
     // that waits for other workers takes a thread away from them, and can starve the pool.
@@ -113,9 +113,9 @@ object CodeGen {
       )
     )
 
-    // The families, the functions, and the closures are independent of each other, so a single
+    // The families, the defs, and the closures are independent of each other, so a single
     // parallel pass generates all classes. The families come first: a few of them are far larger
-    // than any function or closure class, so none of them must be left for last.
+    // than any def or closure class, so none of them must be left for last.
     val tasks: Iterable[Task] = families.view.map(Task.FamilyTask(_)) ++
       root.defs.values.view.map(Task.DefTask(_)) ++
       root.clos.values.view.map(Task.CloTask(_))
