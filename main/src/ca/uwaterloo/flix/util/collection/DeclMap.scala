@@ -281,18 +281,6 @@ final class DeclMap[K, +V] private(private val ks: Array[AnyRef], private val vs
   def toMap: Map[K, V] = iterator.toMap
 
   /**
-    * Applies the function `f` to every value in parallel. The result has the same keys.
-    *
-    * The keys and the lookup table are shared with this map.
-    */
-  def parMapValues[W](f: V => W)(implicit flix: Flix): DeclMap[K, W] = {
-    val in = vs
-    val out = new Array[AnyRef](in.length)
-    ParOps.parForeach(in.length)(i => out(i) = f(in(i).asInstanceOf[V]).asInstanceOf[AnyRef])
-    new DeclMap(ks, out, table)
-  }
-
-  /**
     * Applies the function `f` to every value on the calling thread. The result has the same keys.
     *
     * The keys and the lookup table are shared with this map.
@@ -305,6 +293,18 @@ final class DeclMap[K, +V] private(private val ks: Array[AnyRef], private val vs
       out(i) = f(in(i).asInstanceOf[V]).asInstanceOf[AnyRef]
       i += 1
     }
+    new DeclMap(ks, out, table)
+  }
+
+  /**
+    * Applies the function `f` to every value in parallel. The result has the same keys.
+    *
+    * The keys and the lookup table are shared with this map.
+    */
+  def parMapValues[W](f: V => W)(implicit flix: Flix): DeclMap[K, W] = {
+    val in = vs
+    val out = new Array[AnyRef](in.length)
+    ParOps.parForeach(in.length)(i => out(i) = f(in(i).asInstanceOf[V]).asInstanceOf[AnyRef])
     new DeclMap(ks, out, table)
   }
 
