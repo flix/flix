@@ -87,9 +87,22 @@ object DeclMap {
   }
 
   /**
-    * Probes the table `t` for the key `k` with the (mixed) hash `h`.
+    * Probes the table `t`, whose entries point into the key array `ks`, for the key `k`.
     *
-    * Returns the index of its entry, or `-1` if it is absent.
+    * Returns the index of the entry of `k`, or `-1` if the key is absent.
+    *
+    * `h` must be the mixed hash of `k`, i.e. `mix(k.hashCode())`. It is a parameter so that a
+    * caller that already has the hash, e.g. from another table, does not compute it again.
+    *
+    * The probe starts at slot `h & mask`, where `mask` is the number of slots minus one. It moves
+    * to the next slot each time, and from the last slot to slot 0. At each slot:
+    *
+    *  - If the slot is empty, the key is absent.
+    *  - If the slot has another hash, the probe moves on. The key of the slot is not read.
+    *  - If the slot has the hash `h`, its key is compared with `k`. The probe ends if they are
+    *    equal and moves on if they are not.
+    *
+    * The table is at most half full, so the probe always reaches an empty slot.
     */
   private def probe(ks: Array[AnyRef], t: Array[Int], k: AnyRef, h: Int): Int = {
     val mask = (t.length >> 1) - 1
