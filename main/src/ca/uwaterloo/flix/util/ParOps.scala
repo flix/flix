@@ -9,9 +9,11 @@ package ca.uwaterloo.flix.util
 
 import ca.uwaterloo.flix.api.Flix
 
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.{ConcurrentHashMap, CountDownLatch}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import scala.collection.immutable.ArraySeq
+import scala.collection.mutable.ArrayBuffer
+import scala.jdk.CollectionConverters.*
 import scala.reflect.ClassTag
 
 /**
@@ -173,34 +175,58 @@ object ParOps {
   }
 
   /**
-    * Computes the set of reachables Ts starting from `init` and using the `next` function.
+    * Returns the set of Ts reachable from `init` through `next`.
+    *
+    * Works in iterations: every iteration applies `next` in parallel to the Ts discovered in the
+    * previous iteration, starting with `init`, until an iteration discovers no new Ts.
+    *
+    * The tasks share one concurrent set of the Ts reached so far. A task collects the Ts that it
+    * is the first to add to that set, and these are the input of the next iteration.
+    *
+    * The returned set is a read-only view of the shared set.
     */
-  def parReach[T](init: Set[T], next: T => Set[T])(implicit flix: Flix): Set[T] = {
+  def parReach[T](init: Set[T], next: T => Set[T])(implicit flix: Flix): scala.collection.Set[T] = {
     if (singleThreaded) {
       return seqReach(init, next)
     }
 
-    // A mutable variable that holds the currently reachable Ts.
-    var reach = init
+    // The reachable Ts. Shared by the tasks.
+    val reach = ConcurrentHashMap.newKeySet[T]()
+    for (t <- init) {
+      reach.add(t)
+    }
 
-    // A mutable variable that holds the reachable Ts discovered in the last iteration.
-    var delta = init
+    // The reachable Ts discovered in the last iteration.
+    var delta = init.toArray[Any]
 
     // Iterate until the fixpoint is reached.
     while (delta.nonEmpty) {
-      // Compute the set of all inferred Ts in this iteration.
-      // May include Ts discovered in previous iterations.
-      val a = delta.toArray[Any]
-      val partials = parFold(a.length, Set.empty[T])((acc, i) => acc ++ next(a(i).asInstanceOf[T]))
-      val newReach = partials.foldLeft(Set.empty[T])(_ ++ _)
+      // Every task collects the Ts that it is the first to reach.
+      val a = delta
+      val partials = parFold(a.length, new ArrayBuffer[Any]()) { (acc, i) =>
+        for (t <- next(a(i).asInstanceOf[T])) {
+          // Not a data race: `add` is atomic, so at most one task gets `true` for a given T, and
+          // `acc` is the buffer of this task alone (every task evaluates the `z` of `parFold`).
+          if (reach.add(t)) {
+            acc += t
+          }
+        }
+        acc
+      }
 
-      // Update delta and reach.
-      delta = newReach -- reach
-      reach = reach ++ delta
+      // The Ts discovered in this iteration. None of them was reachable before it, and no two
+      // tasks have collected the same T.
+      val newDelta = new Array[Any](partials.foldLeft(0)(_ + _.length))
+      var offset = 0
+      for (partial <- partials) {
+        partial.copyToArray(newDelta, offset)
+        offset += partial.length
+      }
+      delta = newDelta
     }
 
-    // Return the set of reachable Ts.
-    reach
+    // Return the set of reachable Ts. No task is running anymore, so the set no longer changes.
+    reach.asScala
   }
 
   /**
@@ -215,10 +241,11 @@ object ParOps {
     * The latter keeps the scheduling overhead low even for many tiny work items.
     *
     * The price of dynamic balancing is that '''which''' indices end up in '''which''' accumulator
-    * is nondeterministic: it depends on the timing of the tasks. Callers must therefore either
-    * treat each index independently (as [[parMap]] does, writing to a distinct slot per index) or
-    * fold with an operation whose result does not depend on how the indices are grouped and
-    * ordered (as [[parAgg]] and [[parReach]] do; see the contract of [[parAgg]]).
+    * is nondeterministic: it depends on the timing of the tasks. Callers must therefore treat each
+    * index independently (as [[parMap]] does, writing to a distinct slot per index), fold with an
+    * operation whose result does not depend on how the indices are grouped and ordered (as
+    * [[parAgg]] does; see its contract), or use the accumulators only as a whole (as [[parReach]]
+    * does, which concatenates them).
     */
   private def parFold[S](size: Int, z: => S)(step: (S, Int) => S)(implicit flix: Flix): List[S] = {
     // The number of tasks: at most one per thread, and never more than there are indices.
