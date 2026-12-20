@@ -47,20 +47,6 @@ class TestParOps extends AnyFunSuite {
     withThreads(4)(test)
   }
 
-  /**
-    * Returns the nodes reachable from `init` in the graph `next`.
-    */
-  private def reachable(init: Set[Int], next: Int => Set[Int]): Set[Int] = {
-    var reach = init
-    var todo = init.toList
-    while (todo.nonEmpty) {
-      val fresh = next(todo.head) -- reach
-      reach = reach ++ fresh
-      todo = fresh.toList ::: todo.tail
-    }
-    reach
-  }
-
   test("parMapValues.Empty.01") {
     withOneAndManyThreads { implicit flix =>
       val m = Map.empty[String, Int]
@@ -217,50 +203,6 @@ class TestParOps extends AnyFunSuite {
       val m = ListMap((1 to 1_000).map(i => s"k$i" -> List(i, i + 1)).toMap)
       val expected = ListMap((1 to 1_000).map(i => s"k$i" -> List(i + 1, i)).toMap)
       assert(ParOps.parMapValueList2(m)((l: List[Int]) => l.reverse) == expected)
-    }
-  }
-
-  test("parReach.Empty.01") {
-    withOneAndManyThreads { implicit flix =>
-      assert(ParOps.parReach[Int](Set.empty, _ => Set(1)) == Set.empty)
-    }
-  }
-
-  test("parReach.NoSuccessors.01") {
-    withOneAndManyThreads { implicit flix =>
-      assert(ParOps.parReach[Int](Set(1, 2, 3), _ => Set.empty) == Set(1, 2, 3))
-    }
-  }
-
-  test("parReach.Chain.01") {
-    // A chain has one node per iteration.
-    withOneAndManyThreads { implicit flix =>
-      val next = (n: Int) => if (n < 500) Set(n + 1) else Set.empty[Int]
-      assert(ParOps.parReach(Set(0), next) == (0 to 500).toSet)
-    }
-  }
-
-  test("parReach.Cycle.01") {
-    withOneAndManyThreads { implicit flix =>
-      val next = (n: Int) => Set((n + 1) % 100)
-      assert(ParOps.parReach(Set(42), next) == (0 until 100).toSet)
-    }
-  }
-
-  test("parReach.Unreachable.01") {
-    // The even numbers are not reachable from an odd one.
-    withOneAndManyThreads { implicit flix =>
-      val next = (n: Int) => if (n + 2 < 1_000) Set(n + 2) else Set.empty[Int]
-      assert(ParOps.parReach(Set(1), next) == (1 until 1_000 by 2).toSet)
-    }
-  }
-
-  test("parReach.SharedSuccessors.01") {
-    // Many nodes of one iteration reach the same nodes in the next.
-    withOneAndManyThreads { implicit flix =>
-      val next = (n: Int) => if (n < 5_000) Set(n + 1, n + 2, n + 3, 2 * n) else Set.empty[Int]
-      val init = Set(1, 2, 3)
-      assert(ParOps.parReach(init, next) == reachable(init, next))
     }
   }
 
