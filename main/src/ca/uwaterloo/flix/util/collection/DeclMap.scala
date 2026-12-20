@@ -153,6 +153,46 @@ object DeclMap {
   * [[parMapValues]] shares `ks` and `table` with its source and costs one array of values.
   *
   * Iteration is in insertion order.
+  *
+  * == Example ==
+  *
+  * The map `f -> d1, g -> d2, h -> d3`, where the keys hash to 13, 42 and 21. (The hashes are
+  * made up to keep the example small.) Three entries get a table of eight slots, and a key with
+  * the hash `x` starts its probe at slot `x & 7`.
+  *
+  * {{{
+  *   index       0    1    2
+  *             +----+----+----+
+  *   ks        | f  | g  | h  |
+  *             +----+----+----+
+  *   vs        | d1 | d2 | d3 |
+  *             +----+----+----+
+  *
+  *   slot        0    1    2    3    4    5    6    7
+  *             +----+----+----+----+----+----+----+----+
+  *   hash      |    |    | 42 |    |    | 13 | 21 |    |
+  *             +----+----+----+----+----+----+----+----+
+  *   index+1   | 0  | 0  | 2  | 0  | 0  | 1  | 3  | 0  |
+  *             +----+----+----+----+----+----+----+----+
+  * }}}
+  *
+  * Slot `s` is the pair `table(2 * s)` and `table(2 * s + 1)`. Both `f` and `h` start at slot 5.
+  * `f` was added first, so `h` is in the next slot.
+  *
+  * A lookup of `h` starts at slot 5. The hash there is 13 and not 21, so the key `f` is not
+  * read. Slot 6 has the hash 21 and the index 2: `ks(2)` equals `h` and the result is `vs(2)`.
+  * A lookup of a key with the hash 10 starts at slot 2, passes it because 42 is not 10, and
+  * stops at the empty slot 3: the key is absent.
+  *
+  * `m.parMapValues(f)` allocates the array `[ e1 | e2 | e3 ]` and nothing else:
+  *
+  * {{{
+  *   m                                  m.parMapValues(f)
+  *     ks    ----> [ f  | g  | h  ] <---- ks
+  *     table ----> [ eight slots  ] <---- table
+  *     vs    ----> [ d1 | d2 | d3 ]
+  *                 [ e1 | e2 | e3 ] <---- vs
+  * }}}
   */
 final class DeclMap[K, +V] private(private val ks: Array[AnyRef], private val vs: Array[AnyRef], private val table: Array[Int]) {
 
