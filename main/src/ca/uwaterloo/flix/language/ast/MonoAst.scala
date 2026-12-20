@@ -10,18 +10,18 @@ package ca.uwaterloo.flix.language.ast
 
 import ca.uwaterloo.flix.language.ast.shared.SymUse.{CaseSymUse, EffSymUse, OpSymUse}
 import ca.uwaterloo.flix.language.ast.shared.*
-import ca.uwaterloo.flix.util.collection.Nel
+import ca.uwaterloo.flix.util.collection.{DeclMap, Nel}
 
 import java.lang.constant.ClassDesc
 
 object MonoAst {
 
-  val empty: Root = Root(Map.empty, Map.empty, Map.empty, Map.empty, None, Set.empty, Map.empty)
+  val empty: Root = Root(DeclMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, None, Set.empty, Map.empty)
 
-  case class Root(defs: Map[Symbol.DefnSym, Def],
-                  enums: Map[Symbol.EnumSym, Enum],
-                  structs: Map[Symbol.StructSym, Struct],
-                  effects: Map[Symbol.EffSym, Effect],
+  case class Root(defs: DeclMap[Symbol.DefnSym, Def],
+                  enums: DeclMap[Symbol.EnumSym, Enum],
+                  structs: DeclMap[Symbol.StructSym, Struct],
+                  effects: DeclMap[Symbol.EffSym, Effect],
                   mainEntryPoint: Option[Symbol.DefnSym],
                   entryPoints: Set[Symbol.DefnSym],
                   sources: Map[Source, SourceLocation])

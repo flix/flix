@@ -4,7 +4,7 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.SimpleType.erase
 import ca.uwaterloo.flix.language.ast.{AtomicOp, ErasedAst, Purity, ReducedAst, SimpleType, SourceLocation, Symbol, Type, TypeConstructor}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugNoOp
-import ca.uwaterloo.flix.util.collection.ListOps
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListOps}
 import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
 
 import java.util.concurrent.ConcurrentHashMap
@@ -42,9 +42,9 @@ object Eraser {
   def run(root: ReducedAst.Root)(implicit flix: Flix): ErasedAst.Root = flix.phase("Eraser") {
     implicit val r: ReducedAst.Root = root
     implicit val ctx: SharedContext = new SharedContext()
-    val newDefs = ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
-    val newClos = ParOps.parMapValues(root.clos)(clo => flix.profile(clo.sym, clo.loc)(visitClo(clo)))
-    val newEffects = ParOps.parMapValues(root.effects)(visitEffect)
+    val newDefs = root.defs.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
+    val newClos = root.clos.parMapValues(clo => flix.profile(clo.sym, clo.loc)(visitClo(clo)))
+    val newEffects = root.effects.parMapValues(visitEffect)
     // Specializations must happen after all other types and expressions are visited.
     val newEnums = specializeEnums(ctx.getEnumSpecializations)
     val newStructs = specializeStructs(ctx.getStructSpecializations)
@@ -65,7 +65,7 @@ object Eraser {
       ErasedAst.Clo(sym, cparams.map(visitParam), fparams.map(visitParam), e, box(tpe), loc)
   }
 
-  private def specializeEnums(specializations: List[(Symbol.EnumSym, List[SimpleType], Symbol.EnumSym)])(implicit root: ReducedAst.Root, flix: Flix): Map[Symbol.EnumSym, ErasedAst.Enum] = {
+  private def specializeEnums(specializations: List[(Symbol.EnumSym, List[SimpleType], Symbol.EnumSym)])(implicit root: ReducedAst.Root, flix: Flix): DeclMap[Symbol.EnumSym, ErasedAst.Enum] = DeclMap.from {
     ParOps.parMap(specializations) {
       case (sym, targs, newSym) =>
         val enm0 = root.enums(sym)
@@ -73,7 +73,7 @@ object Eraser {
         val cases = specializeCases(enm0.cases, newSym, subst)
         val enm = ErasedAst.Enum(enm0.ann, enm0.mod, newSym, cases, enm0.loc)
         enm.sym -> enm
-    }.toMap
+    }
   }
 
   private def specializeCases(cases: Map[Symbol.CaseSym, ReducedAst.Case], newSym: Symbol.EnumSym, subst: Map[Symbol.KindedTypeVarSym, SimpleType]): Map[Symbol.CaseSym, ErasedAst.Case] = {
@@ -89,14 +89,14 @@ object Eraser {
     ErasedAst.Case(sym, caze.tpes.map(instantiateAndEraseType(subst, _)), caze.loc)
   }
 
-  private def specializeStructs(specializations: List[(Symbol.StructSym, List[SimpleType], Symbol.StructSym)])(implicit root: ReducedAst.Root, flix: Flix): Map[Symbol.StructSym, ErasedAst.Struct] = {
+  private def specializeStructs(specializations: List[(Symbol.StructSym, List[SimpleType], Symbol.StructSym)])(implicit root: ReducedAst.Root, flix: Flix): DeclMap[Symbol.StructSym, ErasedAst.Struct] = DeclMap.from {
     ParOps.parMap(specializations) {
       case (sym, targs, newSym) =>
         val struct = root.structs(sym)
         val subst = ListOps.zip(struct.tparams.map(_.sym), targs).toMap
         val fields = struct.fields.map(specializeStructField(_, newSym, subst))
         ErasedAst.Struct(struct.ann, struct.mod, newSym, fields, struct.loc)
-    }.map(enm => enm.sym -> enm).toMap
+    }.map(enm => enm.sym -> enm)
   }
 
   private def specializeStructField(field: ReducedAst.StructField, newSym: Symbol.StructSym, subst: Map[Symbol.KindedTypeVarSym, SimpleType]): ErasedAst.StructField = {

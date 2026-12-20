@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.ast.{Purity, Symbol, *}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.jvm.JavaClasses
 import ca.uwaterloo.flix.util.collection.{ListOps, MapOps, Nel}
-import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
+import ca.uwaterloo.flix.util.InternalCompilerException
 
 import java.lang.constant.MethodTypeDesc
 import scala.annotation.tailrec
@@ -48,10 +48,10 @@ object Simplifier {
   def run(root: MonoAst.Root)(implicit flix: Flix): SimplifiedAst.Root = flix.phase("Simplifier") {
     implicit val universe: Set[Symbol.EffSym] = root.effects.keys.toSet
     implicit val r: MonoAst.Root = root
-    val defs = ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
-    val enums = ParOps.parMapValues(root.enums)(visitEnum)
-    val structs = ParOps.parMapValues(root.structs)(visitStruct)
-    val effects = ParOps.parMapValues(root.effects)(visitEffect)
+    val defs = root.defs.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
+    val enums = root.enums.parMapValues(visitEnum)
+    val structs = root.structs.parMapValues(visitStruct)
+    val effects = root.effects.parMapValues(visitEffect)
 
     SimplifiedAst.Root(defs, enums, structs, effects, root.mainEntryPoint, root.entryPoints, root.sources)
   }

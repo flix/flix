@@ -11,24 +11,24 @@ import ca.uwaterloo.flix.language.CompilationMessage
 import ca.uwaterloo.flix.language.ast.jvm.JavaField
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.shared.SymUse.*
-import ca.uwaterloo.flix.util.collection.{ListMap, Nel}
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap, Nel}
 
 import java.lang.constant.ClassDesc
 
 object ResolvedAst {
 
-  val empty: Root = Root(Map.empty, Map.empty, ListMap.empty, Map.empty, Map.empty, Map.empty, Map.empty, Map.empty, Map.empty, Map.empty, ListMap.empty, List.empty, None, Map.empty, Map.empty)
+  val empty: Root = Root(Map.empty, DeclMap.empty, ListMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, ListMap.empty, List.empty, None, Map.empty, Map.empty)
 
   case class Root(modules: Map[Symbol.ModuleSym, Declaration.Mod],
-                  traits: Map[Symbol.TraitSym, Declaration.Trait],
+                  traits: DeclMap[Symbol.TraitSym, Declaration.Trait],
                   instances: ListMap[Symbol.TraitSym, Declaration.Instance],
-                  defs: Map[Symbol.DefnSym, Declaration.Def],
-                  vals: Map[Symbol.ValSym, Declaration.Val],
-                  enums: Map[Symbol.EnumSym, Declaration.Enum],
-                  structs: Map[Symbol.StructSym, Declaration.Struct],
-                  restrictableEnums: Map[Symbol.RestrictableEnumSym, Declaration.RestrictableEnum],
-                  effects: Map[Symbol.EffSym, Declaration.Effect],
-                  typeAliases: Map[Symbol.TypeAliasSym, Declaration.TypeAlias],
+                  defs: DeclMap[Symbol.DefnSym, Declaration.Def],
+                  vals: DeclMap[Symbol.ValSym, Declaration.Val],
+                  enums: DeclMap[Symbol.EnumSym, Declaration.Enum],
+                  structs: DeclMap[Symbol.StructSym, Declaration.Struct],
+                  restrictableEnums: DeclMap[Symbol.RestrictableEnumSym, Declaration.RestrictableEnum],
+                  effects: DeclMap[Symbol.EffSym, Declaration.Effect],
+                  typeAliases: DeclMap[Symbol.TypeAliasSym, Declaration.TypeAlias],
                   uses: ListMap[Symbol.ModuleSym, UseOrImport],
                   taOrder: List[Symbol.TypeAliasSym],
                   mainEntryPoint: Option[Symbol.DefnSym],

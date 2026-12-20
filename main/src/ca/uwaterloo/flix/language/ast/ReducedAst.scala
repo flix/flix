@@ -10,16 +10,17 @@ package ca.uwaterloo.flix.language.ast
 import ca.uwaterloo.flix.language.ast.Purity.Pure
 import ca.uwaterloo.flix.language.ast.shared.SymUse.{EffSymUse, OpSymUse}
 import ca.uwaterloo.flix.language.ast.shared.{Annotations, Constant, ExpPosition, JClass, JMethod, JvmAnnotation, Modifiers, Source}
+import ca.uwaterloo.flix.util.collection.DeclMap
 
 import java.lang.constant.ClassDesc
 
 object ReducedAst {
 
-  case class Root(defs: Map[Symbol.DefnSym, Def],
-                  clos: Map[Symbol.DefnSym, Clo],
-                  enums: Map[Symbol.EnumSym, Enum],
-                  structs: Map[Symbol.StructSym, Struct],
-                  effects: Map[Symbol.EffSym, Effect],
+  case class Root(defs: DeclMap[Symbol.DefnSym, Def],
+                  clos: DeclMap[Symbol.DefnSym, Clo],
+                  enums: DeclMap[Symbol.EnumSym, Enum],
+                  structs: DeclMap[Symbol.StructSym, Struct],
+                  effects: DeclMap[Symbol.EffSym, Effect],
                   mainEntryPoint: Option[Symbol.DefnSym],
                   sources: Map[Source, SourceLocation])
 

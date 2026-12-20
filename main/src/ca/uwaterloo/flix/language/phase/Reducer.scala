@@ -10,7 +10,7 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.shared.{ExpPosition, JMethod}
 import ca.uwaterloo.flix.language.ast.{AtomicOp, ErasedAst, JvmAst, Purity, SimpleType, Symbol}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
-import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
+import ca.uwaterloo.flix.util.InternalCompilerException
 import ca.uwaterloo.flix.util.collection.MapOps
 
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
@@ -35,11 +35,11 @@ object Reducer {
     implicit val r: ErasedAst.Root = root
     implicit val sctx: SharedContext = new SharedContext()
 
-    val defs = ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
-    val clos = ParOps.parMapValues(root.clos)(clo => flix.profile(clo.sym, clo.loc)(visitClo(clo)))
-    val enums = ParOps.parMapValues(root.enums)(visitEnum)
-    val structs = ParOps.parMapValues(root.structs)(visitStruct)
-    val effects = ParOps.parMapValues(root.effects)(visitEffect)
+    val defs = root.defs.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
+    val clos = root.clos.parMapValues(clo => flix.profile(clo.sym, clo.loc)(visitClo(clo)))
+    val enums = root.enums.parMapValues(visitEnum)
+    val structs = root.structs.parMapValues(visitStruct)
+    val effects = root.effects.parMapValues(visitEffect)
 
     val types = allTypes(root, sctx.getTypes)
     val anonClasses = sctx.getAnonClasses

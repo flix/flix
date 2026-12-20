@@ -18,7 +18,7 @@ import ca.uwaterloo.flix.language.errors.StratificationError
 import ca.uwaterloo.flix.language.phase.PredDeps.termTypesAndDenotation
 import ca.uwaterloo.flix.language.phase.typer.ConstraintSolver2
 import ca.uwaterloo.flix.util.collection.{ListOps, OptionOps}
-import ca.uwaterloo.flix.util.{ParOps, Result}
+import ca.uwaterloo.flix.util.Result
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.annotation.tailrec
@@ -48,10 +48,10 @@ object Stratifier {
     implicit val r: Root = root
 
     // Compute the stratification at every datalog expression in the ast.
-    val ds = ParOps.parMapValues(root.defs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
-    val is = ParOps.parMapValueList(root.instances)(visitInstance)
-    val ts = ParOps.parMapValues(root.traits)(visitTrait)
-    val vs = ParOps.parMapValues(root.vals)(visitVal)
+    val ds = root.defs.parMapValues(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
+    val is = root.instances.parMapValues(visitInstance)
+    val ts = root.traits.parMapValues(visitTrait)
+    val vs = root.vals.parMapValues(visitVal)
 
     (root.copy(defs = ds, instances = is, traits = ts, vals = vs), sctx.errors.asScala.toList)
   }

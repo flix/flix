@@ -14,7 +14,7 @@ import ca.uwaterloo.flix.language.ast.shared.{Doc, RegionScope}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.phase.typer.ConstraintSolver2
 import ca.uwaterloo.flix.language.phase.unification.Substitution
-import ca.uwaterloo.flix.util.collection.{ListOps, MapOps, Nel}
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListOps, MapOps, Nel}
 import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
 
 /**
@@ -301,7 +301,7 @@ private[monomorph2] object Specialize {
     val prefixTparams: Map[Symbol.DefnSym, List[TypedAst.TypeParam]] =
       MapOps.mapValues(defToInst)(_.tparams) ++ defaultSigTraitTparams
 
-    AllDefs(root.defs ++ allInstanceDefs ++ defaultSigDefs, defToInst, defaultSigDefs, prefixTparams)
+    AllDefs(root.defs.toMap ++ allInstanceDefs ++ defaultSigDefs, defToInst, defaultSigDefs, prefixTparams)
   }
 
   /**
@@ -461,7 +461,7 @@ private[monomorph2] object Specialize {
       }.toMap
 
     val nonParametricEnums =
-      ParOps.parMapValues(root.enums.filter { case (_, e) => e.tparams.isEmpty })(SpecializeAndLower.lowerEnum)
+      root.enums.filter { case (_, e) => e.tparams.isEmpty }.parMapValues(SpecializeAndLower.lowerEnum(_))
 
     val specializedEnums: Map[Symbol.EnumSym, MonoAst.Enum] =
       ParOps.parMap(enumEntries) {
@@ -474,21 +474,21 @@ private[monomorph2] object Specialize {
       }.toMap
 
     val nonParametricStructs =
-      ParOps.parMapValues(root.structs.filter { case (_, s) => s.tparams.isEmpty })(SpecializeAndLower.lowerStruct)
+      root.structs.filter { case (_, s) => s.tparams.isEmpty }.parMapValues(SpecializeAndLower.lowerStruct(_))
 
     val specializedStructs: Map[Symbol.StructSym, MonoAst.Struct] =
       ParOps.parMap(structEntries) {
         case (_, _, freshSym, newStruct) => freshSym -> SpecializeAndLower.lowerStruct(newStruct)
       }.toMap
 
-    val effects = ParOps.parMapValues(root.effects) {
+    val effects = root.effects.parMapValues {
       case TypedAst.Effect(doc, ann, mod, sym, targs, ops0, loc) =>
         val ops = ops0.map(visitEffectOp)
         SpecializeAndLower.lowerEffect(TypedAst.Effect(doc, ann, mod, sym, targs, ops, loc))
     }
 
     MonoAst.Root(
-      nonParametricDefs ++ specializedDefs,
+      DeclMap.from(nonParametricDefs ++ specializedDefs),
       nonParametricEnums ++ specializedEnums ++ specializedRestrictableEnums,
       nonParametricStructs ++ specializedStructs,
       effects,

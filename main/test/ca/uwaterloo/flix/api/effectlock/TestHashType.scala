@@ -349,7 +349,7 @@ class TestHashType extends AnyFunSuite with TestUtils {
   private def hashDef(name: String, input: String): Sha256 = {
     val (root, errors) = check(input, TestOptions)
     expectSuccess((root, errors))
-    val defn = root.get.defs.collectFirst { case (sym, defn) if sym.text == name => defn }.get
+    val defn = root.get.defs.iterator.collectFirst { case (sym, defn) if sym.text == name => defn }.get
     HashType.hashScheme(defn.spec.declaredScheme)
   }
 
@@ -359,9 +359,9 @@ class TestHashType extends AnyFunSuite with TestUtils {
   private def hashLibrary(): Map[String, Sha256] = {
     val (root, errors) = check("", TestOptionsWithLib)
     expectSuccess((root, errors))
-    val defs = root.get.defs.map { case (sym, defn) => sym.toString -> HashType.hashScheme(defn.spec.declaredScheme) }
-    val sigs = root.get.sigs.map { case (sym, sig) => sym.toString -> HashType.hashScheme(sig.spec.declaredScheme) }
-    defs ++ sigs
+    val defs = root.get.defs.iterator.map { case (sym, defn) => sym.toString -> HashType.hashScheme(defn.spec.declaredScheme) }
+    val sigs = root.get.sigs.iterator.map { case (sym, sig) => sym.toString -> HashType.hashScheme(sig.spec.declaredScheme) }
+    (defs ++ sigs).toMap
   }
 
 }

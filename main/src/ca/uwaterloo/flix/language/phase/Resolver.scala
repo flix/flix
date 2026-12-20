@@ -21,7 +21,7 @@ import ca.uwaterloo.flix.language.errors.ResolutionError
 import ca.uwaterloo.flix.language.errors.ResolutionError.*
 import ca.uwaterloo.flix.language.jvm.{ClassDescs, JavaClasses, JavaMemberResolver, JavaMetadata}
 import ca.uwaterloo.flix.util.*
-import ca.uwaterloo.flix.util.collection.{ListMap, ListOps, MapOps, Nel}
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap, ListOps, MapOps, Nel}
 
 import java.lang.constant.ClassDesc
 import java.lang.constant.ConstantDescs.CD_Object
@@ -94,15 +94,15 @@ object Resolver {
     val traits = findReportAndBreakSuperTraitCycles(table.traits)
     val resolvedRoot = ResolvedAst.Root(
       table.modules,
-      traits,
+      DeclMap.from(traits),
       table.instances,
-      table.defs,
-      table.vals,
-      table.enums,
-      table.structs,
-      table.restrictableEnums,
-      table.effects,
-      table.typeAliases,
+      DeclMap.from(table.defs),
+      DeclMap.from(table.vals),
+      DeclMap.from(table.enums),
+      DeclMap.from(table.structs),
+      DeclMap.from(table.restrictableEnums),
+      DeclMap.from(table.effects),
+      DeclMap.from(table.typeAliases),
       ListMap(uses),
       taOrder,
       root.mainEntryPoint,

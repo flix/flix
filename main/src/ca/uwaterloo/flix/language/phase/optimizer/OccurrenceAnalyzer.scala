@@ -13,7 +13,7 @@ import ca.uwaterloo.flix.language.ast.MonoAst.{DefContext, Expr, Occur}
 import ca.uwaterloo.flix.language.ast.Symbol.VarSym
 import ca.uwaterloo.flix.language.ast.{MonoAst, SourceLocation, Symbol}
 import ca.uwaterloo.flix.util.collection.ListOps
-import ca.uwaterloo.flix.util.{InternalCompilerException, ParOps}
+import ca.uwaterloo.flix.util.InternalCompilerException
 
 /**
   * The occurrence analyzer collects occurrence information on binders according to the definition of [[Occur]].
@@ -25,9 +25,8 @@ object OccurrenceAnalyzer {
     * Performs occurrence analysis on the given AST `root`.
     */
   def run(root: MonoAst.Root, delta: Set[Symbol.DefnSym])(implicit flix: Flix): MonoAst.Root = {
-    val changedDefs = root.defs.filter(kv => delta.contains(kv._1))
-    val visitedDefs = ParOps.parMapValues(changedDefs)(defn => flix.profile(defn.sym, defn.loc)(visitDef(defn)))
-    root.copy(defs = root.defs ++ visitedDefs)
+    val defs = root.defs.parMapValues(defn => if (delta.contains(defn.sym)) flix.profile(defn.sym, defn.loc)(visitDef(defn)) else defn)
+    root.copy(defs = defs)
   }
 
   /**

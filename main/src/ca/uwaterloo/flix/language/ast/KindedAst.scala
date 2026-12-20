@@ -11,24 +11,24 @@ import ca.uwaterloo.flix.language.CompilationMessage
 import ca.uwaterloo.flix.language.ast.jvm.JavaField
 import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.shared.SymUse.*
-import ca.uwaterloo.flix.util.collection.{ListMap, Nel}
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap, Nel}
 
 import java.lang.constant.ClassDesc
 
 object KindedAst {
 
-  val empty: Root = Root(Map.empty, Map.empty, ListMap.empty, Map.empty, Map.empty, Map.empty, Map.empty, Map.empty, Map.empty, Map.empty, ListMap.empty, None, Map.empty, Map.empty)
+  val empty: Root = Root(Map.empty, DeclMap.empty, ListMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, DeclMap.empty, ListMap.empty, None, Map.empty, Map.empty)
 
   case class Root(modules: Map[Symbol.ModuleSym, Mod],
-                  traits: Map[Symbol.TraitSym, Trait],
+                  traits: DeclMap[Symbol.TraitSym, Trait],
                   instances: ListMap[Symbol.TraitSym, Instance],
-                  defs: Map[Symbol.DefnSym, Def],
-                  vals: Map[Symbol.ValSym, Val],
-                  enums: Map[Symbol.EnumSym, Enum],
-                  structs: Map[Symbol.StructSym, Struct],
-                  restrictableEnums: Map[Symbol.RestrictableEnumSym, RestrictableEnum],
-                  effects: Map[Symbol.EffSym, Effect],
-                  typeAliases: Map[Symbol.TypeAliasSym, TypeAlias],
+                  defs: DeclMap[Symbol.DefnSym, Def],
+                  vals: DeclMap[Symbol.ValSym, Val],
+                  enums: DeclMap[Symbol.EnumSym, Enum],
+                  structs: DeclMap[Symbol.StructSym, Struct],
+                  restrictableEnums: DeclMap[Symbol.RestrictableEnumSym, RestrictableEnum],
+                  effects: DeclMap[Symbol.EffSym, Effect],
+                  typeAliases: DeclMap[Symbol.TypeAliasSym, TypeAlias],
                   uses: ListMap[Symbol.ModuleSym, UseOrImport],
                   mainEntryPoint: Option[Symbol.DefnSym],
                   sources: Map[Source, SourceLocation],
