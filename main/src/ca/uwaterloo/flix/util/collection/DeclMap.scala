@@ -82,7 +82,9 @@ object DeclMap {
     */
   private def slots(n: Int): Int = {
     var c = 8
-    while (c < 2 * n) c <<= 1
+    while (c < 2 * n) {
+      c <<= 1
+    }
     c
   }
 
@@ -120,12 +122,28 @@ object DeclMap {
   }
 
   /**
-    * Adds the entry `(h, e)` to the table `t`. The key must not be in the table.
+    * Adds an entry to the table `t`: `h` is the (mixed) hash of its key and `e` is its index plus one.
+    *
+    * The entry goes into the first empty slot from slot `h & mask`, i.e. the first empty slot
+    * that [[probe]] reaches for the hash `h`.
+    *
+    * The key must not be in the table. No key is compared here, so a key that is added twice
+    * gets two slots.
+    *
+    * The table must have an empty slot. Every caller keeps the table at most half full.
+    *
+    * Writes to `t`. A table is only written while it is built, before it becomes part of a map.
     */
   private def insert(t: Array[Int], h: Int, e: Int): Unit = {
     val mask = (t.length >> 1) - 1
+
+    // Find the first empty slot. An empty slot has zero as its index plus one.
     var i = h & mask
-    while (t((i << 1) + 1) != 0) i = (i + 1) & mask
+    while (t((i << 1) + 1) != 0) {
+      i = (i + 1) & mask
+    }
+
+    // Write the pair of the slot: the hash at `2 * i` and the index plus one at `2 * i + 1`.
     t(i << 1) = h
     t((i << 1) + 1) = e
   }
