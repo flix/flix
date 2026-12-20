@@ -192,7 +192,9 @@ object ParOps {
 
     // The reachable Ts. Shared by the tasks.
     val reach = ConcurrentHashMap.newKeySet[T]()
-    init.foreach(reach.add)
+    for (t <- init) {
+      reach.add(t)
+    }
 
     // The reachable Ts discovered in the last iteration.
     var delta = init.toArray[Any]
@@ -202,7 +204,13 @@ object ParOps {
       // Every task collects the Ts that it is the first to reach.
       val a = delta
       val partials = parFold(a.length, new ArrayBuffer[Any]()) { (acc, i) =>
-        next(a(i).asInstanceOf[T]).foreach(t => if (reach.add(t)) acc += t)
+        for (t <- next(a(i).asInstanceOf[T])) {
+          // Not a data race: `add` is atomic, so at most one task gets `true` for a given T, and
+          // `acc` is the buffer of this task alone (every task evaluates the `z` of `parFold`).
+          if (reach.add(t)) {
+            acc += t
+          }
+        }
         acc
       }
 
