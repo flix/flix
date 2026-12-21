@@ -1,5 +1,8 @@
 # Changelog
 
+Version 0.82.3:
+- Compiler: Improvements to parallel performance (thanks Magnus!)
+
 Version 0.82.2:
 - Compiler: Minor bug fixes (thanks Magnus!)
 
