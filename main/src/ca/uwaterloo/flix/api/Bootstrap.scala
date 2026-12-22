@@ -1902,7 +1902,9 @@ class Bootstrap(val projectPath: Path, token: Option[String]) {
     * `origin`: the project's own code, or the bundled library.
     */
   def doc(flix: Flix, origin: Origin): Result[Unit, BootstrapError] = {
-    typeCheck(flix).map(HtmlDocumentor.run(_, origin, Bootstrap.getDocumentationDirectory(projectPath)))
+    // The manifest describes the project, not the bundled library.
+    val pkg = if (origin == Origin.Library) None else optManifest
+    typeCheck(flix).map(HtmlDocumentor.run(_, origin, pkg, Bootstrap.getDocumentationDirectory(projectPath)))
   }
 
   /**
