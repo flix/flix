@@ -29,6 +29,11 @@ object SetUnification {
   var EnableRewriteRules: Boolean = true
 
   /**
+    * Enables the clause solver [[SetUnification2]] in place of the rewrite rules and SVE below.
+    */
+  var EnableClauseSolver: Boolean = true
+
+  /**
     * Enables simple statistics tracking.
     */
   var EnableStats: Boolean = false
@@ -137,8 +142,14 @@ object SetUnification {
     * The equations that remain after the rewrite rules are solved by SVE at the granularity
     * given by `mode` (see [[SveAlgorithm.sveAll]]). An equation that remains with more than
     * `maxVars` variables is considered too complex for SVE and is returned as a timeout.
+    *
+    * If [[EnableClauseSolver]] is set, the system is instead solved by [[SetUnification2]].
     */
   def solve(l: List[Equation], mode: SveMode, maxVars: Int): (List[Equation], SetSubstitution) = {
+    if (EnableClauseSolver) {
+      return SetUnification2.solve(l, mode, maxVars)
+    }
+
     val state = new State(l)
 
     if (EnableRewriteRules) {
