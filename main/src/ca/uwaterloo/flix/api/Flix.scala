@@ -19,7 +19,7 @@ import ca.uwaterloo.flix.language.phase.optimizer.{LambdaDrop, Optimizer}
 import ca.uwaterloo.flix.language.verifier.TokenVerifier
 import ca.uwaterloo.flix.language.{CompilationMessage, GenSym}
 import ca.uwaterloo.flix.runtime.CompilationResult
-import ca.uwaterloo.flix.tools.compilertop.{CompilerTop, Profiler}
+import ca.uwaterloo.flix.tools.compilertop.{CompilerTop, JsonReport, Profiler}
 import ca.uwaterloo.flix.util.*
 import ca.uwaterloo.flix.util.Formatter.NoFormatter
 import ca.uwaterloo.flix.util.tc.Debug
@@ -140,6 +140,9 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
 
   /** The live compiler profiler TUI, if it has been started. */
   private var compilerTop: Option[CompilerTop] = None
+
+  /** True once the compilation has been finished (see [[finish]]). */
+  private var hasFinished: Boolean = false
 
   /** Returns the currently installed profiler, or `None`. */
   def getProfiler: Option[Profiler] = profiler
@@ -413,15 +416,18 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
     if (opts == null)
       throw new IllegalArgumentException("'opts' must be non-null.")
     options = opts
-    if (opts.compilerTop && compilerTop.isEmpty) {
+    if (opts.compilerTop && profiler.isEmpty) {
       val p = new Profiler(() => getCurrentPhaseName)
       setProfiler(Some(p))
       // The profiler subscribes to compiler events (e.g. NewConstraintsDef)
       // to track signals that are awkward to thread through `track()`.
       addListener(p)
-      val t = new CompilerTop(this, p)
-      t.start()
-      compilerTop = Some(t)
+      // The TUI needs a console. Without one, only the profiler runs.
+      if (System.console() != null) {
+        val t = new CompilerTop(this, p)
+        t.start()
+        compilerTop = Some(t)
+      }
     }
     this
   }
@@ -569,7 +575,7 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
     // success path, leave the live compiler profiler TUI running so `codeGen`
     // can continue updating it through the mid-end and backend phases.
     if (errors.nonEmpty) {
-      finish()
+      finish(failed = true)
     }
 
     // Return the result (which could contain soft failures).
@@ -661,7 +667,7 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
     progressBar.complete()
 
     // The compilation is finished.
-    finish()
+    finish(failed = false)
 
     // Return the result.
     result
@@ -693,11 +699,35 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
     *
     * `codeGen` does this itself, and so does a `check` that returns errors. A caller that
     * stops after a successful `check` must call it: until then the live compiler profiler
-    * TUI shows the compilation as still running.
+    * TUI shows the compilation as still running, and the profile is not written.
     *
-    * The instance remains usable.
+    * The instance remains usable. Only the first call has an effect: the profile covers the
+    * first compilation.
     */
-  def finish(): Unit = compilerTop.foreach(_.stop())
+  def finish(): Unit = finish(failed = false)
+
+  /**
+    * Finishes the compilation, which `failed` if it had errors.
+    *
+    * Marks the live compiler profiler TUI as done, writes the profile if `json` is set, and then
+    * waits for the TUI to be quit. The profile is written first so that the files exist while the
+    * TUI is still on screen. No profile is written for a compilation that failed.
+    */
+  private def finish(failed: Boolean): Unit = {
+    if (hasFinished) return
+    hasFinished = true
+
+    compilerTop.foreach(_.markDone())
+
+    try {
+      if (options.json && !failed) {
+        profiler.foreach(JsonReport.write(CompilerConstants.CompilerTopDirectory, _, phaseTimers.toVector, options.threads))
+      }
+    } finally {
+      // Give the terminal back even if the profile cannot be written.
+      compilerTop.foreach(_.stop())
+    }
+  }
 
   /**
     * Clears all caches used for incremental compilation.
