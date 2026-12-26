@@ -165,12 +165,15 @@ object Lexer {
     // N.B.: `advanceIfInTree` takes the longest match, regardless of the ordering here.
     val keywords = Array(
       ("Array#", TokenKind.ArrayHash),
+      ("Dat", TokenKind.KeywordReserved("Dat")),
       ("Global", TokenKind.KeywordGlobal),
       ("List#", TokenKind.ListHash),
       ("Map#", TokenKind.MapHash),
       ("Set#", TokenKind.SetHash),
       ("Univ", TokenKind.KeywordUniv),
       ("Vector#", TokenKind.VectorHash),
+      ("XRec", TokenKind.KeywordReserved("XRec")),
+      ("XVar", TokenKind.KeywordReserved("XVar")),
       ("alias", TokenKind.KeywordAlias),
       ("and", TokenKind.KeywordAnd),
       ("as", TokenKind.KeywordAs),

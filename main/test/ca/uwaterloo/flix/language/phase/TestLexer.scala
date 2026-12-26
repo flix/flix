@@ -953,6 +953,20 @@ class TestLexer extends AnyFunSuite with TestUtils {
     assert("\u2190\u2192\u21D2".forall(c => CharClass.isReservedSymbol(c) && !CharClass.isNameChar(c) && !CharClass.isMathSymbol(c) && !CharClass.isAsciiOperatorChar(c)))
   }
 
+  test("KeywordReserved.01") {
+    assertResult(List(TokenKind.KeywordReserved("Dat"), TokenKind.KeywordReserved("XRec"), TokenKind.KeywordReserved("XVar")))(kindsOf("Dat XRec XVar"))
+  }
+
+  test("KeywordReserved.02") {
+    // A reserved word is a whole word: a longer name that starts with one is an ordinary name.
+    assertResult(List(TokenKind.NameUppercase, TokenKind.NameUppercase, TokenKind.NameUppercase, TokenKind.NameUppercase))(kindsOf("Data Dat1 XRecord XVars"))
+  }
+
+  test("KeywordReserved.03") {
+    // A reserved word is case-sensitive. In particular, `XVar` is not the keyword `xvar`.
+    assertResult(List(TokenKind.NameLowercase, TokenKind.NameLowercase, TokenKind.KeywordXvar))(kindsOf("dat xrec xvar"))
+  }
+
   /** Returns the kinds of the tokens of `s`, without the final [[TokenKind.Eof]]. */
   private def kindsOf(s: String): List[TokenKind] =
     tokensOf(s).map(_.kind)

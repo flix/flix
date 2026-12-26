@@ -898,6 +898,12 @@ object Parser2 {
     */
   private val NAME_TAIL: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol)
 
+  /** Returns a hint if `kind` is a word that is reserved for future use. */
+  private def reservedHint(kind: TokenKind): Option[String] = kind match {
+    case TokenKind.KeywordReserved(_) => Some(s"${kind.display} is reserved for future use.")
+    case _ => None
+  }
+
   /** Consumes a token if kind is in `kinds` and wraps it in a [[TreeKind.Ident]]. */
   private def nameUnqualified(kinds: Set[TokenKind])(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
     val mark = open()
@@ -913,7 +919,7 @@ object Parser2 {
         NamedTokenSet.FromKinds(kinds),
         actual = Some(current),
         sctx = sctx,
-        hint = Some(s"${current.display} is a keyword."),
+        hint = reservedHint(current).orElse(Some(s"${current.display} is a keyword.")),
         loc = previousSourceLocation()
       ))
     }
@@ -947,7 +953,7 @@ object Parser2 {
         NamedTokenSet.FromKinds(kinds),
         actual = Some(current),
         sctx = sctx,
-        hint = Some(s"${current.display} is a keyword."),
+        hint = reservedHint(current).orElse(Some(s"${current.display} is a keyword.")),
         loc = previousSourceLocation()
       ))
     }
@@ -2146,7 +2152,7 @@ object Parser2 {
         case TokenKind.KeywordXvar => extTagExpr()
         case t =>
           val mark = open()
-          val error = UnexpectedToken(expected = NamedTokenSet.Expression, actual = Some(t), sctx, loc = currentSourceLocation())
+          val error = UnexpectedToken(expected = NamedTokenSet.Expression, actual = Some(t), sctx, hint = reservedHint(t), loc = currentSourceLocation())
           advance()
           closeWithError(mark, error)
       }
@@ -3504,7 +3510,7 @@ object Parser2 {
         case TokenKind.Minus => unaryPat()
         case t =>
           val mark = open()
-          val error = UnexpectedToken(expected = NamedTokenSet.Pattern, actual = Some(t), loc = currentSourceLocation())
+          val error = UnexpectedToken(expected = NamedTokenSet.Pattern, actual = Some(t), hint = reservedHint(t), loc = currentSourceLocation())
           closeWithError(mark, error)
       }
       // Handle FCons.
@@ -3827,7 +3833,7 @@ object Parser2 {
         case TokenKind.KeywordGlobal => nameUnqualified(Set(TokenKind.KeywordGlobal))
         case t =>
           val mark = open()
-          val error = UnexpectedToken(expected = NamedTokenSet.Type, actual = Some(t), loc = currentSourceLocation())
+          val error = UnexpectedToken(expected = NamedTokenSet.Type, actual = Some(t), hint = reservedHint(t), loc = currentSourceLocation())
           closeWithError(mark, error)
       }
       close(mark, TreeKind.Type.Type)

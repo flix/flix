@@ -935,4 +935,74 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.UnexpectedToken](result)
   }
+
+  test("ParseError.ReservedKeyword.01") {
+    // `Dat` is reserved for future use, so it cannot name a declaration.
+    val input =
+      """
+        |type alias Dat = Int32
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.ReservedKeyword.02") {
+    // `XRec` is reserved for future use, so it cannot name a declaration.
+    val input =
+      """
+        |type alias XRec = Int32
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.ReservedKeyword.03") {
+    // `XVar` is reserved for future use, so it cannot name a declaration.
+    val input =
+      """
+        |enum XVar {
+        |    case A
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.ReservedKeyword.04") {
+    // A reserved word cannot name a case.
+    val input =
+      """
+        |enum E {
+        |    case XVar
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.ReservedKeyword.05") {
+    // A reserved word cannot be used as an alias.
+    val input =
+      """
+        |use A.{B => Dat}
+        |
+        |mod A {
+        |    pub enum B {
+        |        case C
+        |    }
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.ReservedKeyword.06") {
+    // A reserved word cannot be used as a type.
+    val input =
+      """
+        |def f(x: XRec): Int32 = 1
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
 }
