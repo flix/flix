@@ -1130,6 +1130,38 @@ object WeederError {
   }
 
   /**
+    * An error raised to indicate that two operators are mixed without parentheses.
+    *
+    * @param op1  the first operator.
+    * @param op2  the second operator.
+    * @param loc1 the location of the first operator.
+    * @param loc2 the location of the second operator.
+    */
+  case class MixedOperators(op1: String, op2: String, loc1: SourceLocation, loc2: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E3276
+
+    def summary: String = s"Mixed operators '$op1' and '$op2' without parentheses."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Mixed operators '${red(op1)}' and '${red(op2)}' without parentheses.
+         |
+         |${src(loc1, "first operator")}
+         |
+         |${src(loc2, "second operator")}
+         |
+         |${underline("Explanation:")} A math name has no precedence relative to a different math name,
+         |nor to '+', '-', '*' and '/'. Use parentheses to group the operands:
+         |
+         |    (x $op1 y) $op2 z
+         |    x $op1 (y $op2 z)
+         |""".stripMargin
+    }
+
+    def loc: SourceLocation = loc1
+  }
+
+  /**
     * An error raised to indicate that no items were found in a context where one or more is needed.
     *
     * @param expected Names of the items that are expected at least one of. See [[TokenKind.display]].
