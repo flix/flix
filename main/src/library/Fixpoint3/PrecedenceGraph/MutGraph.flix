@@ -167,7 +167,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
             if (Array.get(v, colors) == Color.White) {
                 topologicalSortVisit(g, colors, sorted, v)
             } else if (Array.get(v, colors) == Color.Gray) {
-                bug!("In Fixpoint.PrecedenceGraph.MutGraph.topologicalSortVisit: Cycle detected")
+                bug("In Fixpoint.PrecedenceGraph.MutGraph.topologicalSortVisit: Cycle detected")
             }
         };
         Array.put(Color.Black, u, colors);
@@ -250,7 +250,7 @@ pub mod Fixpoint3.PrecedenceGraph.MutGraph {
                 def loop() = {
                     let w = match MutList.pop(stack) {
                         case Some(v) => v
-                        case None    => bug!("In Fixpoint.PrecedenceGraph.MutGraph: stack cannot be empty")
+                        case None    => bug("In Fixpoint.PrecedenceGraph.MutGraph: stack cannot be empty")
                     };
                     Array.put(false, w, onStack);
                     MutSet.add(w, mutSet);

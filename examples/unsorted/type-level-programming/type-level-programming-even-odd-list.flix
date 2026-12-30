@@ -14,7 +14,7 @@ def _cons(x: a, l: EOList[a, e]): EOList[a, not e] =
 
 /// Returns the head of an odd list, which must be nonempty.
 def _head(l: EOList[a, false]): a = match l {
-    case EOList.Nil        => bug!("Empty input not allowed")
+    case EOList.Nil        => bug("Empty input not allowed")
     case EOList.Cons(x, _) => x
 }
 

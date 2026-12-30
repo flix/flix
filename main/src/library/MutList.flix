@@ -105,24 +105,24 @@ pub mod MutList {
     ///
     /// Retrieves the value at position `i` in the mutable list `v`.
     ///
-    /// Throws `IndexOutOfBoundsException` if the index is out of bounds.
+    /// Crashes if the index is out of bounds.
     ///
     pub def get(i: Int32, v: MutList[a, r]): a \ Read[r] =
         match nth(i, v) {
             case Some(x) => x
-            case None    => indexOutOfBounds!("index ${i} is out of bounds for MutList of length ${v->length}")
+            case None    => bug("index ${i} is out of bounds for MutList of length ${v->length}")
         }
 
     ///
     /// Stores the value `x` at position `i` in the mutable list `v`.
     ///
-    /// Throws `IndexOutOfBoundsException` if the index is out of bounds.
+    /// Crashes if the index is out of bounds.
     ///
     pub def put(x: a, i: Int32, v: MutList[a, r]): Unit \ { Read[r], Write[r] } =
         if (0 <= i and i < v->length)
             Array.put(x, i, v->values)
         else
-            indexOutOfBounds!("index ${i} is out of bounds for MutList of length ${v->length}")
+            bug("index ${i} is out of bounds for MutList of length ${v->length}")
 
     ///
     /// Optionally returns the element at position `i` in the mutable list `v`.

@@ -18,7 +18,7 @@ def _cons(x: a, xs: ENList[a, e]): ENList[a, NonEmpty] =
 /// Returns the head of the list. Note that it is a type error to call this
 /// function on an empty list.
 def _head(l: ENList[a, NonEmpty]): a = match l {
-    case ENList.Nil        => bug!("Impossible")
+    case ENList.Nil        => bug("Impossible")
     case ENList.Cons(x, _) => x
 }
 

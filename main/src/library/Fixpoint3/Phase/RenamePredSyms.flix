@@ -99,7 +99,7 @@ pub mod Fixpoint3.Phase.RenamePredSyms {
                 )
                 |> Provenance(newRules)
         }
-        case Join(_, _) => bug!("Bad argument of type 'Join' in PredSym renaming")
+        case Join(_, _) => bug("Bad argument of type 'Join' in PredSym renaming")
     }
 
     ///

@@ -77,7 +77,7 @@ pub mod Fixpoint3.Phase.Compiler {
             let stmt = RamStmt.Seq(MutList.toVector(stmts));
             RamProgram.Program(stmt, compiledFacts, predicates, (Map#{}, Map#{}), typeInfo)
         }
-        case _ => bug!("Datalog normalization bug")
+        case _ => bug("Datalog normalization bug")
     }
 
     ///
@@ -237,21 +237,21 @@ pub mod Fixpoint3.Phase.Compiler {
         } else if (MutList.size(swaps) == 1) {
             getOrCrash(MutList.head(swaps))
         } else {
-            bug!("Bug in Fixpoint.Compiler: Stratum error. Stratum had no PredSyms")
+            bug("Bug in Fixpoint.Compiler: Stratum error. Stratum had no PredSyms")
         };
         let purgesAsRam = if (MutList.length(purges) > 1) {
             RamStmt.Seq(MutList.toVector(purges))
         } else if (MutList.size(purges) == 1) {
             getOrCrash(MutList.head(purges))
         } else {
-            bug!("Bug in Fixpoint.Compiler: Stratum error. Stratum had no PredSyms")
+            bug("Bug in Fixpoint.Compiler: Stratum error. Stratum had no PredSyms")
         };
         let mergesAsRam = if (MutList.size(merges) > 1)
             RamStmt.Par(MutList.toVector(merges))
         else if (MutList.size(merges) == 1)
             getOrCrash(MutList.head(merges))
         else
-            bug!("Bug in Fixpoint.Compiler: Stratum error. Stratum had no PredSyms");
+            bug("Bug in Fixpoint.Compiler: Stratum error. Stratum had no PredSyms");
         RamStmt.Seq(Vector#{mergesAsRam, swapsAsRam, purgesAsRam})
     }
 
@@ -622,7 +622,7 @@ pub mod Fixpoint3.Phase.Compiler {
     ///
     def getLitOrCrash(term: HeadTerm): Boxed = match term {
         case HeadTerm.Lit(v) => v
-        case _               => bug!("Facts should only consist of literals")
+        case _               => bug("Facts should only consist of literals")
     }
 
 }

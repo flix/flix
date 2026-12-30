@@ -226,7 +226,7 @@ pub mod Fixpoint3.Predicate {
             let newRels = List.map(x -> fullRelSymToTypeInternal(x, PredType.New, max), fullRels);
             let allRels = fullRels ::: deltaRels ::: newRels;
             (allRels, fullRels, max)
-        case _ => bug!("Datalog Boxing bug")
+        case _ => bug("Datalog Boxing bug")
     }
 
     ///

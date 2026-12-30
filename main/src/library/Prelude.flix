@@ -1,5 +1,4 @@
 import java.lang.System
-import java.lang.IndexOutOfBoundsException
 import java.lang.RuntimeException
 
 ///
@@ -145,10 +144,18 @@ pub def println(x: a): Unit \ IO with ToString[a] =
 /// Crashes the current process with the given message `m`.
 ///
 @Inline
-pub def bug!(m: String): a = unsafe IO {
+pub def bug(m: String): a = unsafe IO {
     System.err.println("BUG: ${m}");
     throw new RuntimeException(m)
 }
+
+///
+/// Crashes the current process with the given message `m`.
+///
+/// Use `bug` instead. This function will be removed.
+///
+@Inline
+pub def bug!(m: String): a = bug(m)
 
 ///
 /// Asserts that this expression is unreachable. Crashes if not.
@@ -157,13 +164,6 @@ pub def bug!(m: String): a = unsafe IO {
 pub def unreachable!(): a = unsafe IO {
     System.err.println("BUG: Reached unreachable expression.");
     throw new RuntimeException("Reached unreachable expression.")
-}
-
-///
-/// Throws an `IndexOutOfBoundsException` with the given message `m`.
-///
-pub def indexOutOfBounds!(m: String): a = unsafe IO {
-    throw new IndexOutOfBoundsException(m)
 }
 
 ///
