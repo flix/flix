@@ -420,6 +420,46 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.IllegalAnnotation](result)
   }
 
+  test("IllegalArgumentLabel.01") {
+    val input =
+      """
+        |def f(x: Bool): Bool = { let _r = g(⊕ = x); x }
+        |def g(x: a): a = x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalArgumentLabel](result)
+  }
+
+  test("IllegalArgumentLabel.02") {
+    val input =
+      """
+        |def f(x: Bool): Bool = { let _r = g(Foo = x); x }
+        |def g(x: a): a = x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalArgumentLabel](result)
+  }
+
+  test("IllegalArgumentLabel.03") {
+    val input =
+      """
+        |def f(x: Bool): Bool = { let _r = g(A.B.x = x); x }
+        |def g(x: a): a = x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalArgumentLabel](result)
+  }
+
+  test("IllegalArgumentLabel.04") {
+    val input =
+      """
+        |def f(x: Bool): Bool = { let _r = g((+++) = x); x }
+        |def g(x: a): a = x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalArgumentLabel](result)
+  }
+
   test("IllegalEnum.01") {
     val input =
       """
