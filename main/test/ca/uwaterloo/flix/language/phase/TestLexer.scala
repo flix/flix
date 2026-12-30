@@ -356,15 +356,15 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("LexerError.UnexpectedChar.03") {
-    // Unicode hex U+2189, just below valid math unicode char
-    val input = "↉"
+    // U+21FF, just below the first math name char.
+    val input = "\u21FF"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
   }
 
   test("LexerError.UnexpectedChar.04") {
-    // Unicode hex U+2300, just above valid math unicode char
-    val input = "⌀"
+    // U+2300, just above the last math name char.
+    val input = "\u2300"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
   }
@@ -788,6 +788,16 @@ class TestLexer extends AnyFunSuite with TestUtils {
 
   test("ColonColon.Hyphen.02") {
     assertResult(List(TokenKind.KeywordUse, TokenKind.NameLowercase, TokenKind.Minus, TokenKind.NameLowercase, TokenKind.ColonColonTight, TokenKind.NameUppercase))(kindsOf("use flix-json::Board"))
+  }
+
+  test("NameMath.01") {
+    // U+2200, the first math name char.
+    assertResult(List(TokenKind.NameMath))(kindsOf("\u2200"))
+  }
+
+  test("NameMath.02") {
+    // U+22FF, the last math name char.
+    assertResult(List(TokenKind.NameMath))(kindsOf("\u22FF"))
   }
 
   /** Returns the kinds of the tokens of `s`, without the final [[TokenKind.Eof]]. */
