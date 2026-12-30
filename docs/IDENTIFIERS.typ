@@ -86,7 +86,8 @@
   #text(size: 15pt, weight: "bold")[Identifiers: ASCII Letters, Greek Letters and Math Symbols]
 ]
 
-Flix identifiers can use ASCII characters, lowercase Greek letters, and math symbols.
+Flix identifiers come in three forms: letter names (ASCII and lowercase Greek), Unicode math
+symbols, and user-defined ASCII operators.
 
 ```flix
 def lerp(τ: Float64, u: Vec2, v: Vec2): Vec2 = ((1.0 - τ) ⊙ u) ⊕ (τ ⊙ v)
@@ -205,6 +206,21 @@ For example, `⊔` binds tighter than `+`, while chaining `⊕` requires parenth
 
 This rule separates language syntax from operators. Because `->`, `=>`, and `<-` are part of Flix's
 syntax, allowing `→`, `⇒`, or `←` as user-defined names could mask typos.
+
+= User-defined ASCII operators
+
+#rulebox(7, [ASCII operators])[A user-defined ASCII operator is a sequence of characters from
+  `+`, `-`, `*`, `<`, `>`, `=`, `!`, `&`, `|`, `^`, and `$` that is not a built-in operator or
+  syntax token. It can only name a function.]
+
+Unlike Unicode symbols, adjacent ASCII operator characters combine into a single token (such as
+`+++`, `<*>`, or `>>=`). User-defined ASCII operators share the same precedence level as bare
+Unicode symbols, and they can be imported and called infix or with a module prefix:
+
+```flix
+def +++(xs: List[a], ys: List[a]): List[a] = List.append(xs, ys)
+def >>=(o: Option[a], f: a -> Option[b]): Option[b] = Option.flatMap(f, o)
+```
 
 = A worked example
 
