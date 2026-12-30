@@ -159,7 +159,7 @@ object Lexer {
   def isKeyword(s: String): Boolean =
     Keywords.getNode(s).exists(_.getValue.isDefined)
 
-  /** Operators - tokens consumed as long as no operator-like char follows (see [[isUserOp]]). */
+  /** Operators - tokens consumed as long as no operator-like char follows (see [[CharClass.isUserOp]]). */
   private val Operators: PrefixTree.Node[TokenKind] = {
     // N.B.: `advanceIfInTree` takes the longest match, regardless of the ordering here.
     val simpleTokens = Array(
@@ -249,7 +249,7 @@ object Lexer {
   def lex(src: Source): (SourceTokens, List[LexerError]) = {
     implicit val s: State = new State(src)
     while (!eof()) {
-      s.sc.advanceWhile(_.isWhitespace)
+      s.sc.advanceWhile(CharClass.isWhitespace)
       if (!eof()) {
         s.resetStart()
         val k = scanToken()
@@ -318,12 +318,12 @@ object Lexer {
     s.sc.peekAndAdvance() match {
       case 'd' if s.sc.peekIs(_ == '"', outOfBounds = false) => TokenKind.DebugInterpolator
       case 'r' if s.sc.advanceIfMatch("egex\"") => acceptRegex()
-      case c if isFirstNameChar(c) => acceptName(c.isUpper)
+      case c if CharClass.isFirstNameChar(c) => acceptName(c.isUpper)
       case '.' =>
-        if (s.sc.nth(-2).exists(_.isWhitespace)) {
+        if (s.sc.nth(-2).exists(CharClass.isWhitespace)) {
           // If the dot is prefixed with whitespace we treat that as an error.
           mkErrorKind(LexerError.FreeDot(sourceLocationAtStart()))
-        } else if (s.sc.peekIs(_.isWhitespace, outOfBounds = false)) {
+        } else if (s.sc.peekIs(CharClass.isWhitespace, outOfBounds = false)) {
           // A dot with trailing whitespace is it's own TokenKind.
           // That way we can use that as a terminator for fixpoint constraints,
           // without clashing with qualified names.
@@ -334,9 +334,9 @@ object Lexer {
         }
       case '%' if s.sc.advanceIfMatch('%') => acceptBuiltIn()
       case '$' =>
-        if (s.sc.peekIs(isFirstNameChar, outOfBounds = false)) {
+        if (s.sc.peekIs(CharClass.isFirstNameChar, outOfBounds = false)) {
           acceptEscapedName()
-        } else if (s.sc.peekIs(isUserOp, outOfBounds = false)) {
+        } else if (s.sc.peekIs(CharClass.isUserOp, outOfBounds = false)) {
           acceptUserDefinedOp()
         } else {
           TokenKind.Dollar
@@ -350,13 +350,13 @@ object Lexer {
           acceptBlockComment()
         } else TokenKind.Slash
       case '@' =>
-        if (s.sc.peekIs(isAnnotationChar, outOfBounds = false)) {
+        if (s.sc.peekIs(CharClass.isAnnotationChar, outOfBounds = false)) {
           acceptAnnotation()
         } else {
           TokenKind.At
         }
-      case '?' if s.sc.peekIs(isFirstNameChar, outOfBounds = false) => acceptNamedHole()
-      case '-' if s.sc.peekIs(_ == '>', outOfBounds = false) && s.sc.nthIs(1, c => !isUserOp(c), outOfBounds = true) =>
+      case '?' if s.sc.peekIs(CharClass.isFirstNameChar, outOfBounds = false) => acceptNamedHole()
+      case '-' if s.sc.peekIs(_ == '>', outOfBounds = false) && s.sc.nthIs(1, c => !CharClass.isUserOp(c), outOfBounds = true) =>
         s.sc.advance() // Consume '>'
         // If any whitespace exists around the `->`, it is `ArrowThinR`. Otherwise it is `StructArrow`.
         // Examples:
@@ -364,33 +364,33 @@ object Lexer {
         // a ->b:  ArrowThinR
         // a-> b:  ArrowThinR
         // a -> b: ArrowThinR
-        if (s.sc.nthIs(-3, _.isWhitespace, outOfBounds = true) || s.sc.peekIs(_.isWhitespace, outOfBounds = true)) {
+        if (s.sc.nthIs(-3, CharClass.isWhitespace, outOfBounds = true) || s.sc.peekIs(CharClass.isWhitespace, outOfBounds = true)) {
           TokenKind.ArrowThinRWhitespace
         } else {
           TokenKind.ArrowThinRTight
         }
-      case c if isMathNameChar(c) => acceptMathName()
+      case c if CharClass.isMathNameChar(c) => acceptMathName()
       case '_' =>
         if (!eof()) {
           val p = s.sc.peek
-          if (isFirstNameChar(p)) {
+          if (CharClass.isFirstNameChar(p)) {
             s.sc.advance()
             acceptName(p.isUpper)
-          } else if (isMathNameChar(p)) {
+          } else if (CharClass.isMathNameChar(p)) {
             s.sc.advance()
             acceptMathName()
-          } else if (isUserOp(p)) {
+          } else if (CharClass.isUserOp(p)) {
             s.sc.advance()
             acceptUserDefinedOp()
           } else TokenKind.Underscore
         } else TokenKind.Underscore
-      case c if isDigit(c) =>
+      case c if CharClass.isDigit(c) =>
         if (c == '0' && s.sc.advanceIfMatch('x')) {
           acceptHexNumber()
         } else {
           acceptNumber()
         }
-      case c if isUserOp(c) => acceptUserDefinedOp()
+      case c if CharClass.isUserOp(c) => acceptUserDefinedOp()
       case c =>
         // Consume the other half of a surrogate pair, so that the character is reported once.
         val codePoint = if (c.isHighSurrogate && s.sc.peekIs(_.isLowSurrogate, outOfBounds = false)) {
@@ -404,7 +404,7 @@ object Lexer {
 
   /** Advance the current position past an operator if any operator completely matches the current position. */
   private def acceptIfOperator()(implicit s: State): Option[TokenKind] =
-    advanceIfInTree(Operators, c => !isUserOp(c)) match {
+    advanceIfInTree(Operators, c => !CharClass.isUserOp(c)) match {
       case Some(TokenKind.ColonColon) =>
         // If any whitespace exists around the `::`, it is `ColonColon`. Otherwise it is `ColonColonTight`.
         // Examples:
@@ -412,7 +412,7 @@ object Lexer {
         // a ::b:  ColonColon
         // a:: b:  ColonColon
         // a :: b: ColonColon
-        if (s.sc.nthIs(-3, _.isWhitespace, outOfBounds = true) || s.sc.peekIs(_.isWhitespace, outOfBounds = true)) {
+        if (s.sc.nthIs(-3, CharClass.isWhitespace, outOfBounds = true) || s.sc.peekIs(CharClass.isWhitespace, outOfBounds = true)) {
           Some(TokenKind.ColonColon)
         } else {
           Some(TokenKind.ColonColonTight)
@@ -426,7 +426,7 @@ object Lexer {
 
   /** Advance the current position past a keyword if any keyword completely matches the current word. */
   private def acceptIfKeyword()(implicit s: State): Option[TokenKind] =
-    advanceIfInTree(Keywords, c => !isNameChar(c))
+    advanceIfInTree(Keywords, c => !CharClass.isNameChar(c))
 
   /**
     * Advance the current position past a longest match in  `node` if it is followed by a char
@@ -466,17 +466,13 @@ object Lexer {
 
   /** Moves current position past a built-in function (e.g. "%%BUILT_IN%%"). */
   private def acceptBuiltIn()(implicit s: State): TokenKind = {
-    s.sc.advanceWhile(isBuiltInChar)
+    s.sc.advanceWhile(CharClass.isBuiltInChar)
     if (s.sc.advanceIfMatch("%%")) {
       TokenKind.BuiltIn
     } else {
       mkErrorKind(LexerError.UnterminatedBuiltIn(sourceLocationFromStart()))
     }
   }
-
-  /** Returns `true` if `c` is allowed inside a built-in name. */
-  private def isBuiltInChar(c: Char): Boolean =
-    (isLetter(c) && c.isUpper) || isDigit(c) || c == '_'
 
   /**
     * Moves the current position past all pairs of `\` and any other character, returning
@@ -502,7 +498,7 @@ object Lexer {
     * which is the reason this function will return a `TokenKind`.
     */
   private def acceptName(isUpper: Boolean)(implicit s: State): TokenKind = {
-    s.sc.advanceWhile(isNameChar)
+    s.sc.advanceWhile(CharClass.isNameChar)
     if (s.sc.advanceIfMatch('?')) {
       TokenKind.HoleVariable
     } else if (isUpper) {
@@ -512,70 +508,33 @@ object Lexer {
     }
   }
 
-  /**
-    * Returns true if `c` is allowed as the first char of a name (see [[isNameChar]]).
-    *
-    * All chars where `true` is returned has lower/upper case defined.
-    */
-  private def isFirstNameChar(c: Char): Boolean =
-    isLetter(c)
-
-  /** Returns `true` if `c` is allowed inside a name (see [[isFirstNameChar]]). */
-  private def isNameChar(c: Char): Boolean =
-    isLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
-
-  /**
-    * Moves current position past a math name.
-    * Math names must lie in the unicode range U+2190 to U+22FF (e.g. "⊆")
-    */
+  /** Moves current position past a math name (e.g. "⊆"), see [[CharClass.isMathNameChar]]. */
   private def acceptMathName()(implicit s: State): TokenKind = {
-    s.sc.advanceWhile(isMathNameChar)
+    s.sc.advanceWhile(CharClass.isMathNameChar)
     TokenKind.NameMath
   }
 
-  /** Checks whether `c` lies in unicode range U+2200 to U+22FF. */
-  private def isMathNameChar(c: Char): Boolean =
-    0x2200 <= c && c <= 0x22FF
-
   /** Moves current position past a named hole (e.g. "?foo"). */
   private def acceptNamedHole()(implicit s: State): TokenKind = {
-    s.sc.advanceWhile(isNameChar)
+    s.sc.advanceWhile(CharClass.isNameChar)
     TokenKind.HoleNamed
   }
 
   /** Moves current position past an escaped name (e.g. `$run`). */
   private def acceptEscapedName()(implicit s: State): TokenKind = {
     // Don't include the $ sign in the name.
-    s.sc.advanceWhile(isNameChar)
+    s.sc.advanceWhile(CharClass.isNameChar)
     acceptName(isUpper = false)
   }
 
   /**
     * Moves current position past a user defined operator (e.g. "<*>").
     * A user defined operator may be any combination of length 2 or more
-    * of the characters in [[isUserOp]].
+    * of the characters in [[CharClass.isUserOp]].
     */
   private def acceptUserDefinedOp()(implicit s: State): TokenKind = {
-    s.sc.advanceWhile(isUserOp)
+    s.sc.advanceWhile(CharClass.isUserOp)
     TokenKind.GenericOperator
-  }
-
-  /** The characters allowed in a user defined operator. */
-  private def isUserOp(c: Char): Boolean = {
-    c match {
-      case '+' => true
-      case '-' => true
-      case '*' => true
-      case '<' => true
-      case '>' => true
-      case '=' => true
-      case '!' => true
-      case '&' => true
-      case '|' => true
-      case '^' => true
-      case '$' => true
-      case _ => false
-    }
   }
 
   /**
@@ -644,7 +603,7 @@ object Lexer {
     // Consume tokens until a terminating '}' is found.
     var blockNestingLevel = 0
     while (!eof()) {
-      s.sc.advanceWhile(_.isWhitespace)
+      s.sc.advanceWhile(CharClass.isWhitespace)
       if (!eof()) {
         s.resetStart()
         val kind = scanToken()
@@ -701,10 +660,6 @@ object Lexer {
     mkErrorKind(LexerError.UnterminatedRegex(sourceLocationFromStart()))
   }
 
-  /** Returns `true` if `c` is recognized by `[0-9a-z._]`. */
-  private def isNumberLikeChar(c: Char): Boolean =
-    isDigit(c) || isLetter(c) || c == '.' || c == '_'
-
   /** This should be understood as a control effect - fully handled inside [[acceptNumber]]. */
   private sealed case class NumberError(kind: TokenKind) extends RuntimeException
 
@@ -728,15 +683,15 @@ object Lexer {
       * Throws [[NumberError]] if not matched.
       */
     def acceptDigits(soft: Boolean): Unit = {
-      if (s.sc.advanceWhileWithCount(isDigit) == 0 && !soft) {
+      if (s.sc.advanceWhileWithCount(CharClass.isDigit) == 0 && !soft) {
         val loc = sourceLocationAtCurrent()
-        s.sc.advanceWhile(isNumberLikeChar)
+        s.sc.advanceWhile(CharClass.isNumberLikeChar)
         throw NumberError(mkErrorKind(LexerError.ExpectedDigit(loc)))
       }
       while (s.sc.advanceIfMatch('_')) {
-        if (s.sc.advanceWhileWithCount(isDigit) == 0) {
+        if (s.sc.advanceWhileWithCount(CharClass.isDigit) == 0) {
           val loc = sourceLocationAtCurrent()
-          s.sc.advanceWhile(isNumberLikeChar)
+          s.sc.advanceWhile(CharClass.isNumberLikeChar)
           throw NumberError(mkErrorKind(LexerError.ExpectedDigit(loc)))
         }
       }
@@ -774,11 +729,11 @@ object Lexer {
     // Now the main number is parsed. Next is the suffix.
 
     def acceptOrSuffixError(token: TokenKind, intSuffix: Boolean, suffixStart: SourcePosition): TokenKind = {
-      if (s.sc.peekIs(isNumberLikeChar, outOfBounds = false)) {
-        s.sc.advanceWhile(isNumberLikeChar)
+      if (s.sc.peekIs(CharClass.isNumberLikeChar, outOfBounds = false)) {
+        s.sc.advanceWhile(CharClass.isNumberLikeChar)
         mkErrorKind(LexerError.IncorrectNumberSuffix(mkSourceLocation(suffixStart, sourcePositionAtCurrent())))
       } else if (mustBeFloat && intSuffix) {
-        s.sc.advanceWhile(isNumberLikeChar)
+        s.sc.advanceWhile(CharClass.isNumberLikeChar)
         mkErrorKind(LexerError.IntegerSuffixOnFloat(mkSourceLocation(suffixStart, sourcePositionAtCurrent())))
       } else token
     }
@@ -797,7 +752,7 @@ object Lexer {
       else if (s.sc.advanceIfMatch("i64")) acceptOrSuffixError(TokenKind.LiteralInt64, intSuffix = true, suffixStart)
       else if (s.sc.advanceIfMatch("ii")) acceptOrSuffixError(TokenKind.LiteralBigInt, intSuffix = true, suffixStart)
       else {
-        s.sc.advanceWhile(isNumberLikeChar)
+        s.sc.advanceWhile(CharClass.isNumberLikeChar)
         mkErrorKind(LexerError.IncorrectNumberSuffix(mkSourceLocation(suffixStart, sourcePositionAtCurrent())))
       }
     } else if (c == 'f') {
@@ -808,12 +763,12 @@ object Lexer {
       else if (s.sc.advanceIfMatch("f64")) acceptOrSuffixError(TokenKind.LiteralFloat64, intSuffix = false, suffixStart)
       else if (s.sc.advanceIfMatch("ff")) acceptOrSuffixError(TokenKind.LiteralBigDecimal, intSuffix = false, suffixStart)
       else {
-        s.sc.advanceWhile(isNumberLikeChar)
+        s.sc.advanceWhile(CharClass.isNumberLikeChar)
         mkErrorKind(LexerError.IncorrectNumberSuffix(mkSourceLocation(suffixStart, sourcePositionAtCurrent())))
       }
-    } else if (isNumberLikeChar(c)) {
+    } else if (CharClass.isNumberLikeChar(c)) {
       val loc = sourceLocationAtCurrent()
-      s.sc.advanceWhile(isNumberLikeChar)
+      s.sc.advanceWhile(CharClass.isNumberLikeChar)
       mkErrorKind(LexerError.MalformedNumber(c, loc))
     } else {
       if (mustBeFloat) TokenKind.LiteralFloat
@@ -833,20 +788,18 @@ object Lexer {
     * number (`0x32`) and a name (`q`).
     */
   private def acceptHexNumber()(implicit s: State): TokenKind = {
-    def isHexDigit(c: Char): Boolean = '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
-
     // Consume a `\h+` string
-    if (s.sc.advanceWhileWithCount(isHexDigit) == 0) {
+    if (s.sc.advanceWhileWithCount(CharClass.isHexDigit) == 0) {
       val loc = sourceLocationAtCurrent()
-      s.sc.advanceWhile(isNumberLikeChar)
+      s.sc.advanceWhile(CharClass.isNumberLikeChar)
       return mkErrorKind(LexerError.ExpectedHexDigit(loc))
     }
 
     // Consume a `(_\h+)*`
     while (s.sc.advanceIfMatch('_')) {
-      if (s.sc.advanceWhileWithCount(isHexDigit) == 0) {
+      if (s.sc.advanceWhileWithCount(CharClass.isHexDigit) == 0) {
         val loc = sourceLocationAtCurrent()
-        s.sc.advanceWhile(isNumberLikeChar)
+        s.sc.advanceWhile(CharClass.isNumberLikeChar)
         return mkErrorKind(LexerError.ExpectedHexDigit(loc))
       }
     }
@@ -860,8 +813,8 @@ object Lexer {
       val suffixStart = sourcePositionAtCurrent()
 
       def acceptOrSuffixError(token: TokenKind): TokenKind = {
-        if (s.sc.peekIs(isNumberLikeChar, outOfBounds = false)) {
-          s.sc.advanceWhile(isNumberLikeChar)
+        if (s.sc.peekIs(CharClass.isNumberLikeChar, outOfBounds = false)) {
+          s.sc.advanceWhile(CharClass.isNumberLikeChar)
           mkErrorKind(LexerError.IncorrectHexNumberSuffix(mkSourceLocation(suffixStart, sourcePositionAtCurrent())))
         } else token
       }
@@ -872,25 +825,21 @@ object Lexer {
       else if (s.sc.advanceIfMatch("i64")) acceptOrSuffixError(TokenKind.LiteralInt64)
       else if (s.sc.advanceIfMatch("ii")) acceptOrSuffixError(TokenKind.LiteralBigInt)
       else {
-        s.sc.advanceWhile(isNumberLikeChar)
+        s.sc.advanceWhile(CharClass.isNumberLikeChar)
         mkErrorKind(LexerError.IncorrectHexNumberSuffix(mkSourceLocation(suffixStart, sourcePositionAtCurrent())))
       }
-    } else if (isNumberLikeChar(c)) {
+    } else if (CharClass.isNumberLikeChar(c)) {
       val loc = sourceLocationAtCurrent()
-      s.sc.advanceWhile(isNumberLikeChar)
+      s.sc.advanceWhile(CharClass.isNumberLikeChar)
       mkErrorKind(LexerError.MalformedHexNumber(c, loc))
     } else TokenKind.LiteralInt
   }
 
   /** Moves current position past an annotation (e.g. "@Test"). */
   private def acceptAnnotation()(implicit s: State): TokenKind = {
-    s.sc.advanceWhile(isAnnotationChar)
+    s.sc.advanceWhile(CharClass.isAnnotationChar)
     TokenKind.Annotation
   }
-
-  /** Returns `true` if `c` can be used in annotation names. */
-  private def isAnnotationChar(c: Char): Boolean =
-    isLetter(c)
 
   /**
     * Moves current position past a line-comment or a line of a doc-comment.
@@ -926,14 +875,6 @@ object Lexer {
     }
     mkErrorKind(LexerError.UnterminatedBlockComment(sourceLocationFromStart()))
   }
-
-  /** Returns `true` if `c` is a letter. */
-  private def isLetter(c: Char): Boolean =
-    ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
-
-  /** Returns `true` if `c` is a digit. */
-  private def isDigit(c: Char): Boolean =
-    '0' <= c && c <= '9'
 
   /** Creates a [[SourceLocation]] of the inclusive `start` and exclusive `end` in the current source. */
   private def mkSourceLocation(start: SourcePosition, end: SourcePosition)(implicit s: State): SourceLocation =
@@ -975,6 +916,81 @@ object Lexer {
     // This should not happen for zero-width tokens at the start of lines.
     val (endLine, endColumn) = s.sc.getExclusiveEndPosition
     SourcePosition.mkFromZeroIndexed(endLine, endColumn)
+  }
+
+  /**
+    * The character classes of the lexer.
+    *
+    * Every decision the lexer makes about what a single character may be part of is made here.
+    */
+  object CharClass {
+
+    /** Returns `true` if `c` is an ASCII letter. */
+    def isLetter(c: Char): Boolean =
+      ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
+
+    /** Returns `true` if `c` is an ASCII digit. */
+    def isDigit(c: Char): Boolean =
+      '0' <= c && c <= '9'
+
+    /** Returns `true` if `c` is a hexadecimal digit. */
+    def isHexDigit(c: Char): Boolean =
+      '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
+
+    /** Returns `true` if `c` separates tokens. */
+    def isWhitespace(c: Char): Boolean =
+      Character.isWhitespace(c)
+
+    /**
+      * Returns `true` if `c` is allowed as the first char of a name (see [[isNameChar]]).
+      *
+      * Every such char is either lowercase or uppercase.
+      */
+    def isFirstNameChar(c: Char): Boolean =
+      isLetter(c)
+
+    /** Returns `true` if `c` is allowed inside a name (see [[isFirstNameChar]]). */
+    def isNameChar(c: Char): Boolean =
+      isLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
+
+    /** Returns `true` if `c` is allowed in a math name, i.e. lies in the range U+2200 to U+22FF (e.g. "⊆"). */
+    def isMathNameChar(c: Char): Boolean =
+      0x2200 <= c && c <= 0x22FF
+
+    /** Returns `true` if `c` is allowed in a user defined operator (e.g. "<*>"). */
+    def isUserOp(c: Char): Boolean = {
+      c match {
+        case '+' => true
+        case '-' => true
+        case '*' => true
+        case '<' => true
+        case '>' => true
+        case '=' => true
+        case '!' => true
+        case '&' => true
+        case '|' => true
+        case '^' => true
+        case '$' => true
+        case _ => false
+      }
+    }
+
+    /** Returns `true` if `c` is allowed inside the name of a built-in (e.g. "%%BUILT_IN%%"). */
+    def isBuiltInChar(c: Char): Boolean =
+      (isLetter(c) && c.isUpper) || isDigit(c) || c == '_'
+
+    /** Returns `true` if `c` is allowed in the name of an annotation (e.g. "@Test"). */
+    def isAnnotationChar(c: Char): Boolean =
+      isLetter(c)
+
+    /**
+      * Returns `true` if `c` is recognized by `[0-9a-zA-Z._]`.
+      *
+      * A run of such chars after a number is part of the (malformed) number.
+      */
+    def isNumberLikeChar(c: Char): Boolean =
+      isDigit(c) || isLetter(c) || c == '.' || c == '_'
+
   }
 
 }
