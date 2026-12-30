@@ -344,6 +344,13 @@ class TestLexer extends AnyFunSuite with TestUtils {
     expectError[LexerError.MalformedNumber](result)
   }
 
+  test("LexerError.MalformedNumber.05") {
+    // A Greek letter right after a number is part of the (malformed) number, like an ASCII letter.
+    val input = "1\u03B1"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.MalformedNumber](result)
+  }
+
   test("LexerError.ReservedSymbol.01") {
     // U+2192, which looks like `->`.
     val input = "def f(): Int32 -> Int32 = x \u2192 x"
@@ -430,6 +437,27 @@ class TestLexer extends AnyFunSuite with TestUtils {
   test("LexerError.UnexpectedChar.10") {
     // A fullwidth plus sign, which looks like `+`.
     val input = "def f(): Int32 = 1 \uFF0B 2"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
+  test("LexerError.UnexpectedChar.11") {
+    // U+03A9 GREEK CAPITAL LETTER OMEGA: only the lowercase Greek letters are allowed in names.
+    val input = "def f(): Int32 = let \u03A9 = 1; 1"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
+  test("LexerError.UnexpectedChar.12") {
+    // U+03BF GREEK SMALL LETTER OMICRON, which looks like `o`: it is not allowed in a name.
+    val input = "def f(): Int32 = let sc\u03BFpe = 1; 1"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
+  test("LexerError.UnexpectedChar.13") {
+    // U+03AC GREEK SMALL LETTER ALPHA WITH TONOS: a letter with an accent is not allowed in a name.
+    val input = "def f(): Int32 = let \u03AC = 1; 1"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
   }
