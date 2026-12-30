@@ -7,6 +7,7 @@ import ca.uwaterloo.flix.language.ast.shared.{Origin, SecurityContext, Source, S
 import ca.uwaterloo.flix.language.errors.LexerError
 import ca.uwaterloo.flix.language.phase.Lexer.CharClass
 import ca.uwaterloo.flix.util.Options
+import java.text.Normalizer
 import org.scalatest.funsuite.AnyFunSuite
 
 class TestLexer extends AnyFunSuite with TestUtils {
@@ -372,20 +373,21 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("LexerError.UnexpectedChar.02") {
-    val input = "⟂"
+    // U+27E6, a bracket: it is not a math symbol.
+    val input = "\u27E6"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
   }
 
   test("LexerError.UnexpectedChar.03") {
-    // U+21FF, just below the first math name char.
-    val input = "\u21FF"
+    // U+218F, just below the Arrows block.
+    val input = "\u218F"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
   }
 
   test("LexerError.UnexpectedChar.04") {
-    // U+2300, just above the last math name char.
+    // U+2300, just above the Mathematical Operators block: it is a symbol, but not a math symbol.
     val input = "\u2300"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
@@ -832,12 +834,12 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("NameMath.01") {
-    // U+2200, the first math name char.
+    // U+2200, the first char of the Mathematical Operators block.
     assertResult(List(TokenKind.NameMath))(kindsOf("\u2200"))
   }
 
   test("NameMath.02") {
-    // U+22FF, the last math name char.
+    // U+22FF, the last char of the Mathematical Operators block.
     assertResult(List(TokenKind.NameMath))(kindsOf("\u22FF"))
   }
 
@@ -854,6 +856,31 @@ class TestLexer extends AnyFunSuite with TestUtils {
   test("NameMath.05") {
     // An underscore and one math char are one name.
     assertResult(List(TokenKind.NameMath, TokenKind.NameMath))(kindsOf("_\u2286\u2286"))
+  }
+
+  test("NameMath.06") {
+    // U+00D7 MULTIPLICATION SIGN, a math symbol outside the Mathematical Operators block.
+    assertResult(List(TokenKind.NameMath))(kindsOf("\u00D7"))
+  }
+
+  test("NameMath.07") {
+    // U+21D0 LEFTWARDS DOUBLE ARROW, which is in the Arrows block but is not a math symbol.
+    assertResult(List(TokenKind.NameMath))(kindsOf("\u21D0"))
+  }
+
+  test("NameMath.Table.01") {
+    // The table of math names is pinned. It must agree with its rule on the chars that this JVM knows.
+    def isMathNameByRule(c: Int): Boolean = {
+      val isArrow = 0x2190 <= c && c <= 0x21FF
+      val isMathOperator = 0x2200 <= c && c <= 0x22FF
+      val s = c.toChar.toString
+      val isStableMathSymbol = Character.getType(c) == Character.MATH_SYMBOL && Normalizer.normalize(s, Normalizer.Form.NFKC) == s
+      c >= 0x80 && !CharClass.isReservedSymbol(c.toChar) && (isArrow || isMathOperator || isStableMathSymbol)
+    }
+
+    val known = (0 until 0x10000).filter(c => Character.getType(c) != Character.UNASSIGNED)
+    val differences = known.filter(c => CharClass.isMathNameChar(c.toChar) != isMathNameByRule(c)).map(c => f"U+$c%04X")
+    assertResult(Nil)(differences.toList)
   }
 
   test("ReservedSymbol.01") {
