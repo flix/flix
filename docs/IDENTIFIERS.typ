@@ -86,54 +86,65 @@
   #text(size: 15pt, weight: "bold")[Identifiers: ASCII Letters, Greek Letters and Math Symbols]
 ]
 
-A Flix name is written in ASCII plus _mathematical notation_: the lowercase Greek letters and the
-math symbols.
+Flix identifiers can use ASCII characters, lowercase Greek letters, and math symbols.
 
 ```flix
 def lerp(τ: Float64, u: Vec2, v: Vec2): Vec2 = ((1.0 - τ) ⊙ u) ⊕ (τ ⊙ v)
 ```
 
-Two categories of character are at work in `lerp`, and they are kept apart throughout. The Greek letter `τ` is
-a _letter_: it makes an ordinary lowercase name, and it names a thing. The symbols `⊙` and `⊕` are
-_symbolic names_: each is a token of its own, names an operation, and is written between its
-arguments. A character belongs to at most one of the two categories.
+This example uses two distinct kinds of non-ASCII characters. The Greek letter `τ` behaves like an
+ordinary lowercase letter. The symbols `⊙` and `⊕` are _symbolic names_: each is a single-character
+token that can be written infix between its arguments. No character belongs to both categories.
 
 = Names made of letters
 
-#rulebox(1, [letters])[A name starts with an ASCII letter or a lowercase Greek letter and continues
-  with such letters, digits, underscores (`_`),
-  exclamation marks (`!`) or dollar signs (`$`).]
+#rulebox(1, [Letters])[A name starts with an ASCII letter or a lowercase Greek letter, and may
+  continue with ASCII letters, lowercase Greek letters, digits, underscores (`_`), exclamation
+  marks (`!`), or dollar signs (`$`).]
 
-Flix decides what a name is from the case of its first letter. Modules, types, tags, effects and
-predicates are uppercase. Functions, formal parameters, local variables, type variables, record
-labels and struct fields are lowercase. Greek has case, and only its lowercase is admitted. A Greek
-name is therefore a lowercase name, and it can be used wherever a lowercase name can.
+In Flix, uppercase and lowercase names serve different roles:
+- *Uppercase* names are used for modules, types, tags, effects, and predicates.
+- *Lowercase* names are used for functions, formal parameters, local variables, type variables,
+  record labels, and struct fields.
+
+Because only lowercase Greek letters are allowed, names starting with a Greek letter belong to the
+latter category—for example, a type or module name cannot start with a Greek letter.
+
+A Greek letter can name a formal parameter (lowercase), alongside uppercase type names like `Int32`:
 
 ```flix
 def rotate(θ: Int32, p: Int32): Int32 = θ + p
+```
 
+It can name a function:
+
+```flix
 def σ(x: Int32): Int32 = x + 1
+```
 
+It can name a type variable (lowercase), in contrast to uppercase concrete types:
+
+```flix
 def id(x: α): α = x
+```
 
+It can also name record labels:
+
+```flix
 def area(r: {ρ = Int32, φ = Int32}): Int32 = r#ρ * r#φ
 ```
 
-Greek letters, ASCII letters and digits mix freely in a name, in any order.
+Greek letters, ASCII letters, and digits can be mixed freely within a name.
 
 ```flix
-def step(dθ: Int32): Int32 =
-    let θMax = 10;
-    let θ1 = dθ + 1;
-    let inc = λ -> λ + 1;
-    inc(θ1) + θMax
+def step(dθ: Int32, θMax: Int32): Int32 = let θ1 = dθ + 1; θ1 + θMax
 ```
 
 = Symbolic names
 
-#rulebox(2, [the symbol set])[A symbol character is one of `¬` `±` `×` `÷`, or a character of the
-  Unicode blocks of arrows and mathematical operators, with their supplements, that is not a reserved
-  symbol of rule 6 and not a bracket.]
+#rulebox(2, [The symbol set])[A symbol character is `¬`, `±`, `×`, `÷`, or any character from the
+  Unicode arrows and mathematical operators blocks (including their supplements), excluding
+  brackets and the reserved symbols in Rule 6.]
 
 ```flix
 def ⊔(x: Int32, y: Int32): Int32 = if (x >= y) x else y
@@ -145,12 +156,12 @@ def ⟂(x: Int32, y: Int32): Bool = x × y == 0
 def ↦(k: String, v: Int32): (String, Int32) = (k, v)
 ```
 
-#rulebox(3, [one symbol, one name])[A symbolic name is exactly one symbol character. Symbols never
-  join with letters, digits, ASCII operator characters or each other.]
+#rulebox(3, [One symbol, one name])[A symbolic name consists of a single symbol character. Symbols
+  never combine with letters, digits, ASCII operator characters, or other symbols.]
 
 // Sticky: the paragraph stays on the page of the listing it introduces.
-#block(sticky: true)[Because a symbol never joins with its neighbours, an expression written without
-  spaces reads the way it looks. The body of `tokens` is the three tokens `a`, `∪` and `∅`.]
+#block(sticky: true)[Because symbols never combine with neighbouring characters, spaces around them
+  are optional. In `tokens`, `a∪∅` is parsed as three separate tokens: `a`, `∪`, and `∅`.]
 
 ```flix
 use Set.{union => ∪}
@@ -160,13 +171,13 @@ def tokens(a: Set[Int32]): Set[Int32] =
     a∪∅
 ```
 
-#rulebox(4, [term level])[A symbolic name may appear wherever a `def` or a `let` can bind a name, and
-  wherever such a name is referenced. Between two expressions, `a ⊕ b` is the call `⊕(a, b)`. It is
-  never a module, a type, a tag, an effect, a type variable, a record label, a struct field or an
-  annotation.]
+#rulebox(4, [Term level])[A symbolic name can be bound and referenced at the term level (such as in
+  `def`, `let`, and lambda parameters). Written between two expressions, `a ⊕ b` is shorthand for
+  `⊕(a, b)`. Symbols cannot name modules, types, tags, effects, type variables, record labels,
+  struct fields, or annotations.]
 
-A qualified symbol is written infix between backticks, which is how to say which module is meant
-when two modules define the same symbol. `Lattice.flix` declares `⊓`.
+When two modules define the same symbol, you can disambiguate it with a module prefix. To write a
+qualified symbol infix, wrap it in backticks. For example, suppose `Lattice.flix` declares `⊓`:
 
 ```flix
 mod Lattice {
@@ -174,7 +185,7 @@ mod Lattice {
 }
 ```
 
-`Main.flix` imports `⊓` and uses it, and `⊔` from rule 2, in each position.
+`Main.flix` imports `⊓` and demonstrates each way to use `⊓` and `⊔`:
 
 ```flix
 use Lattice.⊓
@@ -189,10 +200,11 @@ def positions(a: Int32, b: Int32): Int32 =
     ∆ + m + f(n) + q + r
 ```
 
-#rulebox(5, [precedence])[All symbols share one precedence level, which binds tighter than `*` and
-  `+`. When two symbols meet, the grouping is written with parentheses.]
+#rulebox(5, [Precedence])[All symbols share a single precedence level that binds tighter than `*`
+  and `+`. When an expression combines multiple symbols, parentheses are required to group them.]
 
-A symbol has no prefix operator form, so a symbol with one parameter is called with parentheses.
+Symbols cannot be used as prefix operators; a unary symbol is called like an ordinary function,
+with parentheses around its argument.
 
 ```flix
 def four(): Int32 = 1 + 2 ⊔ 3                 // 1 + (2 ⊔ 3)
@@ -204,12 +216,13 @@ def root(): Float64 = √(16.0)
 
 = Reserved symbols
 
-#rulebox(6, [lookalikes of syntax])[The three symbols `→`, `⇒` and `←` are neither names nor
-  aliases of `->`, `=>` and `<-`.]
+#rulebox(6, [Syntax lookalikes])[The three symbols `→`, `⇒`, and `←` are reserved. They cannot be
+  used as names, and they are not aliases for `->`, `=>`, and `<-`.]
 
-The split follows what the ASCII form is. `->` and `=>` are grammar, so a user-defined `→` would
-hide a mistyped lambda. `<=` is a function call, so `≤` can be one too. The symbols that resemble
-built-in operators are ordinary symbolic names.
+This rule separates language syntax from operators. Because `->`, `=>`, and `<-` are part of Flix's
+syntax, allowing `→`, `⇒`, or `←` as user-defined names could mask typos. By contrast, symbols that
+resemble built-in operators—such as `≤`, `≠`, and `¬`—are ordinary symbolic names and can be
+defined freely.
 
 ```flix
 def ≤(x: Int32, y: Int32): Bool = x <= y
@@ -225,7 +238,7 @@ def check(): Bool = ¬(1 ≠ 2) or 1 ≤ 2
 
 = A worked example
 
-`Vec.flix` declares a module of two-dimensional vectors whose operations are symbols.
+`Vec.flix` defines a module for two-dimensional vectors using symbolic names for its operations.
 
 ```flix
 type alias Vec2 = (Float64, Float64)
@@ -249,8 +262,8 @@ mod Vec {
 }
 ```
 
-`Main.flix` imports three of the symbols at the top, and `main` imports the fourth, `⋅`, with a
-local `use`.
+`Main.flix` imports three of these symbols at the top of the file and imports `⋅` locally inside
+`main`.
 
 ```flix
 use Vec.{⊕, ⊙, ⟂}
