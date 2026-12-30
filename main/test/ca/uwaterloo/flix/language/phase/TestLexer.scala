@@ -426,6 +426,13 @@ class TestLexer extends AnyFunSuite with TestUtils {
     expectError[LexerError.UnexpectedChar](result)
   }
 
+  test("LexerError.UnexpectedChar.10") {
+    // A fullwidth plus sign, which looks like `+`.
+    val input = "def f(): Int32 = 1 \uFF0B 2"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
   test("LexerError.UnterminatedBlockComment.01") {
     val input =
       s"""
