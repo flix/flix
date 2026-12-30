@@ -69,12 +69,32 @@ object Lexer {
       isLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
 
     /**
-      * Returns `true` if `c` is a math name, i.e. lies in the range U+2200 to U+22FF (e.g. "⊆").
+      * Returns `true` if `c` is a math name (e.g. "⊆", "×" and "↦").
       *
       * A math name is exactly one such char, optionally after a `_`.
+      *
+      * The math names are the chars of the math and arrow blocks of Unicode, and four chars of Latin-1,
+      * except the reserved symbols (see [[isReservedSymbol]]) and the brackets (see [[isMathBracket]]).
       */
-    def isMathNameChar(c: Char): Boolean =
-      0x2200 <= c && c <= 0x22FF
+    def isMathNameChar(c: Char): Boolean = {
+      val isInBlock = c == '\u00AC' || c == '\u00B1' || c == '\u00D7' || c == '\u00F7' || // ¬ ± × ÷
+        (0x2190 <= c && c <= 0x22FF) || // Arrows, Mathematical Operators
+        (0x27C0 <= c && c <= 0x27FF) || // Miscellaneous Mathematical Symbols-A, Supplemental Arrows-A
+        (0x2900 <= c && c <= 0x2AFF) // Supplemental Arrows-B, Miscellaneous Mathematical Symbols-B, Supplemental Mathematical Operators
+      isInBlock && !isReservedSymbol(c) && !isMathBracket(c)
+    }
+
+    /**
+      * Returns `true` if `c` is a bracket that lies in one of the math blocks (e.g. "⟦" and "⟩").
+      *
+      * A bracket is not a math name.
+      */
+    def isMathBracket(c: Char): Boolean =
+      (0x27C5 <= c && c <= 0x27C6) || // ⟅ ⟆
+        (0x27E6 <= c && c <= 0x27EF) || // ⟦ ⟧ ⟨ ⟩ ⟪ ⟫ ⟬ ⟭ ⟮ ⟯
+        (0x2983 <= c && c <= 0x2998) || // ⦃ ⦄ ... ⦗ ⦘
+        (0x29D8 <= c && c <= 0x29DB) || // ⧘ ⧙ ⧚ ⧛
+        (0x29FC <= c && c <= 0x29FD) // ⧼ ⧽
 
     /**
       * Returns `true` if `c` is a reserved symbol: `←` (U+2190), `→` (U+2192) or `⇒` (U+21D2).

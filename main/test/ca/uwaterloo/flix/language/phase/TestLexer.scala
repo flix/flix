@@ -372,20 +372,21 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("LexerError.UnexpectedChar.02") {
-    val input = "⟂"
+    // U+27E6, a bracket in a math block: it is not a math name.
+    val input = "\u27E6"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
   }
 
   test("LexerError.UnexpectedChar.03") {
-    // U+21FF, just below the first math name char.
-    val input = "\u21FF"
+    // U+218F, just below the Arrows block.
+    val input = "\u218F"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
   }
 
   test("LexerError.UnexpectedChar.04") {
-    // U+2300, just above the last math name char.
+    // U+2300, just above the Mathematical Operators block: it is in no math block.
     val input = "\u2300"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
@@ -839,12 +840,12 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("NameMath.01") {
-    // U+2200, the first math name char.
+    // U+2200, the first char of the Mathematical Operators block.
     assertResult(List(TokenKind.NameMath))(kindsOf("\u2200"))
   }
 
   test("NameMath.02") {
-    // U+22FF, the last math name char.
+    // U+22FF, the last char of the Mathematical Operators block.
     assertResult(List(TokenKind.NameMath))(kindsOf("\u22FF"))
   }
 
@@ -861,6 +862,16 @@ class TestLexer extends AnyFunSuite with TestUtils {
   test("NameMath.05") {
     // An underscore and one math char are one name.
     assertResult(List(TokenKind.NameMath, TokenKind.NameMath))(kindsOf("_\u2286\u2286"))
+  }
+
+  test("NameMath.06") {
+    // U+00D7 MULTIPLICATION SIGN, one of the four math names in Latin-1.
+    assertResult(List(TokenKind.NameMath))(kindsOf("\u00D7"))
+  }
+
+  test("NameMath.07") {
+    // U+21D0 LEFTWARDS DOUBLE ARROW, in the Arrows block.
+    assertResult(List(TokenKind.NameMath))(kindsOf("\u21D0"))
   }
 
   test("ReservedSymbol.01") {

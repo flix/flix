@@ -16,6 +16,10 @@ mod Test.Def.Op {
         assertEq(expected = "a ⊑ b", "a" `Inner.⊑` "b")
 
     @Test
+    def testUserOpMath04(): Unit \ Assert =
+        assertEq(expected = "a × b", "a" × "b")
+
+    @Test
     def testUserOp01(): Unit \ Assert =
         assertEq(expected = "a || b", "a" || "b")
 
@@ -38,6 +42,8 @@ mod Test.Def.Op {
     def |=(x: String, y: String): String = "${x} |= ${y}"
 
     def ⊆(x: String, y: String): String = "${x} ⊆ ${y}"
+
+    def ×(x: String, y: String): String = "${x} × ${y}"
 
     mod Inner {
 
