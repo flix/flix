@@ -1963,6 +1963,26 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.MalformedUnicodeEscapeSequence](result)
   }
 
+  test("MalformedUnicodeEscapeSequence.Char.03") {
+    // A sign is not a hexadecimal digit.
+    val input =
+      """
+        |def f(): Char = 'BSu+041'
+        |""".stripMargin.replace("BS", "\\")
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MalformedUnicodeEscapeSequence](result)
+  }
+
+  test("MalformedUnicodeEscapeSequence.Char.04") {
+    // A fullwidth digit (U+FF11) is not a hexadecimal digit.
+    val input =
+      """
+        |def f(): Char = 'BSu004FW'
+        |""".stripMargin.replace("BS", "\\").replace("FW", "\uFF11")
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MalformedUnicodeEscapeSequence](result)
+  }
+
   test("MalformedUnicodeEscapeSequence.Interpolation.01") {
     val input =
       """
