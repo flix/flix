@@ -1252,6 +1252,7 @@ object Weeder2 {
       expect(tree, TreeKind.Expr.Binary)
       val exprs = pickAll(TreeKind.Expr.Expr, tree)
       val op = pick(TreeKind.Operator, tree)
+      checkMixedOperators(op, exprs)
       exprs.map(visitExpr) match {
         case e1 :: e2 :: Nil =>
           def mkApply(name: String): Expr.Apply = Expr.Apply(
@@ -1317,6 +1318,65 @@ object Weeder2 {
           }
         case operands => throw InternalCompilerException(s"Expr.Binary tree with ${operands.length} operands", tree.loc)
       }
+    }
+
+    /**
+      * Reports an error for each operand in `exprs` of the binary operator `op` that is itself a binary
+      * expression, not in parentheses, with an operator that must not be mixed with `op` (see [[isMixed]]).
+      *
+      * For example, `x ⊕ y ⊗ z` and `x * y ⊕ z` are rejected, whereas `(x ⊕ y) ⊗ z` and `x ⊕ y ⊕ z` are not.
+      */
+    private def checkMixedOperators(op: Tree, exprs: List[Tree])(implicit sctx: SharedContext): Unit = {
+      for {
+        outer <- tryPickOperatorToken(op).toList
+        exp <- exprs
+        inner <- tryPickBinaryOperatorToken(exp)
+        if isMixed(outer, inner)
+      } {
+        // We report the two operators in source order.
+        val (op1, op2) = if (inner.startIndex < outer.startIndex) (inner, outer) else (outer, inner)
+        val error = MixedOperators(op1.text, op2.text, op1.mkSourceLocation(), op2.mkSourceLocation())
+        sctx.errors.add(error)
+      }
+    }
+
+    /**
+      * Returns `true` if the operators `op1` and `op2` must not be mixed without parentheses.
+      *
+      * A math name suggests a precedence (e.g. `⊗` over `⊕`) that the parser does not know: every math name
+      * binds tighter than `*` and associates to the left. Hence we require parentheses when a math name
+      * meets a different math name or one of `+`, `-`, `*` and `/`.
+      */
+    private def isMixed(op1: Token, op2: Token): Boolean = (op1.kind, op2.kind) match {
+      case (TokenKind.NameMath, TokenKind.NameMath) => op1.text != op2.text
+      case (TokenKind.NameMath, kind) => isArithmeticOperator(kind)
+      case (kind, TokenKind.NameMath) => isArithmeticOperator(kind)
+      case _ => false
+    }
+
+    /** Returns `true` if `kind` is one of the operators `+`, `-`, `*` and `/`. */
+    private def isArithmeticOperator(kind: TokenKind): Boolean = kind match {
+      case TokenKind.Plus => true
+      case TokenKind.Minus => true
+      case TokenKind.Star => true
+      case TokenKind.Slash => true
+      case _ => false
+    }
+
+    /**
+      * Optionally returns the first token of the operator `op`.
+      *
+      * Returns `None` if the parser has recovered from a missing operator.
+      */
+    private def tryPickOperatorToken(op: Tree): Option[Token] = op.children.headOption match {
+      case Some(token: Token) => Some(token)
+      case _ => None
+    }
+
+    /** Optionally returns the first token of the operator of `exprTree` if it is a binary expression that is not in parentheses. */
+    private def tryPickBinaryOperatorToken(exprTree: Tree): Option[Token] = {
+      val tree = unfold(exprTree)
+      if (tree.kind == TreeKind.Expr.Binary) tryPick(TreeKind.Operator, tree).flatMap(tryPickOperatorToken) else None
     }
 
     /* Optionally returns the function name of the given operator. */

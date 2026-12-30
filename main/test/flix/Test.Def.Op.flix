@@ -19,6 +19,16 @@ mod Test.Def.Op {
     def testUserOpMath04(): Unit \ Assert =
         assertEq(expected = "a × b", "a" × "b")
 
+    // A math name can be chained with itself.
+    @Test
+    def testUserOpMath05(): Unit \ Assert =
+        assertEq(expected = "a ⊆ b ⊆ c", "a" ⊆ "b" ⊆ "c")
+
+    // Two different math names can be mixed with parentheses.
+    @Test
+    def testUserOpMath06(): Unit \ Assert =
+        assertEq(expected = "a ⊆ b × c", "a" ⊆ ("b" × "c"))
+
     @Test
     def testUserOp01(): Unit \ Assert =
         assertEq(expected = "a || b", "a" || "b")
