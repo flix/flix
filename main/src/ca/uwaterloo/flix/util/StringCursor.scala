@@ -177,6 +177,16 @@ final class StringCursor(val chars: Array[Char]) {
   }
 
   /**
+    * Advances the cursor past a byte order mark (U+FEFF) if the cursor is at the start and the first char is one.
+    *
+    * The line and the column are not advanced: a byte order mark is not part of the text of the first line.
+    */
+  def advanceIfByteOrderMark(): Unit =
+    if (index == 0 && this.isInBounds && chars(0) == '\uFEFF') {
+      index = 1
+    }
+
+  /**
     * Advance the cursor past `c` if it matches the character under the cursor.
     *
     * Returns `true` if the cursor was advanced.
