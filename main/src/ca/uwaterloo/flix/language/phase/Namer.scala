@@ -320,9 +320,6 @@ object Namer {
       // The fields are not added to the table: a field is looked up through its struct.
       tryAddToTable(table0, sym.namespace, sym.name, decl)
 
-    case NamedAst.Declaration.StructField(_, _, sym, _, _) =>
-      throw InternalCompilerException("unexpected tabling of struct field", sym.loc)
-
     case NamedAst.Declaration.RestrictableEnum(_, _, _, sym, _, _, _, cases, _) =>
       val table1 = tryAddToTable(table0, sym.namespace, sym.name, decl)
       cases.foldLeft(table1)(tableDecl)
@@ -345,6 +342,9 @@ object Namer {
 
     case caze@NamedAst.Declaration.RestrictableCase(sym, _, _) =>
       tryAddToTable(table0, sym.namespace, sym.name, caze)
+
+    case NamedAst.Declaration.StructField(_, _, sym, _, _) =>
+      throw InternalCompilerException("unexpected tabling of struct field", sym.loc)
 
     case NamedAst.Declaration.AssocTypeDef(_, _, _, _, _, loc) =>
       throw InternalCompilerException("unexpected tabling of associated type definition", loc)
