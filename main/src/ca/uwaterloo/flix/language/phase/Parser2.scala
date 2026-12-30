@@ -883,6 +883,7 @@ object Parser2 {
   private val NAME_FIELD: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase)
+  private val NAME_TYPE_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.Underscore)
   private val NAME_KIND: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_EFFECT: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_MODULE: Set[TokenKind] = Set(TokenKind.NameUppercase)
@@ -1346,7 +1347,7 @@ object Parser2 {
       if (isRestrictable) {
         expect(TokenKind.BracketL)
         val markParam = open()
-        nameUnqualified(NAME_VARIABLE)
+        nameUnqualified(NAME_TYPE_VARIABLE)
         close(markParam, TreeKind.Parameter)
         expect(TokenKind.BracketR)
       }
@@ -3704,7 +3705,8 @@ object Parser2 {
       zeroOrMore(
         namedTokenSet = NamedTokenSet.Parameter,
         getItem = parameter,
-        checkForItem = kind => NAME_VARIABLE.contains(kind),
+        // A math name is not a type parameter, but we let `parameter` report it.
+        checkForItem = kind => NAME_TYPE_VARIABLE.contains(kind) || kind == TokenKind.NameMath,
         delimiterL = TokenKind.BracketL,
         delimiterR = TokenKind.BracketR,
         breakWhen = _.isRecoverInType,
@@ -3715,7 +3717,10 @@ object Parser2 {
     private def parameter()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Unknown
       val mark = open()
-      nameUnqualified(NAME_VARIABLE)
+      if (at(TokenKind.NameMath)) {
+        return advanceWithError(mathNameInType(NamedTokenSet.Parameter), Some(mark))
+      }
+      nameUnqualified(NAME_TYPE_VARIABLE)
       if (at(TokenKind.Colon)) {
         expect(TokenKind.Colon)
         Type.kind()
@@ -3783,8 +3788,8 @@ object Parser2 {
       val mark = open()
       nth(0) match {
         case TokenKind.NameUppercase => nameAllowQualified(NAME_TYPE)
-        case TokenKind.NameMath
-             | TokenKind.Underscore => nameUnqualified(NAME_VARIABLE)
+        case TokenKind.Underscore => nameUnqualified(NAME_TYPE_VARIABLE)
+        case TokenKind.NameMath => advanceWithError(mathNameInType(NamedTokenSet.Type))
         case TokenKind.NameLowercase => variableType()
         case TokenKind.KeywordUniv
              | TokenKind.KeywordFalse
@@ -3808,12 +3813,18 @@ object Parser2 {
       close(mark, TreeKind.Type.Type)
     }
 
-    private val TYPE_VAR: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.Underscore)
+    /**
+      * Returns the error for a math name in a type.
+      *
+      * A math name is a term-level name: it is neither a type nor a type variable.
+      */
+    private def mathNameInType(expected: NamedTokenSet)(implicit sctx: SyntacticContext, s: State): ParseError =
+      UnexpectedToken(expected = expected, actual = Some(TokenKind.NameMath), sctx = sctx, hint = Some("a math name cannot be used as a type or as a type variable."), loc = currentSourceLocation())
 
     private def variableType()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Unknown
       val mark = open()
-      expectAny(TYPE_VAR)
+      expectAny(NAME_TYPE_VARIABLE)
       close(mark, TreeKind.Type.Variable)
     }
 

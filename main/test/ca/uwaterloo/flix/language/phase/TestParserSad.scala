@@ -867,4 +867,25 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError](result)
   }
+
+  test("ParseError.MathNameAsType.01") {
+    // A math name is not a type.
+    val input = "def f(x: \u2295): Int32 = 1"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.MathNameAsType.02") {
+    // A math name is not a type parameter of a def.
+    val input = "def f[\u2295](x: Int32): Int32 = x"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.MathNameAsType.03") {
+    // A math name is not a type parameter of an enum.
+    val input = "enum Box[\u2295] { case Box(Int32) }"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
 }
