@@ -1065,7 +1065,8 @@ object Parser2 {
       // Handle use many directly after the package: `use flixball::{Game, Board}`.
       useMany()
     } else {
-      nameAllowQualified(NAME_USE, allowTrailingDot = true)
+      // A use has no method calls, so no name ends the path: `use M.foo.bar` names `bar` in `M.foo`.
+      nameAllowQualified(NAME_USE, allowTrailingDot = true, tail = Set())
       // Handle use many case.
       if (eat(TokenKind.Dot)) {
         if (at(TokenKind.CurlyL)) {
