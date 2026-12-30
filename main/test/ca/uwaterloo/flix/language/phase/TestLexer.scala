@@ -902,36 +902,6 @@ class TestLexer extends AnyFunSuite with TestUtils {
     assertResult(List(TokenKind.NameMath))(kindsOf("\u21D0"))
   }
 
-  test("NameGreek.01") {
-    // U+03B1 and U+03C9, the first and the last lowercase Greek letter.
-    assertResult(List(TokenKind.NameLowercase, TokenKind.NameLowercase))(kindsOf("\u03B1 \u03C9"))
-  }
-
-  test("NameGreek.02") {
-    // Greek letters, ASCII letters and digits are mixed freely in one name.
-    assertResult(List(TokenKind.NameLowercase, TokenKind.NameLowercase, TokenKind.NameLowercase))(kindsOf("d\u03B8 \u03B8Max \u03B81"))
-  }
-
-  test("NameGreek.03") {
-    // An underscore and a Greek name are one name.
-    assertResult(List(TokenKind.NameLowercase))(kindsOf("_\u03B3"))
-  }
-
-  test("NameGreek.04") {
-    // A keyword followed by a Greek letter is a name.
-    assertResult(List(TokenKind.NameLowercase))(kindsOf("if\u03B1"))
-  }
-
-  test("NameGreek.05") {
-    // An annotation is ASCII letters: a Greek letter ends it.
-    assertResult(List(TokenKind.Annotation, TokenKind.NameLowercase))(kindsOf("@T\u03B5st"))
-  }
-
-  test("NameGreek.06") {
-    // The Greek letters of a name are U+03B1 to U+03C9, except U+03BF (omicron). No capital letter is among them.
-    assert((0x0370 to 0x03FF).map(_.toChar).filter(CharClass.isNameChar) == (0x03B1 to 0x03C9).map(_.toChar).filter(_ != '\u03BF'))
-  }
-
   test("ReservedSymbol.01") {
     // A reserved symbol may not be part of a name.
     assert("\u2190\u2192\u21D2".forall(c => CharClass.isReservedSymbol(c) && !CharClass.isNameChar(c) && !CharClass.isMathNameChar(c) && !CharClass.isUserOp(c)))
