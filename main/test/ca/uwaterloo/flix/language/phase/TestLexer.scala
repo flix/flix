@@ -2,7 +2,8 @@ package ca.uwaterloo.flix.language.phase
 
 import ca.uwaterloo.flix.TestUtils
 import ca.uwaterloo.flix.api.CompilerConstants
-import ca.uwaterloo.flix.language.ast.{Token, TokenKind}
+import ca.uwaterloo.flix.language.CompilationMessage
+import ca.uwaterloo.flix.language.ast.{Token, TokenKind, TypedAst}
 import ca.uwaterloo.flix.language.ast.shared.{Origin, SecurityContext, Source, SourceName}
 import ca.uwaterloo.flix.language.errors.LexerError
 import ca.uwaterloo.flix.util.Options
@@ -368,6 +369,68 @@ class TestLexer extends AnyFunSuite with TestUtils {
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
   }
+
+  test("LexerError.UnexpectedChar.05") {
+    // A character outside the Basic Multilingual Plane is two chars, but is reported once.
+    val input = "def f(): Int32 = \uD83D\uDE00"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+    assert(unexpectedChars(result).map(_.found) == List(0x1F600))
+  }
+
+  test("LexerError.UnexpectedChar.06") {
+    // An unpaired surrogate is reported by itself.
+    val input = "def f(): Int32 = \uD83D"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+    assert(unexpectedChars(result).map(_.found) == List(0xD83D))
+  }
+
+  test("LexerError.UnexpectedChar.Summary.01") {
+    val result = check("def f(): Int32 = \u03B1", Options.TestWithLibNix)
+    assert(unexpectedChars(result).map(_.summary) == List("Unexpected character '\u03B1' (U+03B1 GREEK SMALL LETTER ALPHA)."))
+  }
+
+  test("LexerError.UnexpectedChar.Summary.02") {
+    val result = check("def f(): Int32 = \uD83D\uDE00", Options.TestWithLibNix)
+    assert(unexpectedChars(result).map(_.summary) == List("Unexpected character '\uD83D\uDE00' (U+1F600 GRINNING FACE)."))
+  }
+
+  test("LexerError.UnexpectedChar.Summary.03") {
+    // A character with no glyph of its own is not printed.
+    val result = check("def f(): Int32 = 1\u00A0+ 2", Options.TestWithLibNix)
+    assert(unexpectedChars(result).map(_.summary) == List("Unexpected character U+00A0 NO-BREAK SPACE."))
+  }
+
+  test("LexerError.UnexpectedChar.Summary.04") {
+    // A combining mark is not printed, since it would attach to the quote before it.
+    val result = check("def f(): Int32 = \u0301", Options.TestWithLibNix)
+    assert(unexpectedChars(result).map(_.summary) == List("Unexpected character U+0301 COMBINING ACUTE ACCENT."))
+  }
+
+  test("LexerError.UnexpectedChar.Summary.05") {
+    // A printable ASCII character is printed as it is.
+    val result = check("def f(): Int32 = 1 % 2", Options.TestWithLibNix)
+    assert(unexpectedChars(result).map(_.summary) == List("Unexpected character '%'."))
+  }
+
+  test("LexerError.UnexpectedChar.Loc.01") {
+    // The location is the character itself, not the position after it.
+    val result = check("def f(): Int32 = \u03B1", Options.TestWithLibNix)
+    assert(unexpectedChars(result).map(e => (e.loc.startCol, e.loc.endCol)) == List((18, 19)))
+  }
+
+  test("LexerError.UnexpectedChar.Loc.02") {
+    // The location of a surrogate pair spans both chars.
+    val result = check("def f(): Int32 = \uD83D\uDE00", Options.TestWithLibNix)
+    assert(unexpectedChars(result).map(e => (e.loc.startCol, e.loc.endCol)) == List((18, 20)))
+  }
+
+  /** Returns the [[LexerError.UnexpectedChar]] errors in `result`. */
+  private def unexpectedChars(result: (Option[TypedAst.Root], List[CompilationMessage])): List[LexerError.UnexpectedChar] =
+    result._2.collect {
+      case e: LexerError.UnexpectedChar => e
+    }
 
   test("LexerError.UnterminatedBlockComment.01") {
     val input =
