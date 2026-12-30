@@ -1259,6 +1259,34 @@ class TestResolver extends AnyFunSuite with TestUtils {
     assert(result._2.count(_.isInstanceOf[ResolutionError.UndefinedUse]) == 1)
   }
 
+  test("UndefinedUse.04") {
+    // The path continues after a lowercase name.
+    val input =
+      s"""
+         |use M.foo.bar
+         |
+         |mod M {
+         |    pub def foo(x: Bool): Bool = x
+         |}
+         |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.UndefinedUse](result)
+  }
+
+  test("UndefinedUse.05") {
+    // The path continues after a math name.
+    val input =
+      s"""
+         |use M.⊕.foo
+         |
+         |mod M {
+         |    pub def ⊕(x: Bool, y: Bool): Bool = x and y
+         |}
+         |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.UndefinedUse](result)
+  }
+
   test("UndefinedEffect.01") {
     val input =
       """
