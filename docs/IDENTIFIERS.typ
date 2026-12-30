@@ -190,15 +190,11 @@ a `Lattice.⊔` b
 #rulebox(5, [Precedence])[All symbols share a single precedence level that binds tighter than `*`
   and `+`. When an expression combines multiple symbols, parentheses are required to group them.]
 
-Symbols cannot be used as prefix operators; a unary symbol is called like an ordinary function,
-with parentheses around its argument.
+For example, `⊔` binds tighter than `+`, while chaining `⊕` requires parentheses:
 
 ```flix
-def four(): Int32 = 1 + 2 ⊔ 3                 // 1 + (2 ⊔ 3)
-
-def √(x: Float64): Float64 = Float64.pow(base = x, 0.5)
-
-def root(): Float64 = √(16.0)
+1 + 2 ⊔ 3        // parsed as 1 + (2 ⊔ 3)
+(a ⊕ b) ⊕ c      // parentheses are required when combining symbols
 ```
 
 = Reserved symbols
