@@ -344,6 +344,27 @@ class TestLexer extends AnyFunSuite with TestUtils {
     expectError[LexerError.MalformedNumber](result)
   }
 
+  test("LexerError.ReservedSymbol.01") {
+    // U+2192, which looks like `->`.
+    val input = "def f(): Int32 -> Int32 = x \u2192 x"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.ReservedSymbol](result)
+  }
+
+  test("LexerError.ReservedSymbol.02") {
+    // U+21D2, which looks like `=>`.
+    val input = "def f(x: Int32): Int32 = match x { case y \u21D2 y }"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.ReservedSymbol](result)
+  }
+
+  test("LexerError.ReservedSymbol.03") {
+    // U+2190, which looks like `<-`.
+    val input = "def f(l: List[Int32]): List[Int32] = forM (x \u2190 l) yield x"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.ReservedSymbol](result)
+  }
+
   test("LexerError.UnexpectedChar.01") {
     val input = "€"
     val result = check(input, Options.TestWithLibNix)
@@ -818,6 +839,11 @@ class TestLexer extends AnyFunSuite with TestUtils {
   test("NameMath.02") {
     // U+22FF, the last math name char.
     assertResult(List(TokenKind.NameMath))(kindsOf("\u22FF"))
+  }
+
+  test("ReservedSymbol.01") {
+    // A reserved symbol may not be part of a name.
+    assert("\u2190\u2192\u21D2".forall(c => CharClass.isReservedSymbol(c) && !CharClass.isNameChar(c) && !CharClass.isMathNameChar(c) && !CharClass.isUserOp(c)))
   }
 
   test("StructFieldPrefix.01") {

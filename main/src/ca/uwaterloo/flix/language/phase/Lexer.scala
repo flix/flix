@@ -72,6 +72,15 @@ object Lexer {
     def isMathNameChar(c: Char): Boolean =
       0x2200 <= c && c <= 0x22FF
 
+    /**
+      * Returns `true` if `c` is a reserved symbol: `←` (U+2190), `→` (U+2192) or `⇒` (U+21D2).
+      *
+      * A reserved symbol looks like a piece of syntax (`<-`, `->` and `=>`), but is not that syntax.
+      * It must never be allowed in a name, since a name would hide the mistake.
+      */
+    def isReservedSymbol(c: Char): Boolean =
+      c == '\u2190' || c == '\u2192' || c == '\u21D2'
+
     /** Returns `true` if `c` is allowed in a user defined operator (e.g. "<*>"). */
     def isUserOp(c: Char): Boolean = {
       c match {
@@ -470,6 +479,7 @@ object Lexer {
           acceptNumber()
         }
       case c if CharClass.isUserOp(c) => acceptUserDefinedOp()
+      case c if CharClass.isReservedSymbol(c) => mkErrorKind(LexerError.ReservedSymbol(c, sourceLocationFromStart()))
       case c =>
         // Consume the other half of a surrogate pair, so that the character is reported once.
         val codePoint = if (c.isHighSurrogate && s.sc.peekIs(_.isLowSurrogate, outOfBounds = false)) {
