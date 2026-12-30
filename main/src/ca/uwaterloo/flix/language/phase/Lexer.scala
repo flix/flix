@@ -29,6 +29,81 @@ import scala.collection.mutable
   */
 object Lexer {
 
+  /**
+    * The character classes of the lexer.
+    *
+    * Every decision the lexer makes about what a single character may be part of is made here.
+    */
+  object CharClass {
+
+    /** Returns `true` if `c` is an ASCII letter. */
+    def isLetter(c: Char): Boolean =
+      ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
+
+    /** Returns `true` if `c` is an ASCII digit. */
+    def isDigit(c: Char): Boolean =
+      '0' <= c && c <= '9'
+
+    /** Returns `true` if `c` is a hexadecimal digit. */
+    def isHexDigit(c: Char): Boolean =
+      '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
+
+    /** Returns `true` if `c` separates tokens. */
+    def isWhitespace(c: Char): Boolean =
+      Character.isWhitespace(c)
+
+    /**
+      * Returns `true` if `c` is allowed as the first char of a name (see [[isNameChar]]).
+      *
+      * Every such char is either lowercase or uppercase.
+      */
+    def isFirstNameChar(c: Char): Boolean =
+      isLetter(c)
+
+    /** Returns `true` if `c` is allowed inside a name (see [[isFirstNameChar]]). */
+    def isNameChar(c: Char): Boolean =
+      isLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
+
+    /** Returns `true` if `c` is allowed in a math name, i.e. lies in the range U+2200 to U+22FF (e.g. "⊆"). */
+    def isMathNameChar(c: Char): Boolean =
+      0x2200 <= c && c <= 0x22FF
+
+    /** Returns `true` if `c` is allowed in a user defined operator (e.g. "<*>"). */
+    def isUserOp(c: Char): Boolean = {
+      c match {
+        case '+' => true
+        case '-' => true
+        case '*' => true
+        case '<' => true
+        case '>' => true
+        case '=' => true
+        case '!' => true
+        case '&' => true
+        case '|' => true
+        case '^' => true
+        case '$' => true
+        case _ => false
+      }
+    }
+
+    /** Returns `true` if `c` is allowed inside the name of a built-in (e.g. "%%BUILT_IN%%"). */
+    def isBuiltInChar(c: Char): Boolean =
+      (isLetter(c) && c.isUpper) || isDigit(c) || c == '_'
+
+    /** Returns `true` if `c` is allowed in the name of an annotation (e.g. "@Test"). */
+    def isAnnotationChar(c: Char): Boolean =
+      isLetter(c)
+
+    /**
+      * Returns `true` if `c` is recognized by `[0-9a-zA-Z._]`.
+      *
+      * A run of such chars after a number is part of the (malformed) number.
+      */
+    def isNumberLikeChar(c: Char): Boolean =
+      isDigit(c) || isLetter(c) || c == '.' || c == '_'
+
+  }
+
   /** A median chars per token estimation used for the initial size of the token array buffer. */
   private val CharsPerToken: Int = {
     // As of September 2025 the standard library has a median of 6.9.
@@ -916,81 +991,6 @@ object Lexer {
     // This should not happen for zero-width tokens at the start of lines.
     val (endLine, endColumn) = s.sc.getExclusiveEndPosition
     SourcePosition.mkFromZeroIndexed(endLine, endColumn)
-  }
-
-  /**
-    * The character classes of the lexer.
-    *
-    * Every decision the lexer makes about what a single character may be part of is made here.
-    */
-  object CharClass {
-
-    /** Returns `true` if `c` is an ASCII letter. */
-    def isLetter(c: Char): Boolean =
-      ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
-
-    /** Returns `true` if `c` is an ASCII digit. */
-    def isDigit(c: Char): Boolean =
-      '0' <= c && c <= '9'
-
-    /** Returns `true` if `c` is a hexadecimal digit. */
-    def isHexDigit(c: Char): Boolean =
-      '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
-
-    /** Returns `true` if `c` separates tokens. */
-    def isWhitespace(c: Char): Boolean =
-      Character.isWhitespace(c)
-
-    /**
-      * Returns `true` if `c` is allowed as the first char of a name (see [[isNameChar]]).
-      *
-      * Every such char is either lowercase or uppercase.
-      */
-    def isFirstNameChar(c: Char): Boolean =
-      isLetter(c)
-
-    /** Returns `true` if `c` is allowed inside a name (see [[isFirstNameChar]]). */
-    def isNameChar(c: Char): Boolean =
-      isLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
-
-    /** Returns `true` if `c` is allowed in a math name, i.e. lies in the range U+2200 to U+22FF (e.g. "⊆"). */
-    def isMathNameChar(c: Char): Boolean =
-      0x2200 <= c && c <= 0x22FF
-
-    /** Returns `true` if `c` is allowed in a user defined operator (e.g. "<*>"). */
-    def isUserOp(c: Char): Boolean = {
-      c match {
-        case '+' => true
-        case '-' => true
-        case '*' => true
-        case '<' => true
-        case '>' => true
-        case '=' => true
-        case '!' => true
-        case '&' => true
-        case '|' => true
-        case '^' => true
-        case '$' => true
-        case _ => false
-      }
-    }
-
-    /** Returns `true` if `c` is allowed inside the name of a built-in (e.g. "%%BUILT_IN%%"). */
-    def isBuiltInChar(c: Char): Boolean =
-      (isLetter(c) && c.isUpper) || isDigit(c) || c == '_'
-
-    /** Returns `true` if `c` is allowed in the name of an annotation (e.g. "@Test"). */
-    def isAnnotationChar(c: Char): Boolean =
-      isLetter(c)
-
-    /**
-      * Returns `true` if `c` is recognized by `[0-9a-zA-Z._]`.
-      *
-      * A run of such chars after a number is part of the (malformed) number.
-      */
-    def isNumberLikeChar(c: Char): Boolean =
-      isDigit(c) || isLetter(c) || c == '.' || c == '_'
-
   }
 
 }
