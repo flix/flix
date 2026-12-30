@@ -156,36 +156,35 @@ def ↦(k: String, v: Int32): (String, Int32) = (k, v)
 #rulebox(3, [One symbol, one name])[A symbolic name consists of a single symbol character. Symbols
   never combine with letters, digits, ASCII operator characters, or other symbols.]
 
-You cannot form multi-character symbolic names such as `⊕⊕` or `x⊕`; adjacent symbols and letters
-are always separate tokens (so `a∪∅` is parsed as `a`, `∪`, and `∅`).
+You cannot form multi-character symbolic names such as `⊕⊕` or `x⊕`.
 
-#rulebox(4, [Term level])[A symbolic name can be bound and referenced at the term level (such as in
-  `def`, `let`, and lambda parameters). Written between two expressions, `a ⊕ b` is shorthand for
-  `⊕(a, b)`. Symbols cannot name modules, types, tags, effects, type variables, record labels,
-  struct fields, or annotations.]
+#rulebox(4, [Functions and variables])[A symbolic name can only name a function, a local variable,
+  or a parameter. Between two expressions, `a ⊕ b` is shorthand for `⊕(a, b)`.]
 
-When two modules define the same symbol, you can disambiguate it with a module prefix. To write a
-qualified symbol infix, wrap it in backticks. For example, suppose `Lattice.flix` declares `⊓`:
+Using `⊕` from Rule 2, a binary symbolic function can be called infix:
+
+```flix
+def halfAdder(a: Bool, b: Bool): (Bool, Bool) = (a ⊕ b, a and b)
+```
+
+A symbolic function can be declared in a module just like any other function:
 
 ```flix
 mod Lattice {
-    pub def ⊓(x: Int32, y: Int32): Int32 = if (x <= y) x else y
+    pub def ⊔(x: Int32, y: Int32): Int32 = if (x >= y) x else y
 }
 ```
 
-`Main.flix` imports `⊓` and demonstrates each way to use `⊓` and `⊔`:
+Outside the module, it can be called with its module prefix:
 
 ```flix
-use Lattice.⊓
+Lattice.⊔(a, b)
+```
 
-def positions(a: Int32, b: Int32): Int32 =
-    let ∆ = a ⊔ b;
-    let m = ⊔(a, b);
-    let f = ∂ -> ∂ + 1;
-    let n = a ⊓ b;
-    let q = Lattice.⊓(a, b);
-    let r = a `Lattice.⊓` b;
-    ∆ + m + f(n) + q + r
+To call a module-qualified symbol infix, wrap it in backticks:
+
+```flix
+a `Lattice.⊔` b
 ```
 
 #rulebox(5, [Precedence])[All symbols share a single precedence level that binds tighter than `*`
