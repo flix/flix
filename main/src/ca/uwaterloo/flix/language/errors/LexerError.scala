@@ -243,9 +243,10 @@ object LexerError {
 
     def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
       import formatter.*
+      val explanation = explain(found).map(s => s"\n\n${underline("Explanation:")} $s").getOrElse("")
       s""">> Unexpected character ${red(showCodePoint(found))}.
          |
-         |${src(loc, "unexpected character")}
+         |${src(loc, "unexpected character")}$explanation
          |""".stripMargin
     }
   }
@@ -379,6 +380,24 @@ object LexerError {
       val hex = f"U+$cp%04X"
       // The name is `null` if the code point is unassigned.
       Option(Character.getName(cp)).map(name => s"$hex $name").getOrElse(hex)
+    }
+
+  /**
+    * Optionally returns an explanation of why the code point `cp` is unexpected, and what to write instead.
+    *
+    * Explains the characters that are easy to enter by mistake and hard to tell from a valid character:
+    * whitespace other than space, tab and newline (e.g. U+00A0 NO-BREAK SPACE), and the fullwidth forms
+    * of the ASCII characters (e.g. U+FF0B FULLWIDTH PLUS SIGN).
+    */
+  private def explain(cp: Int): Option[String] =
+    if (Character.isWhitespace(cp) || Character.isSpaceChar(cp)) {
+      Some("The character is whitespace, but only a space, a tab and a newline can separate tokens. Replace it with a space.")
+    } else if (0xFF01 <= cp && cp <= 0xFF5E) {
+      // The fullwidth forms U+FF01 to U+FF5E are the ASCII characters U+0021 to U+007E, in the same order.
+      val ascii = (cp - 0xFEE0).toChar
+      Some(s"The character is the fullwidth form of '$ascii'. Write '$ascii' instead.")
+    } else {
+      None
     }
 
 }
