@@ -369,6 +369,27 @@ class TestLexer extends AnyFunSuite with TestUtils {
     expectError[LexerError.UnexpectedChar](result)
   }
 
+  test("LexerError.UnexpectedChar.05") {
+    // A character outside the Basic Multilingual Plane (a surrogate pair).
+    val input = "\uD83D\uDE00"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
+  test("LexerError.UnexpectedChar.06") {
+    // An unpaired surrogate.
+    val input = "\uD83D"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
+  test("LexerError.UnexpectedChar.07") {
+    // A no-break space.
+    val input = "\u00A0"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
   test("LexerError.UnterminatedBlockComment.01") {
     val input =
       s"""

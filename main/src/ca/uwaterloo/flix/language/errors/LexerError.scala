@@ -167,11 +167,11 @@ object LexerError {
   case class MalformedHexNumber(found: Char, loc: SourceLocation) extends LexerError {
     def code: ErrorCode = ErrorCode.E4392
 
-    def summary: String = s"Malformed hexadecimal number: unexpected '${showChar(found)}'."
+    def summary: String = s"Malformed hexadecimal number: unexpected '$found'."
 
     def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
       import formatter.*
-      s""">> Malformed hexadecimal number: unexpected '${red(showChar(found))}'.
+      s""">> Malformed hexadecimal number: unexpected '${red(found.toString)}'.
          |
          |${src(loc, "unexpected character")}
          |""".stripMargin
@@ -186,11 +186,11 @@ object LexerError {
   case class MalformedNumber(found: Char, loc: SourceLocation) extends LexerError {
     def code: ErrorCode = ErrorCode.E4405
 
-    def summary: String = s"Malformed number: unexpected '${showChar(found)}'."
+    def summary: String = s"Malformed number: unexpected '$found'."
 
     def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
       import formatter.*
-      s""">> Malformed number: unexpected '${red(showChar(found))}'.
+      s""">> Malformed number: unexpected '${red(found.toString)}'.
          |
          |${src(loc, "unexpected character")}
          |""".stripMargin
@@ -200,16 +200,17 @@ object LexerError {
   /**
     * An error raised when an unexpected character, such as €, is encountered.
     *
-    * @param loc The location of `found`.
+    * @param found The code point of the unexpected character.
+    * @param loc   The location of `found`.
     */
-  case class UnexpectedChar(found: Char, loc: SourceLocation) extends LexerError {
+  case class UnexpectedChar(found: Int, loc: SourceLocation) extends LexerError {
     def code: ErrorCode = ErrorCode.E4518
 
-    def summary: String = s"Unexpected character '${showChar(found)}'."
+    def summary: String = s"Unexpected character ${showCodePoint(found)}."
 
     def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
       import formatter.*
-      s""">> Unexpected character '${red(showChar(found))}'.
+      s""">> Unexpected character ${red(showCodePoint(found))}.
          |
          |${src(loc, "unexpected character")}
          |""".stripMargin
@@ -330,15 +331,21 @@ object LexerError {
     }
   }
 
-  /** Returns an ASCII printable version of `c`. */
-  private def showChar(c: Char): String = {
-    c match {
-      case '\r' => "\\r"
-      case '\n' => "\\n"
-      case '\t' => "\\t"
-      case _ if 32 <= c.toInt && c.toInt <= 126 => c.toString
-      case _ => s"\\u${c.toHexString.toUpperCase}"
+  /**
+    * Returns a description of the code point `cp`.
+    *
+    * A printable ASCII character is quoted (e.g. `'%'`). Any other character is given by its
+    * code point and its Unicode name (e.g. `U+03B1 GREEK SMALL LETTER ALPHA`), and is not
+    * printed itself, since it may be invisible or may not render in the terminal.
+    */
+  private def showCodePoint(cp: Int): String =
+    // The printable ASCII characters are U+0020 (space) to U+007E (tilde).
+    if (32 <= cp && cp <= 126) {
+      s"'${cp.toChar}'"
+    } else {
+      val hex = f"U+$cp%04X"
+      // The name is `null` if the code point is unassigned.
+      Option(Character.getName(cp)).map(name => s"$hex $name").getOrElse(hex)
     }
-  }
 
 }

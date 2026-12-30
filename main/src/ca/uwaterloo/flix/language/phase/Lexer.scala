@@ -391,7 +391,14 @@ object Lexer {
           acceptNumber()
         }
       case c if isUserOp(c) => acceptUserDefinedOp()
-      case c => mkErrorKind(LexerError.UnexpectedChar(c, sourceLocationAtCurrent()))
+      case c =>
+        // Consume the other half of a surrogate pair, so that the character is reported once.
+        val codePoint = if (c.isHighSurrogate && s.sc.peekIs(_.isLowSurrogate, outOfBounds = false)) {
+          Character.toCodePoint(c, s.sc.peekAndAdvance())
+        } else {
+          c.toInt
+        }
+        mkErrorKind(LexerError.UnexpectedChar(codePoint, sourceLocationFromStart()))
     }
   }
 
