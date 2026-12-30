@@ -48,9 +48,13 @@ object Lexer {
     def isHexDigit(c: Char): Boolean =
       '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
 
-    /** Returns `true` if `c` separates tokens. */
+    /**
+      * Returns `true` if `c` separates tokens, i.e. is a space, a tab, a line feed or a carriage return.
+      *
+      * No other character is whitespace. In particular, a Unicode space (e.g. U+2003 EM SPACE) is not.
+      */
     def isWhitespace(c: Char): Boolean =
-      Character.isWhitespace(c)
+      c == ' ' || c == '\t' || c == '\n' || c == '\r'
 
     /**
       * Returns `true` if `c` is allowed as the first char of a name (see [[isNameChar]]).
