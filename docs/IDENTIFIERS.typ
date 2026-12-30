@@ -144,7 +144,7 @@ def rotate(θ0: Float64, dθ: Float64): Float64 = θ0 + dθ
 A symbol can be a mathematical operator, such as `⊕` for exclusive-or or `⊔` for least upper bound:
 
 ```flix
-def ⊕(x: Bool, y: Bool): Bool = x xor y
+def ⊕(x: Bool, y: Bool): Bool = x != y
 def ⊔(x: Int32, y: Int32): Int32 = if (x >= y) x else y
 ```
 
