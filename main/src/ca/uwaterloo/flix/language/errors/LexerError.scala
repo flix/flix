@@ -339,6 +339,7 @@ object LexerError {
     * printed itself, since it may be invisible or may not render in the terminal.
     */
   private def showCodePoint(cp: Int): String =
+    // The printable ASCII characters are U+0020 (space) to U+007E (tilde).
     if (32 <= cp && cp <= 126) {
       s"'${cp.toChar}'"
     } else {
