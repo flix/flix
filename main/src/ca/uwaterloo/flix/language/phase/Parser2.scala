@@ -871,7 +871,7 @@ object Parser2 {
     *
     * Use these together with [[nameUnqualified]] and [[nameAllowQualified]].
     */
-  private val NAME_LIKE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameMath, TokenKind.Underscore)
+  private val NAME_LIKE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameMath, TokenKind.GenericOperator, TokenKind.Underscore)
   private val NAME_DEFINITION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameMath, TokenKind.GenericOperator)
   private val NAME_FUNCTION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.GenericOperator)
   private val NAME_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.Underscore)
@@ -884,6 +884,7 @@ object Parser2 {
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_TYPE_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.Underscore)
+  private val NAME_TRAIT: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_KIND: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_EFFECT: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_MODULE: Set[TokenKind] = Set(TokenKind.NameUppercase)
@@ -952,6 +953,10 @@ object Parser2 {
     }
 
     val foundToken = expectAnyOpt(kinds)
+    if (foundToken.isEmpty) {
+      // Not the expected name kind. Eat it anyway if it looks like a name.
+      eatAny(NAME_LIKE)
+    }
     val first = close(mark, TreeKind.Ident)
 
     var isTail: Boolean = foundToken.exists(tail.contains)
@@ -1194,7 +1199,7 @@ object Parser2 {
       implicit val sctx: SyntacticContext = SyntacticContext.Decl.Trait
       assert(at(TokenKind.KeywordTrait))
       expect(TokenKind.KeywordTrait)
-      nameUnqualified(NAME_DEFINITION)
+      nameUnqualified(NAME_TRAIT)
       Type.parameters()
       if (at(TokenKind.KeywordWith)) {
         Type.constraints()
@@ -1229,7 +1234,7 @@ object Parser2 {
       implicit val sctx: SyntacticContext = SyntacticContext.Decl.Instance
       assert(at(TokenKind.KeywordInstance))
       expect(TokenKind.KeywordInstance)
-      nameAllowQualified(NAME_DEFINITION)
+      nameAllowQualified(NAME_TRAIT)
       if (!eat(TokenKind.BracketL)) {
         // Produce an error for missing type parameter.
         expect(TokenKind.BracketL, hint = Some("instances must have a type parameter."))
@@ -3744,10 +3749,11 @@ object Parser2 {
       // Can't use zeroOrMore here since there's are no delimiterR.
       var continue = true
       while (continue && !eof()) {
-        if (atAny(NAME_DEFINITION)) {
+        // A name of another kind is not a trait, but we let `constraint` report it.
+        if (atAny(NAME_LIKE)) {
           constraint()
         } else {
-          val error = UnexpectedToken(expected = NamedTokenSet.FromKinds(NAME_DEFINITION), actual = Some(nth(0)), loc = currentSourceLocation())
+          val error = UnexpectedToken(expected = NamedTokenSet.FromKinds(NAME_TRAIT), actual = Some(nth(0)), loc = currentSourceLocation())
           closeWithError(open(), error)
           continue = false
         }
@@ -3761,7 +3767,7 @@ object Parser2 {
     private def constraint()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Unknown
       val mark = open()
-      nameAllowQualified(NAME_DEFINITION)
+      nameAllowQualified(NAME_TRAIT)
       expect(TokenKind.BracketL)
       Type.ttype()
       expect(TokenKind.BracketR)
@@ -4023,9 +4029,9 @@ object Parser2 {
       assert(at(TokenKind.AngleL))
       val mark = open()
       zeroOrMore(
-        namedTokenSet = NamedTokenSet.FromKinds(NAME_DEFINITION),
-        getItem = () => nameAllowQualified(NAME_DEFINITION),
-        checkForItem = NAME_DEFINITION.contains,
+        namedTokenSet = NamedTokenSet.FromKinds(NAME_TAG),
+        getItem = () => nameAllowQualified(NAME_TAG),
+        checkForItem = NAME_TAG.contains,
         breakWhen = _.isRecoverInType,
         delimiterL = TokenKind.AngleL,
         delimiterR = TokenKind.AngleR,

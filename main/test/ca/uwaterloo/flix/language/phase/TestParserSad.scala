@@ -888,4 +888,51 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.UnexpectedToken](result)
   }
+
+  test("ParseError.TraitName.01") {
+    // A trait name is not a lowercase name.
+    val input = "trait foo[a] { pub def f(x: a): a }"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.TraitName.02") {
+    // A trait name is not a math name.
+    val input = "trait \u2295[a] { pub def f(x: a): a }"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.TraitName.03") {
+    // An instance is not of a lowercase name.
+    val input =
+      """
+        |trait Foo[a] { pub def f(x: a): a }
+        |instance foo[Bool] { pub def f(x: Bool): Bool = x }
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.TraitName.04") {
+    // A trait constraint is not on a lowercase name.
+    val input =
+      """
+        |trait Foo[a] { pub def f(x: a): a }
+        |def g(x: a): a with foo[a] = x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.CaseSetName.01") {
+    // A case in a case set is not a lowercase name.
+    val input =
+      """
+        |restrictable enum E[s] { case A, B }
+        |def f(x: E[<a>]): Int32 = 1
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
 }

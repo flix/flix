@@ -1095,6 +1095,21 @@ class TestParserRecovery extends AnyFunSuite with TestUtils {
     expectMain(result)
   }
 
+  test("BadTraitName.01") {
+    // A bad trait name is one parse error: the rest of the instance and of the def is parsed as usual.
+    val input =
+      """
+        |trait Foo[a] { pub def f(x: a): a }
+        |instance foo[Bool] { pub def f(x: Bool): Bool = x }
+        |def g(x: a): a with foo[a] = x
+        |def main(): Unit = ()
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError](result)
+    expectMain(result)
+    assert(result._2.count(_.isInstanceOf[ParseError]) == 2)
+  }
+
   /**
     * Asserts that validation contains a defined entry point.
     */
