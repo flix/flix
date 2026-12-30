@@ -321,8 +321,8 @@ object Namer {
       fields.foldLeft(table1)(tableDecl)
 
     case NamedAst.Declaration.StructField(_, _, sym, _, _) =>
-      // Add a `€` to the beginning of the name to prevent collisions with other kinds of names
-      tryAddToTable(table0, sym.namespace, "€" + sym.name, decl)
+      // Add a prefix to the name to prevent collisions with other kinds of names.
+      tryAddToTable(table0, sym.namespace, Name.StructFieldPrefix + sym.name, decl)
 
     case NamedAst.Declaration.RestrictableEnum(_, _, _, sym, _, _, _, cases, _) =>
       val table1 = tryAddToTable(table0, sym.namespace, sym.name, decl)
@@ -467,7 +467,7 @@ object Namer {
         }
       case NamedAst.Declaration.Struct(_, _, _, _, _, fields, _) =>
         fields.foldLeft(table) { (tbl, fieldDecl) =>
-          addDeclToTable(tbl, oldChildNs, "€" + fieldDecl.sym.name, fieldDecl)
+          addDeclToTable(tbl, oldChildNs, Name.StructFieldPrefix + fieldDecl.sym.name, fieldDecl)
         }
       case _ => table
     }

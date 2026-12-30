@@ -17,6 +17,16 @@ object Name {
   val RootNS: NName = NName(Nil, SourceLocation.Unknown)
 
   /**
+    * The prefix of the name that a struct field is declared under.
+    *
+    * A struct field `x` is declared as `€x`, so that it does not collide with a declaration of
+    * another kind that is named `x`.
+    *
+    * No name in a program can start with the prefix, because the lexer does not allow it in a name.
+    */
+  val StructFieldPrefix: String = "€"
+
+  /**
     * Returns the namespace the declarations of the package `id` are named under: its canonical root.
     */
   def packageRoot(id: PackageId): NName = mkUnlocatedNName(List(id.canonicalRoot))
