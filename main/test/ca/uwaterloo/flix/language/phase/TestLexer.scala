@@ -841,6 +841,21 @@ class TestLexer extends AnyFunSuite with TestUtils {
     assertResult(List(TokenKind.NameMath))(kindsOf("\u22FF"))
   }
 
+  test("NameMath.03") {
+    // Two adjacent math chars are two names.
+    assertResult(List(TokenKind.NameMath, TokenKind.NameMath))(kindsOf("\u2264\u2265"))
+  }
+
+  test("NameMath.04") {
+    // A math name needs no whitespace around it.
+    assertResult(List(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.NameMath))(kindsOf("a\u222A\u2205"))
+  }
+
+  test("NameMath.05") {
+    // An underscore and one math char are one name.
+    assertResult(List(TokenKind.NameMath, TokenKind.NameMath))(kindsOf("_\u2286\u2286"))
+  }
+
   test("ReservedSymbol.01") {
     // A reserved symbol may not be part of a name.
     assert("\u2190\u2192\u21D2".forall(c => CharClass.isReservedSymbol(c) && !CharClass.isNameChar(c) && !CharClass.isMathNameChar(c) && !CharClass.isUserOp(c)))

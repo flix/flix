@@ -68,7 +68,11 @@ object Lexer {
     def isNameChar(c: Char): Boolean =
       isLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
 
-    /** Returns `true` if `c` is allowed in a math name, i.e. lies in the range U+2200 to U+22FF (e.g. "⊆"). */
+    /**
+      * Returns `true` if `c` is a math name, i.e. lies in the range U+2200 to U+22FF (e.g. "⊆").
+      *
+      * A math name is exactly one such char, optionally after a `_`.
+      */
     def isMathNameChar(c: Char): Boolean =
       0x2200 <= c && c <= 0x22FF
 
@@ -457,7 +461,8 @@ object Lexer {
         } else {
           TokenKind.ArrowThinRTight
         }
-      case c if CharClass.isMathNameChar(c) => acceptMathName()
+      // A math name is exactly one char: two adjacent math chars are two names.
+      case c if CharClass.isMathNameChar(c) => TokenKind.NameMath
       case '_' =>
         if (!eof()) {
           val p = s.sc.peek
@@ -466,7 +471,7 @@ object Lexer {
             acceptName(p.isUpper)
           } else if (CharClass.isMathNameChar(p)) {
             s.sc.advance()
-            acceptMathName()
+            TokenKind.NameMath
           } else if (CharClass.isUserOp(p)) {
             s.sc.advance()
             acceptUserDefinedOp()
@@ -595,12 +600,6 @@ object Lexer {
     } else {
       TokenKind.NameLowercase
     }
-  }
-
-  /** Moves current position past a math name (e.g. "⊆"), see [[CharClass.isMathNameChar]]. */
-  private def acceptMathName()(implicit s: State): TokenKind = {
-    s.sc.advanceWhile(CharClass.isMathNameChar)
-    TokenKind.NameMath
   }
 
   /** Moves current position past a named hole (e.g. "?foo"). */
