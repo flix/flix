@@ -317,12 +317,8 @@ object Namer {
       cases.foldLeft(table1)(tableDecl)
 
     case NamedAst.Declaration.Struct(_, _, _, sym, _, fields, _) =>
-      val table1 = tryAddToTable(table0, sym.namespace, sym.name, decl)
-      fields.foldLeft(table1)(tableDecl)
-
-    case NamedAst.Declaration.StructField(_, _, sym, _, _) =>
-      // Add a prefix to the name to prevent collisions with other kinds of names.
-      tryAddToTable(table0, sym.namespace, Name.StructFieldPrefix + sym.name, decl)
+      // The fields are not added to the table: a field is looked up through its struct.
+      tryAddToTable(table0, sym.namespace, sym.name, decl)
 
     case NamedAst.Declaration.RestrictableEnum(_, _, _, sym, _, _, _, cases, _) =>
       val table1 = tryAddToTable(table0, sym.namespace, sym.name, decl)
@@ -346,6 +342,9 @@ object Namer {
 
     case caze@NamedAst.Declaration.RestrictableCase(sym, _, _) =>
       tryAddToTable(table0, sym.namespace, sym.name, caze)
+
+    case NamedAst.Declaration.StructField(_, _, sym, _, _) =>
+      throw InternalCompilerException("unexpected tabling of struct field", sym.loc)
 
     case NamedAst.Declaration.AssocTypeDef(_, _, _, _, _, loc) =>
       throw InternalCompilerException("unexpected tabling of associated type definition", loc)
@@ -403,16 +402,19 @@ object Namer {
     * If module `A.B` contains a declaration (enum, struct, effect, or trait) named `B`,
     * the companion's symbol is created with parent namespace `A` (so its canonical identity is `A.B`).
     * The companion is tabled at the parent namespace by the normal `tableDecl` flow, and child
-    * declarations (cases, fields) naturally land at the module namespace `A.B`.
+    * declarations (cases) naturally land at the module namespace `A.B`.
     *
     * This method creates aliases so that old paths still resolve:
     *
     * 1. Downward alias: the companion is added to `[A, B]["B"]` so `A.B.B` resolves.
-    * 2. Old child path aliases: cases/fields are aliased at `[A, B, B]["name"]` so
+    * 2. Old child path aliases: cases are aliased at `[A, B, B]["name"]` so
     *    `use A.B.B.{CaseName}` still resolves (backwards compat).
     * 3. Same-name case alias: if a case shares its name with the enum, it is also added
     *    at `[A]["B"]` so that `infallableLookupSym` on the EnumSym finds both the type
     *    and the constructor.
+    *
+    * Struct fields need no alias: a field is looked up through its struct, and the downward alias
+    * makes the struct the owner of both `A.B` and `A.B.B`.
     */
   private def liftCompanion(table: SymbolTable, modSym: Symbol.ModuleSym, decls: List[NamedAst.Declaration])(implicit sctx: SharedContext): SymbolTable = {
     if (modSym.ns.isEmpty) return table // root module, nothing to lift
@@ -446,7 +448,7 @@ object Namer {
   }
 
   /**
-    * Aliases child declarations (enum cases, struct fields) for backwards compatibility.
+    * Aliases child declarations (enum cases) for backwards compatibility.
     *
     * With the companion at parent namespace `A`, child symbols naturally land at `A.B`.
     * Previously they lived at `A.B.B`, so we alias them there too. Additionally, if a case
@@ -464,10 +466,6 @@ object Namer {
         // Also add same-named cases to the parent namespace for infallableLookupSym.
         cases.filter(_.sym.name == moduleName).foldLeft(t1) { (tbl, caseDecl) =>
           appendDeclToTable(tbl, parentNs, moduleName, caseDecl)
-        }
-      case NamedAst.Declaration.Struct(_, _, _, _, _, fields, _) =>
-        fields.foldLeft(table) { (tbl, fieldDecl) =>
-          addDeclToTable(tbl, oldChildNs, Name.StructFieldPrefix + fieldDecl.sym.name, fieldDecl)
         }
       case _ => table
     }

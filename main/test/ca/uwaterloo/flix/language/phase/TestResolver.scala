@@ -3179,6 +3179,69 @@ class TestResolver extends AnyFunSuite with TestUtils {
     expectError[ResolutionError.ImmutableField](result)
   }
 
+  test("ResolutionError.UndefinedStructField.Root.01") {
+    // A field is not accessible in the root namespace.
+    val input =
+      """
+        |struct S[r] { x: Int32 }
+        |def f(s: S[r]): Int32 = s->x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.UndefinedStructField](result)
+  }
+
+  test("ResolutionError.UndefinedStructField.OtherModule.01") {
+    // A field is not accessible in a module that is not the module of the struct.
+    val input =
+      """
+        |struct S[r] { x: Int32 }
+        |mod M {
+        |    def f(s: S[r]): Int32 = s->x
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.UndefinedStructField](result)
+  }
+
+  test("ResolutionError.UndefinedUse.StructField.01") {
+    // A field cannot be used.
+    val input =
+      """
+        |use S.x
+        |struct S[r] { x: Int32 }
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.UndefinedUse](result)
+  }
+
+  test("ResolutionError.UndefinedUse.StructField.02") {
+    // A field cannot be used through the module nested in its companion module.
+    val input =
+      """
+        |mod A {
+        |    use A.B.B.x
+        |    mod B {
+        |        struct B[r] { x: Int32 }
+        |    }
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.UndefinedUse](result)
+  }
+
+  test("ResolutionError.UndefinedName.StructField.01") {
+    // A field is not a name.
+    val input =
+      """
+        |struct S[r] { x: Int32 }
+        |mod S {
+        |    def f(): Int32 = x
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.UndefinedName](result)
+  }
+
   test("ResolutionError.MissingHandlerDef.01") {
     val input =
       """

@@ -2,7 +2,7 @@ package ca.uwaterloo.flix.language.phase
 
 import ca.uwaterloo.flix.TestUtils
 import ca.uwaterloo.flix.api.CompilerConstants
-import ca.uwaterloo.flix.language.ast.{Name, Token, TokenKind}
+import ca.uwaterloo.flix.language.ast.{Token, TokenKind}
 import ca.uwaterloo.flix.language.ast.shared.{Origin, SecurityContext, Source, SourceName}
 import ca.uwaterloo.flix.language.errors.LexerError
 import ca.uwaterloo.flix.language.phase.Lexer.CharClass
@@ -925,11 +925,6 @@ class TestLexer extends AnyFunSuite with TestUtils {
   test("ReservedSymbol.01") {
     // A reserved symbol may not be part of a name.
     assert("\u2190\u2192\u21D2".forall(c => CharClass.isReservedSymbol(c) && !CharClass.isNameChar(c) && !CharClass.isMathNameChar(c) && !CharClass.isUserOp(c)))
-  }
-
-  test("StructFieldPrefix.01") {
-    // A struct field is declared under a prefixed name. No name in a program may start with the prefix.
-    assert(Name.StructFieldPrefix.forall(c => !CharClass.isNameChar(c) && !CharClass.isMathNameChar(c) && !CharClass.isUserOp(c)))
   }
 
   /** Returns the kinds of the tokens of `s`, without the final [[TokenKind.Eof]]. */

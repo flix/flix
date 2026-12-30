@@ -1214,7 +1214,7 @@ object Resolver {
       ResolvedAst.Expr.ArraySlice(e1, e2, e3, e4, loc)
 
     case NamedAst.Expr.StructGet(exp, field0, loc) =>
-      lookupStructField(field0, scp0, ns0, root) match {
+      lookupStructField(field0, ns0, root) match {
         case Result.Ok(field) =>
           val e = resolveExp(exp, scp0)
           val symUse = StructFieldSymUse(field.sym, field0.loc)
@@ -1225,7 +1225,7 @@ object Resolver {
       }
 
     case NamedAst.Expr.StructPut(exp1, field0, exp2, loc) =>
-      lookupStructField(field0, scp0, ns0, root) match {
+      lookupStructField(field0, ns0, root) match {
         case Result.Ok(field) =>
           val e1 = resolveExp(exp1, scp0)
           val e2 = resolveExp(exp2, scp0)
@@ -2419,26 +2419,26 @@ object Resolver {
   }
 
   /**
-    * Finds the struct field that matches the given name `name` in the namespace `ns0`.
+    * Finds the struct field named `name` that is accessible from the namespace `ns0`.
+    *
+    * A field is not declared in the symbol table. It is accessible in the module of its struct, so
+    * the struct is the one that `ns0` is the module of, and the field is looked up as a member of it.
     */
-  private def lookupStructField(name: Name.Label, scp0: LocalScope, ns0: Name.NName, root: NamedAst.Root): Result[NamedAst.Declaration.StructField, ResolutionError.UndefinedStructField] = {
-    val matches = tryLookupName(Name.mkQName(ns0.parts, Name.StructFieldPrefix + name.name, name.loc), scp0, ns0, root) collect {
-      case Resolution.Declaration(s: NamedAst.Declaration.StructField) => s
+  private def lookupStructField(name: Name.Label, ns0: Name.NName, root: NamedAst.Root): Result[NamedAst.Declaration.StructField, ResolutionError.UndefinedStructField] = {
+    if (ns0.idents.isEmpty) {
+      // The root namespace is not the module of a struct.
+      return Result.Err(ResolutionError.UndefinedStructField(None, name, name.loc))
     }
-    matches match {
-      // Case 0: No matches. Error.
-      case Nil =>
-        if (ns0.idents.nonEmpty) {
-          // The struct name is the same as the mod name
-          val struct_namespace = Name.NName(ns0.idents.init, ns0.loc)
-          val struct_name = ns0.idents.last
-          Result.Err(ResolutionError.UndefinedStructField(Some(Symbol.mkStructSym(struct_namespace, struct_name)), name, name.loc))
-        } else {
-          // If we are in the root namespace, we can't give figure out the struct name
-          Result.Err(ResolutionError.UndefinedStructField(None, name, name.loc))
-        }
-      // Case 1: A match was found. Success. Note that multiple matches can be found, but they are prioritized by tryLookupName so this is fine.
-      case field :: _ => Result.Ok(field)
+    val structNs = Name.mkUnlocatedNName(ns0.parts.init)
+    val structOpt = root.symbols.getOrElse(structNs, Map.empty).getOrElse(ns0.parts.last, Nil).collectFirst {
+      case s: NamedAst.Declaration.Struct => s
+    }
+    structOpt.flatMap(_.fields.find(_.sym.name == name.name)) match {
+      case Some(field) => Result.Ok(field)
+      case None =>
+        // The struct, if there is one, has the same name as the module.
+        val sym = Symbol.mkStructSym(Name.NName(ns0.idents.init, ns0.loc), ns0.idents.last)
+        Result.Err(ResolutionError.UndefinedStructField(Some(sym), name, name.loc))
     }
     // TODO NS-REFACTOR check accessibility
   }
@@ -3611,7 +3611,6 @@ object Resolver {
     case sym: Symbol.StructSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.RestrictableEnumSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.CaseSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
-    case sym: Symbol.StructFieldSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.RestrictableCaseSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.TraitSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.SigSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
@@ -3620,6 +3619,7 @@ object Resolver {
     case sym: Symbol.EffSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.OpSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.ModuleSym => root.symbols(Name.mkUnlocatedNName(sym.ns.init))(sym.ns.last)
+    case sym: Symbol.StructFieldSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
     case sym: Symbol.RegionSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
     case sym: Symbol.VarSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
     case sym: Symbol.KindedTypeVarSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
