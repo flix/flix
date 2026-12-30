@@ -40,6 +40,16 @@ object Lexer {
     def isLetter(c: Char): Boolean =
       ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
 
+    /**
+      * Returns `true` if `c` is a lowercase Greek letter that is allowed in a name, i.e. `α` (U+03B1) to `ω` (U+03C9),
+      * except omicron `ο` (U+03BF).
+      *
+      * Omicron is never allowed, since it cannot be told from the letter `o`.
+      * No other Greek letter is allowed, e.g. no capital letter and no letter with an accent.
+      */
+    def isGreekLetter(c: Char): Boolean =
+      '\u03B1' <= c && c <= '\u03C9' && c != '\u03BF'
+
     /** Returns `true` if `c` is an ASCII digit. */
     def isDigit(c: Char): Boolean =
       '0' <= c && c <= '9'
@@ -59,14 +69,14 @@ object Lexer {
     /**
       * Returns `true` if `c` is allowed as the first char of a name (see [[isNameChar]]).
       *
-      * Every such char is either lowercase or uppercase.
+      * Every such char is either lowercase or uppercase. A Greek letter is lowercase.
       */
     def isFirstNameChar(c: Char): Boolean =
-      isLetter(c)
+      isLetter(c) || isGreekLetter(c)
 
     /** Returns `true` if `c` is allowed inside a name (see [[isFirstNameChar]]). */
     def isNameChar(c: Char): Boolean =
-      isLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
+      isLetter(c) || isGreekLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
 
     /**
       * Returns `true` if `c` is a math name (e.g. "⊆", "×" and "↦").
@@ -132,12 +142,12 @@ object Lexer {
       isLetter(c)
 
     /**
-      * Returns `true` if `c` is recognized by `[0-9a-zA-Z._]`.
+      * Returns `true` if `c` is recognized by `[0-9a-zA-Z._]` or is a Greek letter (see [[isGreekLetter]]).
       *
       * A run of such chars after a number is part of the (malformed) number.
       */
     def isNumberLikeChar(c: Char): Boolean =
-      isDigit(c) || isLetter(c) || c == '.' || c == '_'
+      isDigit(c) || isLetter(c) || isGreekLetter(c) || c == '.' || c == '_'
 
   }
 

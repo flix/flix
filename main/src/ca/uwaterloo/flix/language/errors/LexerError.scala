@@ -387,7 +387,8 @@ object LexerError {
     *
     * Explains the characters that are easy to enter by mistake and hard to tell from a valid character:
     * whitespace other than space, tab and newline (e.g. U+00A0 NO-BREAK SPACE), and the fullwidth forms
-    * of the ASCII characters (e.g. U+FF0B FULLWIDTH PLUS SIGN).
+    * of the ASCII characters (e.g. U+FF0B FULLWIDTH PLUS SIGN), and the Greek letters that are not allowed in
+    * names, i.e. omicron and the capital letters (e.g. U+03A9 GREEK CAPITAL LETTER OMEGA).
     */
   private def explain(cp: Int): Option[String] =
     if (Character.isWhitespace(cp) || Character.isSpaceChar(cp)) {
@@ -396,6 +397,10 @@ object LexerError {
       // The fullwidth forms U+FF01 to U+FF5E are the ASCII characters U+0021 to U+007E, in the same order.
       val ascii = (cp - 0xFEE0).toChar
       Some(s"The character is the fullwidth form of '$ascii'. Write '$ascii' instead.")
+    } else if (cp == 0x03BF) {
+      Some("Omicron is not allowed in names because it looks like the letter o.")
+    } else if (Character.UnicodeBlock.of(cp) == Character.UnicodeBlock.GREEK && Character.isUpperCase(cp)) {
+      Some("Only lowercase Greek letters can be used in names.")
     } else {
       None
     }
