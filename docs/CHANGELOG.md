@@ -1,5 +1,8 @@
 # Changelog
 
+Version 0.82.4:
+- Language: Reworked the rules for names, including math symbols and Greek letters (thanks Magnus!)
+
 Version 0.82.3:
 - Compiler: Improvements to parallel performance (thanks Magnus!)
 
