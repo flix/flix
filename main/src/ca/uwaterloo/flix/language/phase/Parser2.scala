@@ -890,6 +890,13 @@ object Parser2 {
   private val NAME_TAG: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_PREDICATE: Set[TokenKind] = Set(TokenKind.NameUppercase)
 
+  /**
+    * The kinds of names that end a qualified name.
+    *
+    * Such a name is never a qualifier. A dot after it is a method call, e.g. `x.length()` or `∆.length()`.
+    */
+  private val NAME_TAIL: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath)
+
   /** Consumes a token if kind is in `kinds` and wraps it in a [[TreeKind.Ident]]. */
   private def nameUnqualified(kinds: Set[TokenKind])(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
     val mark = open()
@@ -925,7 +932,7 @@ object Parser2 {
     *             consumed.
     * @param allowTrailingDot If this is `false`, a trailing `.` will result in a parser error.
     */
-  private def nameAllowQualified(kinds: Set[TokenKind], allowTrailingDot: Boolean = false, tail: Set[TokenKind] = NAME_LOWERCASE)(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
+  private def nameAllowQualified(kinds: Set[TokenKind], allowTrailingDot: Boolean = false, tail: Set[TokenKind] = NAME_TAIL)(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
     val mark = open()
 
     // Check if we are at a keyword and emit nice error if so.
@@ -2991,7 +2998,7 @@ object Parser2 {
       assert(at(TokenKind.KeywordDef))
       val mark = open()
       expect(TokenKind.KeywordDef)
-      nameUnqualified(NAME_LOWERCASE)
+      nameUnqualified(NAME_FUNCTION)
       Decl.parameters()
       expect(TokenKind.Equal)
       expression()
