@@ -395,7 +395,7 @@ mod TestReducible {
     @Test
     def sum06(): Unit \ Assert = match List.range(1, 101) {
         case x :: xs => assertEq(expected = 5050, Reducible.sum(Nel.Nel(x, xs)))
-        case _       => unreachable!()
+        case _       => bug!("unreachable")
     }
 
 
@@ -874,7 +874,7 @@ mod TestReducible {
     def toNel04(): Unit \ Assert =
         match List.range(0, 100) {
             case x :: xs => assertEq(expected = List.range(0, 100), Reducible.toNel(Nel.Nel(x, xs)) |> Nel.toList)
-            case _       => unreachable!()
+            case _       => bug!("unreachable")
         }
 
 

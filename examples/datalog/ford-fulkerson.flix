@@ -82,7 +82,7 @@ mod FordFulkerson {
             |> List.minimum;
         match optMin {
             case Some(u) => u
-            case None    => unreachable!() // This function is only called by `maxFlow` if an augmenting path was found
+            case None    => bug!("unreachable") // This function is only called by `maxFlow` if an augmenting path was found
         }
 
     ///

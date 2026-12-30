@@ -194,7 +194,7 @@ pub mod Fixpoint3.Phase.Hoisting {
     ///
     def relSymsOfStmt(stmt: RamStmt): List[RelSym] = match stmt {
         case RamStmt.Insert(op) => relSymsOfOp(op)
-        case _                  => unreachable!()
+        case _                  => bug!("unreachable")
     }
 
     ///
@@ -493,7 +493,7 @@ pub mod Fixpoint3.Phase.Hoisting {
             case Some(rep) => match rep {
                 case RamTerm.RowLoad(rv1, _, _, _) => Set#{rv1}
                 case RamTerm.Lit(_, _)             => Set#{}
-                case _                             => unreachable!()
+                case _                             => bug!("unreachable")
             }
         }
 
@@ -573,7 +573,7 @@ pub mod Fixpoint3.Phase.Hoisting {
         let termGround = isTermGround(termMap, equalitySets);
         match bexp {
             case BoolExp.Not(boolExp) => isBoolGround(termMap, equalitySets, boolExp)
-            case BoolExp.IsEmpty(_) => unreachable!()
+            case BoolExp.IsEmpty(_) => bug!("unreachable")
             case BoolExp.NotMemberOf(terms, _, _) => Vector.forAll(termGround, terms)
             case BoolExp.NotBot(t1, _, _) => termGround(t1)
             case BoolExp.Leq(_, rv, relSym) =>

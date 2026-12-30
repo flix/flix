@@ -26,7 +26,7 @@ mod Test.Handler.Gen.Enum {
             case Some(i) =>
                 Ref.put(Some(i + 1), r);
                 i
-            case None => unreachable!()
+            case None => bug!("unreachable")
         }
 
     def range(a: Int32, b: Int32): List[Option[Int32]] =

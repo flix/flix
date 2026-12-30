@@ -48,7 +48,7 @@ mod Test.Handler.Gen.String {
         case "x" => "y"
         case "y" => "z"
         case "z" => "a"
-        case _ => unreachable!()
+        case _ => bug!("unreachable")
     }
 
     def getAndInc(r: Ref[String, r]): String \ Read[r] + Write[r] =

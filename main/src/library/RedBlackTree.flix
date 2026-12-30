@@ -169,7 +169,7 @@ pub mod RedBlackTree {
                 case Comparison.EqualTo     => Node(c, a, k, v, b)
                 case Comparison.GreaterThan => balance(Node(c, a, k1, v1, loop(b)))
             }
-            case _ => unreachable!()
+            case _ => bug!("unreachable")
         };
         blacken(loop(t))
 
@@ -186,7 +186,7 @@ pub mod RedBlackTree {
                 case Comparison.EqualTo     => Node(c, a, k, f(k, v, v1), b)
                 case Comparison.GreaterThan => balance(Node(c, a, k1, v1, loop(b)))
             }
-            case _ => unreachable!()
+            case _ => bug!("unreachable")
         };
         blacken(loop(t))
 
@@ -206,7 +206,7 @@ pub mod RedBlackTree {
                 }
                 case Comparison.GreaterThan => balance(Node(c, a, k1, v1, loop(b)))
             }
-            case _ => unreachable!()
+            case _ => bug!("unreachable")
         };
         blacken(loop(t))
 
@@ -657,7 +657,7 @@ pub mod RedBlackTree {
             case Node(c, a, k1, v1, b) =>
                 let (k, v, child) = loop(a);
                 (k, v, rotate(Node(c, child, k1, v1, b)))
-            case _ => unreachable!()
+            case _ => bug!("unreachable")
         };
         loop(t)
 

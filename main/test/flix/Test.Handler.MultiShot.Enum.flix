@@ -14,7 +14,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -28,7 +28,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -43,7 +43,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -57,7 +57,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -71,7 +71,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -85,7 +85,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -97,7 +97,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -109,7 +109,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -121,7 +121,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -133,7 +133,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)
@@ -145,7 +145,7 @@ mod Test.Handler.MultiShot.Enum {
         } with handler AskTell {
             def askTell(x, k) = match (k(Some(x)), k(Some(x))) {
                 case (Some(x1), Some(x2)) => Some(x1 + x2)
-                case _ => unreachable!()
+                case _ => bug!("unreachable")
             }
         };
         assertEq(expected = Some(84), result)

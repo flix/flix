@@ -128,7 +128,7 @@ mod Test.Handler.MultiShot.Char {
     def next(c: Char): Char = match c {
         case 'a' => 'b'
         case 'b' => 'a'
-        case _   => unreachable!()
+        case _   => bug!("unreachable")
     }
 
 }

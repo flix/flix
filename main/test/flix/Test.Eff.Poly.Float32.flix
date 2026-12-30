@@ -165,10 +165,10 @@ mod Test.Eff.Poly.Float32 {
     @Test
     def testMultipleEffects(): Unit \ Assert =
         let result = run useBoth(42.0f32, "before") with handler AskTell {
-            def askTell(x, k) = if (x == 42.0f32) k(43.0f32) else unreachable!()
+            def askTell(x, k) = if (x == 42.0f32) k(43.0f32) else bug!("unreachable")
         } with handler State {
             def get(k) = k("after")
-            def put(x, k) = if (x == "before") k(()) else unreachable!()
+            def put(x, k) = if (x == "before") k(()) else bug!("unreachable")
         };
         assertEq(expected = (43.0f32, "after"), result)
 

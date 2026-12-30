@@ -70,7 +70,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
     ///
     def lookup(rc: Region[r], idb: ProvIDB, searchAndVals: Vector[(Int32, Boxed)], arity: Int32, lookupStruct: ProvLookupStruct[r], pred: PredSym): Option[List[(Vector[Boxed], Int64, Int32)]] \ { Read[r], Write[r], IO } =
         match Map.get(makeFakeRelSym(pred), idb) {
-            case None => unreachable!() // No facts for `pred`.
+            case None => bug!("unreachable") // No facts for `pred`.
             case Some(fullTree) =>
                 // We are dealing with `Vector[Boxed]` so we cannot use build ordering of `BPlusTree.emptyWithSearch`.
                 // Instead we must manually reorder them to match the `search`.
@@ -411,7 +411,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
                 t -> match t {
                     case BodyTerm.Var(v)     => getVal(v, varSymToVal)
                     case BodyTerm.Lit(value) => value
-                    case BodyTerm.Wild       => unreachable!()
+                    case BodyTerm.Wild       => bug!("unreachable")
                 }
             )
 
@@ -484,7 +484,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
                     case BodyPredicate.Guard3(f, v1, v2, v3)         => f(getVal(v1, varSymToVal), getVal(v2, varSymToVal), getVal(v3, varSymToVal))
                     case BodyPredicate.Guard4(f, v1, v2, v3, v4)     => f(getVal(v1, varSymToVal), getVal(v2, varSymToVal), getVal(v3, varSymToVal), getVal(v4, varSymToVal))
                     case BodyPredicate.Guard5(f, v1, v2, v3, v4, v5) => f(getVal(v1, varSymToVal), getVal(v2, varSymToVal), getVal(v3, varSymToVal), getVal(v4, varSymToVal), getVal(v5, varSymToVal))
-                    case _                                           => unreachable!()
+                    case _                                           => bug!("unreachable")
                 }
             )
     }
@@ -501,7 +501,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
                     case (HeadTerm.App3(f, v1, v2, v3))         => value == f(getVal(v1, varSymToVal), getVal(v2, varSymToVal), getVal(v3, varSymToVal))
                     case (HeadTerm.App4(f, v1, v2, v3, v4))     => value == f(getVal(v1, varSymToVal), getVal(v2, varSymToVal), getVal(v3, varSymToVal), getVal(v4, varSymToVal))
                     case (HeadTerm.App5(f, v1, v2, v3, v4, v5)) => value == f(getVal(v1, varSymToVal), getVal(v2, varSymToVal), getVal(v3, varSymToVal), getVal(v4, varSymToVal), getVal(v5, varSymToVal))
-                    case _                                      => unreachable!()
+                    case _                                      => bug!("unreachable")
                 }
             )
     }

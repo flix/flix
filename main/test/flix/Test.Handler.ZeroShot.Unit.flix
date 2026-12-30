@@ -19,7 +19,7 @@ mod Test.Handler.ZeroShot.Unit {
     @Test
     def testLinear02(): Unit \ Assert =
         def f1() = Exc.raise();
-        def f2() = { f1(); unreachable!() };
+        def f2() = { f1(); bug!("unreachable") };
         let result = run {
             f2()
         } with handler Exc {
@@ -30,8 +30,8 @@ mod Test.Handler.ZeroShot.Unit {
     @Test
     def testLinear03(): Unit \ Assert =
         def f1() = Exc.raise();
-        def f2() = { f1(); unreachable!() };
-        def f3() = { f2(); unreachable!() };
+        def f2() = { f1(); bug!("unreachable") };
+        def f3() = { f2(); bug!("unreachable") };
         let result = run {
             f3()
         } with handler Exc {
@@ -42,7 +42,7 @@ mod Test.Handler.ZeroShot.Unit {
     @Test
     def testRecursiveLetRec01(): Unit \ Assert =
         def f() = Exc.raise();
-        def r(x) = if (x == 0) f() else { r(x - 1); unreachable!() } ;
+        def r(x) = if (x == 0) f() else { r(x - 1); bug!("unreachable") } ;
         let result = run {
             r(0)
         } with handler Exc {
@@ -53,7 +53,7 @@ mod Test.Handler.ZeroShot.Unit {
     @Test
     def testRecursiveLetRec02(): Unit \ Assert =
         def f() = Exc.raise();
-        def r(x) = if (x == 0) f() else { r(x - 1); unreachable!() } ;
+        def r(x) = if (x == 0) f() else { r(x - 1); bug!("unreachable") } ;
         let result = run {
             r(1)
         } with handler Exc {
@@ -64,7 +64,7 @@ mod Test.Handler.ZeroShot.Unit {
     @Test
     def testRecursiveLetRec03(): Unit \ Assert =
         def f() = Exc.raise();
-        def r(x) = if (x == 0) f() else { r(x - 1); unreachable!() } ;
+        def r(x) = if (x == 0) f() else { r(x - 1); bug!("unreachable") } ;
         let result = run {
             r(10)
         } with handler Exc {
@@ -119,12 +119,12 @@ mod Test.Handler.ZeroShot.Unit {
 
     def f(): Unit \ Exc =
          Exc.raise();
-         unreachable!()
+         bug!("unreachable")
 
     def mutual1(x: Int32): Unit \ Exc =
-        if (x == 0) f() else { mutual2(x - 1); unreachable!() }
+        if (x == 0) f() else { mutual2(x - 1); bug!("unreachable") }
 
     def mutual2(x: Int32): Unit \ Exc =
-        if (x == 0) f() else { mutual1(x - 1); unreachable!() }
+        if (x == 0) f() else { mutual1(x - 1); bug!("unreachable") }
 
 }

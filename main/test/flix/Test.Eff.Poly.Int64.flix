@@ -165,10 +165,10 @@ mod Test.Eff.Poly.Int64 {
     @Test
     def testMultipleEffects(): Unit \ Assert =
         let result = run useBoth(42i64, "before") with handler AskTell {
-            def askTell(x, k) = if (x == 42i64) k(43i64) else unreachable!()
+            def askTell(x, k) = if (x == 42i64) k(43i64) else bug!("unreachable")
         } with handler State {
             def get(k) = k("after")
-            def put(x, k) = if (x == "before") k(()) else unreachable!()
+            def put(x, k) = if (x == "before") k(()) else bug!("unreachable")
         };
         assertEq(expected = (43i64, "after"), result)
 

@@ -165,10 +165,10 @@ mod Test.Eff.Poly.Enum {
     @Test
     def testMultipleEffects(): Unit \ Assert =
         let result = run useBoth(Some(42), "before") with handler AskTell {
-            def askTell(x, k) = if (x == Some(42)) k(Some(43)) else unreachable!()
+            def askTell(x, k) = if (x == Some(42)) k(Some(43)) else bug!("unreachable")
         } with handler State {
             def get(k) = k("after")
-            def put(x, k) = if (x == "before") k(()) else unreachable!()
+            def put(x, k) = if (x == "before") k(()) else bug!("unreachable")
         };
         assertEq(expected = (Some(43), "after"), result)
 

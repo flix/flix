@@ -27,7 +27,7 @@ mod Test.Handler.ZeroShot.AtomicInteger {
     @Test
     def testLinear02(): Unit \ Assert =
         def f1() = Exc.raise();
-        def f2() = { discard f1(); unreachable!() };
+        def f2() = { discard f1(); bug!("unreachable") };
         let result = run {
             f2()
         } with handler Exc {
@@ -38,8 +38,8 @@ mod Test.Handler.ZeroShot.AtomicInteger {
     @Test
     def testLinear03(): Unit \ Assert =
         def f1() = Exc.raise();
-        def f2() = { discard f1(); unreachable!() };
-        def f3() = { discard f2(); unreachable!() };
+        def f2() = { discard f1(); bug!("unreachable") };
+        def f3() = { discard f2(); bug!("unreachable") };
         let result = run {
             f3()
         } with handler Exc {
@@ -50,7 +50,7 @@ mod Test.Handler.ZeroShot.AtomicInteger {
     @Test
     def testRecursiveLetRec01(): Unit \ Assert =
         def f() = Exc.raise();
-        def r(x) = if (x == 0) f() else { discard r(x - 1); unreachable!() } ;
+        def r(x) = if (x == 0) f() else { discard r(x - 1); bug!("unreachable") } ;
         let result = run {
             r(0)
         } with handler Exc {
@@ -61,7 +61,7 @@ mod Test.Handler.ZeroShot.AtomicInteger {
     @Test
     def testRecursiveLetRec02(): Unit \ Assert =
         def f() = Exc.raise();
-        def r(x) = if (x == 0) f() else { discard r(x - 1); unreachable!() } ;
+        def r(x) = if (x == 0) f() else { discard r(x - 1); bug!("unreachable") } ;
         let result = run {
             r(1)
         } with handler Exc {
@@ -72,7 +72,7 @@ mod Test.Handler.ZeroShot.AtomicInteger {
     @Test
     def testRecursiveLetRec03(): Unit \ Assert =
         def f() = Exc.raise();
-        def r(x) = if (x == 0) f() else { discard r(x - 1); unreachable!() } ;
+        def r(x) = if (x == 0) f() else { discard r(x - 1); bug!("unreachable") } ;
         let result = run {
             r(10)
         } with handler Exc {
@@ -136,12 +136,12 @@ mod Test.Handler.ZeroShot.AtomicInteger {
 
     def f(): AtomicInteger \ Exc =
          discard Exc.raise();
-         unreachable!()
+         bug!("unreachable")
 
     def mutual1(x: Int32): AtomicInteger \ Exc =
-        if (x == 0) f() else { discard mutual2(x - 1); unreachable!() }
+        if (x == 0) f() else { discard mutual2(x - 1); bug!("unreachable") }
 
     def mutual2(x: Int32): AtomicInteger \ Exc =
-        if (x == 0) f() else { discard mutual1(x - 1); unreachable!() }
+        if (x == 0) f() else { discard mutual1(x - 1); bug!("unreachable") }
 
 }

@@ -165,10 +165,10 @@ mod Test.Eff.Poly.String {
     @Test
     def testMultipleEffects(): Unit \ Assert =
         let result = run useBoth("hello", 42) with handler AskTell {
-            def askTell(x, k) = if (x == "hello") k("world") else unreachable!()
+            def askTell(x, k) = if (x == "hello") k("world") else bug!("unreachable")
         } with handler State {
             def get(k) = k(43)
-            def put(x, k) = if (x == 42) k(()) else unreachable!()
+            def put(x, k) = if (x == 42) k(()) else bug!("unreachable")
         };
         assertEq(expected = ("world", 43), result)
 

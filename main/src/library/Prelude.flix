@@ -151,15 +151,6 @@ pub def bug!(m: String): a = unsafe IO {
 }
 
 ///
-/// Asserts that this expression is unreachable. Crashes if not.
-///
-@Inline
-pub def unreachable!(): a = unsafe IO {
-    System.err.println("BUG: Reached unreachable expression.");
-    throw new RuntimeException("Reached unreachable expression.")
-}
-
-///
 /// Throws an `IndexOutOfBoundsException` with the given message `m`.
 ///
 pub def indexOutOfBounds!(m: String): a = unsafe IO {
