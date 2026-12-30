@@ -462,6 +462,13 @@ class TestLexer extends AnyFunSuite with TestUtils {
     expectError[LexerError.UnexpectedChar](result)
   }
 
+  test("LexerError.UnexpectedChar.14") {
+    // U+FEFF, a byte order mark: it is skipped at the start of a source and nowhere else.
+    val input = "def f(): Int32 = 1 \uFEFF + 2"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
   test("LexerError.UnterminatedBlockComment.01") {
     val input =
       s"""
@@ -900,6 +907,19 @@ class TestLexer extends AnyFunSuite with TestUtils {
   test("NameMath.07") {
     // U+21D0 LEFTWARDS DOUBLE ARROW, in the Arrows block.
     assertResult(List(TokenKind.NameMath))(kindsOf("\u21D0"))
+  }
+
+  test("ByteOrderMark.01") {
+    // A byte order mark at the start of a source is skipped. It is not part of the first token and has no column.
+    val tokens = tokensOf("\uFEFFdef")
+    assertResult(List(TokenKind.KeywordDef))(tokens.map(_.kind))
+    assertResult(List("def"))(tokens.map(_.text))
+    assertResult(List(1))(tokens.map(_.start.colOneIndexed.toInt))
+  }
+
+  test("ByteOrderMark.02") {
+    // A source that is only a byte order mark has no tokens.
+    assertResult(Nil)(kindsOf("\uFEFF"))
   }
 
   test("ReservedSymbol.01") {
