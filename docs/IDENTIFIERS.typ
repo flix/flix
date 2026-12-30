@@ -187,8 +187,9 @@ To call a module-qualified symbol infix, wrap it in backticks:
 a `Lattice.⊔` b
 ```
 
-#rulebox(5, [Precedence])[All symbols share a single precedence level that binds tighter than `*`
-  and `+`. When an expression combines multiple symbols, parentheses are required to group them.]
+#rulebox(5, [Precedence])[All bare symbols share a single precedence level that binds tighter
+  than `*` and `+` (backtick-quoted infix calls bind looser). When an expression combines multiple
+  symbols, parentheses are required to group them.]
 
 For example, `⊔` binds tighter than `+`, while chaining `⊕` requires parentheses:
 
@@ -231,11 +232,10 @@ mod Vec {
 }
 ```
 
-`Main.flix` imports three of these symbols at the top of the file and imports `⋅` locally inside
-`main`.
+`Main.flix` imports symbols from `Vec` and uses them alongside Greek letter names.
 
 ```flix
-use Vec.{⊕, ⊙, ⟂}
+use Vec.{⊕, ⊙}
 
 def ∘(f: β -> γ, g: α -> β): α -> γ = x -> f(g(x))
 
@@ -248,14 +248,4 @@ def rotate(ω: Vec2, v: Vec2): Vec2 =
 
 def lerp(τ: Float64, u: Vec2, v: Vec2): Vec2 =
     ((1.0 - τ) ⊙ u) ⊕ (τ ⊙ v)
-
-def main(): Unit \ IO =
-    use Vec.⋅;
-    let dθ = (0.0, 1.0);
-    let ∆ = fromPolar({ρ = 1.0, ω = (1.0, 0.0)});
-    let quarter = λ -> rotate(dθ, λ);
-    let half = quarter ∘ quarter;
-    println(quarter(∆) ⟂ ∆);                // true
-    println(∆ ⋅ half(∆));                   // -1.0
-    println(lerp(0.25, ∆, (0.0, 4.0)))      // (0.75, 1.0)
 ```
