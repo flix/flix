@@ -222,6 +222,36 @@ def +++(xs: List[a], ys: List[a]): List[a] = List.append(xs, ys)
 def >>=(o: Option[a], f: a -> Option[b]): Option[b] = Option.flatMap(f, o)
 ```
 
+= Summary
+
+In Flix, you can tell how a name works just by looking at its characters—there are no `infix` or
+precedence declarations. The table below summarizes the three kinds of identifiers:
+
+#table(
+  columns: (auto, 1.35fr, 1.1fr, 0.95fr),
+  inset: (x: 6pt, y: 5pt),
+  stroke: (x: none, y: 0.5pt + luma(210)),
+  fill: (_, y) => if y == 0 { neutral },
+  align: left,
+  table.header([], [*Letter names*], [*Math symbols*], [*ASCII operators*]),
+  [*Characters*],
+    [ASCII letters, lowercase Greek; then digits, `_`, `!`, `$`],
+    [Unicode math operators and arrows, except `→`, `⇒`, `←`],
+    [`+ - * < > = ! & | ^ $`],
+  [*Tokenization*],
+    [Longest run],
+    [One character, one token],
+    [Longest run, minus built-ins],
+  [*May name*],
+    [By case of first letter: uppercase for types, modules, tags, effects, predicates; lowercase for functions, variables, parameters, type variables, labels],
+    [Functions, local variables, parameters],
+    [Functions],
+  [*As operator*],
+    [Only in backticks],
+    [Infix by position],
+    [Infix by position],
+)
+
 = A worked example
 
 `Vec.flix` defines a module for two-dimensional vectors using symbolic names for its operations.
