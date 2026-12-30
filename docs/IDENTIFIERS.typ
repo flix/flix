@@ -203,21 +203,7 @@ For example, `⊔` binds tighter than `+`, while chaining `⊕` requires parenth
   used as names, and they are not aliases for `->`, `=>`, and `<-`.]
 
 This rule separates language syntax from operators. Because `->`, `=>`, and `<-` are part of Flix's
-syntax, allowing `→`, `⇒`, or `←` as user-defined names could mask typos. By contrast, symbols that
-resemble built-in operators—such as `≤`, `≠`, and `¬`—are ordinary symbolic names and can be
-defined freely.
-
-```flix
-def ≤(x: Int32, y: Int32): Bool = x <= y
-
-def ≠(x: a, y: a): Bool with Eq[a] = x != y
-
-def ¬(x: Bool): Bool = not x
-
-def check(): Bool = ¬(1 ≠ 2) or 1 ≤ 2
-```
-
-#pagebreak()
+syntax, allowing `→`, `⇒`, or `←` as user-defined names could mask typos.
 
 = A worked example
 
