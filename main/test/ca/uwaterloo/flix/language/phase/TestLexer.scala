@@ -2,9 +2,10 @@ package ca.uwaterloo.flix.language.phase
 
 import ca.uwaterloo.flix.TestUtils
 import ca.uwaterloo.flix.api.CompilerConstants
-import ca.uwaterloo.flix.language.ast.{Token, TokenKind}
+import ca.uwaterloo.flix.language.ast.{Name, Token, TokenKind}
 import ca.uwaterloo.flix.language.ast.shared.{Origin, SecurityContext, Source, SourceName}
 import ca.uwaterloo.flix.language.errors.LexerError
+import ca.uwaterloo.flix.language.phase.Lexer.CharClass
 import ca.uwaterloo.flix.util.Options
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -798,6 +799,11 @@ class TestLexer extends AnyFunSuite with TestUtils {
   test("NameMath.02") {
     // U+22FF, the last math name char.
     assertResult(List(TokenKind.NameMath))(kindsOf("\u22FF"))
+  }
+
+  test("StructFieldPrefix.01") {
+    // A struct field is declared under a prefixed name. No name in a program may start with the prefix.
+    assert(Name.StructFieldPrefix.forall(c => !CharClass.isNameChar(c) && !CharClass.isMathNameChar(c) && !CharClass.isUserOp(c)))
   }
 
   /** Returns the kinds of the tokens of `s`, without the final [[TokenKind.Eof]]. */
