@@ -133,7 +133,7 @@ variables:
 Greek letters, ASCII letters, and digits can be mixed freely within a name:
 
 ```flix
-def step(dθ: Int32, θ1: Int32): Int32 = dθ + θ1
+def rotate(θ0: Float64, dθ: Float64): Float64 = θ0 + dθ
 ```
 
 = Symbolic names
