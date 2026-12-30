@@ -69,72 +69,32 @@ object Lexer {
       isLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
 
     /**
-      * Returns `true` if `c` is a math name (e.g. "⊆", "×" and "↦"), see [[MathNameRanges]].
+      * Returns `true` if `c` is a math name (e.g. "⊆", "×" and "↦").
       *
       * A math name is exactly one such char, optionally after a `_`.
+      *
+      * The math names are the chars of the math and arrow blocks of Unicode, and four chars of Latin-1,
+      * except the reserved symbols (see [[isReservedSymbol]]) and the brackets (see [[isMathBracket]]).
       */
-    def isMathNameChar(c: Char): Boolean =
-      c >= 0x80 && (MathNameBits(c >> 6) & (1L << (c & 63))) != 0
+    def isMathNameChar(c: Char): Boolean = {
+      val isInBlock = c == '\u00AC' || c == '\u00B1' || c == '\u00D7' || c == '\u00F7' || // ¬ ± × ÷
+        (0x2190 <= c && c <= 0x22FF) || // Arrows, Mathematical Operators
+        (0x27C0 <= c && c <= 0x27FF) || // Miscellaneous Mathematical Symbols-A, Supplemental Arrows-A
+        (0x2900 <= c && c <= 0x2AFF) // Supplemental Arrows-B, Miscellaneous Mathematical Symbols-B, Supplemental Mathematical Operators
+      isInBlock && !isReservedSymbol(c) && !isMathBracket(c)
+    }
 
     /**
-      * The math names, as inclusive ranges: `first, last, first, last, ...`.
+      * Returns `true` if `c` is a bracket that lies in one of the math blocks (e.g. "⟦" and "⟩").
       *
-      * A char is a math name if it is not ASCII, is not a reserved symbol (see [[isReservedSymbol]]), and
-      *   - lies in the Arrows block (U+2190 to U+21FF), or
-      *   - lies in the Mathematical Operators block (U+2200 to U+22FF), or
-      *   - is a math symbol (general category Sm) that is its own NFKC normalization.
-      *
-      * The last condition leaves out the copies of other chars (e.g. U+FF0B FULLWIDTH PLUS SIGN).
-      *
-      * The table is computed from Unicode 17.0 and is pinned here: the names of a program must not
-      * depend on the version of Unicode that the JVM running the compiler has. `TestLexer` checks
-      * that the table agrees with the rule.
+      * A bracket is not a math name.
       */
-    private val MathNameRanges: Array[Int] = Array(
-      0x00AC, 0x00AC, // NOT SIGN
-      0x00B1, 0x00B1, // PLUS-MINUS SIGN
-      0x00D7, 0x00D7, // MULTIPLICATION SIGN
-      0x00F7, 0x00F7, // DIVISION SIGN
-      0x03F6, 0x03F6, // GREEK REVERSED LUNATE EPSILON SYMBOL
-      0x0606, 0x0608, // ARABIC-INDIC CUBE ROOT .. ARABIC RAY
-      0x2044, 0x2044, // FRACTION SLASH
-      0x2052, 0x2052, // COMMERCIAL MINUS SIGN
-      0x2118, 0x2118, // SCRIPT CAPITAL P
-      0x2141, 0x2144, // TURNED SANS-SERIF CAPITAL G .. TURNED SANS-SERIF CAPITAL Y
-      0x214B, 0x214B, // TURNED AMPERSAND
-      0x2191, 0x2191, // UPWARDS ARROW
-      0x2193, 0x21D1, // DOWNWARDS ARROW .. UPWARDS DOUBLE ARROW
-      0x21D3, 0x22FF, // DOWNWARDS DOUBLE ARROW .. Z NOTATION BAG MEMBERSHIP
-      0x2320, 0x2321, // TOP HALF INTEGRAL .. BOTTOM HALF INTEGRAL
-      0x237C, 0x237C, // RIGHT ANGLE WITH DOWNWARDS ZIGZAG ARROW
-      0x239B, 0x23B3, // LEFT PARENTHESIS UPPER HOOK .. SUMMATION BOTTOM
-      0x23DC, 0x23E1, // TOP PARENTHESIS .. BOTTOM TORTOISE SHELL BRACKET
-      0x25B7, 0x25B7, // WHITE RIGHT-POINTING TRIANGLE
-      0x25C1, 0x25C1, // WHITE LEFT-POINTING TRIANGLE
-      0x25F8, 0x25FF, // UPPER LEFT TRIANGLE .. LOWER RIGHT TRIANGLE
-      0x266F, 0x266F, // MUSIC SHARP SIGN
-      0x27C0, 0x27C4, // THREE DIMENSIONAL ANGLE .. OPEN SUPERSET
-      0x27C7, 0x27E5, // OR WITH DOT INSIDE .. WHITE SQUARE WITH RIGHTWARDS TICK
-      0x27F0, 0x27FF, // UPWARDS QUADRUPLE ARROW .. LONG RIGHTWARDS SQUIGGLE ARROW
-      0x2900, 0x2982, // RIGHTWARDS TWO-HEADED ARROW WITH VERTICAL STROKE .. Z NOTATION TYPE COLON
-      0x2999, 0x29D7, // DOTTED FENCE .. BLACK HOURGLASS
-      0x29DC, 0x29FB, // INCOMPLETE INFINITY .. TRIPLE PLUS
-      0x29FE, 0x2A0B, // TINY .. SUMMATION WITH INTEGRAL
-      0x2A0D, 0x2A73, // FINITE PART INTEGRAL .. EQUALS SIGN ABOVE TILDE OPERATOR
-      0x2A77, 0x2ADB, // EQUALS SIGN WITH TWO DOTS ABOVE AND TWO DOTS BELOW .. TRANSVERSAL INTERSECTION
-      0x2ADD, 0x2AFF, // NONFORKING .. N-ARY WHITE VERTICAL BAR
-      0x2B30, 0x2B44, // LEFT ARROW WITH SMALL CIRCLE .. RIGHTWARDS ARROW THROUGH SUPERSET
-      0x2B47, 0x2B4C, // REVERSE TILDE OPERATOR ABOVE RIGHTWARDS ARROW .. RIGHTWARDS ARROW ABOVE REVERSE TILDE OPERATOR
-    )
-
-    /** A bit for every char: the bit of `c` is set if `c` is a math name. */
-    private val MathNameBits: Array[Long] = {
-      val bits = new Array[Long](0x10000 / 64)
-      for (i <- MathNameRanges.indices by 2; c <- MathNameRanges(i) to MathNameRanges(i + 1)) {
-        bits(c >> 6) |= 1L << (c & 63)
-      }
-      bits
-    }
+    def isMathBracket(c: Char): Boolean =
+      (0x27C5 <= c && c <= 0x27C6) || // ⟅ ⟆
+        (0x27E6 <= c && c <= 0x27EF) || // ⟦ ⟧ ⟨ ⟩ ⟪ ⟫ ⟬ ⟭ ⟮ ⟯
+        (0x2983 <= c && c <= 0x2998) || // ⦃ ⦄ ... ⦗ ⦘
+        (0x29D8 <= c && c <= 0x29DB) || // ⧘ ⧙ ⧚ ⧛
+        (0x29FC <= c && c <= 0x29FD) // ⧼ ⧽
 
     /**
       * Returns `true` if `c` is a reserved symbol: `←` (U+2190), `→` (U+2192) or `⇒` (U+21D2).

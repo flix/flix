@@ -7,7 +7,6 @@ import ca.uwaterloo.flix.language.ast.shared.{Origin, SecurityContext, Source, S
 import ca.uwaterloo.flix.language.errors.LexerError
 import ca.uwaterloo.flix.language.phase.Lexer.CharClass
 import ca.uwaterloo.flix.util.Options
-import java.text.Normalizer
 import org.scalatest.funsuite.AnyFunSuite
 
 class TestLexer extends AnyFunSuite with TestUtils {
@@ -373,7 +372,7 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("LexerError.UnexpectedChar.02") {
-    // U+27E6, a bracket: it is not a math symbol.
+    // U+27E6, a bracket in a math block: it is not a math name.
     val input = "\u27E6"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
@@ -387,7 +386,7 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("LexerError.UnexpectedChar.04") {
-    // U+2300, just above the Mathematical Operators block: it is a symbol, but not a math symbol.
+    // U+2300, just above the Mathematical Operators block: it is in no math block.
     val input = "\u2300"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
@@ -859,28 +858,13 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("NameMath.06") {
-    // U+00D7 MULTIPLICATION SIGN, a math symbol outside the Mathematical Operators block.
+    // U+00D7 MULTIPLICATION SIGN, one of the four math names in Latin-1.
     assertResult(List(TokenKind.NameMath))(kindsOf("\u00D7"))
   }
 
   test("NameMath.07") {
-    // U+21D0 LEFTWARDS DOUBLE ARROW, which is in the Arrows block but is not a math symbol.
+    // U+21D0 LEFTWARDS DOUBLE ARROW, in the Arrows block.
     assertResult(List(TokenKind.NameMath))(kindsOf("\u21D0"))
-  }
-
-  test("NameMath.Table.01") {
-    // The table of math names is pinned. It must agree with its rule on the chars that this JVM knows.
-    def isMathNameByRule(c: Int): Boolean = {
-      val isArrow = 0x2190 <= c && c <= 0x21FF
-      val isMathOperator = 0x2200 <= c && c <= 0x22FF
-      val s = c.toChar.toString
-      val isStableMathSymbol = Character.getType(c) == Character.MATH_SYMBOL && Normalizer.normalize(s, Normalizer.Form.NFKC) == s
-      c >= 0x80 && !CharClass.isReservedSymbol(c.toChar) && (isArrow || isMathOperator || isStableMathSymbol)
-    }
-
-    val known = (0 until 0x10000).filter(c => Character.getType(c) != Character.UNASSIGNED)
-    val differences = known.filter(c => CharClass.isMathNameChar(c.toChar) != isMathNameByRule(c)).map(c => f"U+$c%04X")
-    assertResult(Nil)(differences.toList)
   }
 
   test("ReservedSymbol.01") {
