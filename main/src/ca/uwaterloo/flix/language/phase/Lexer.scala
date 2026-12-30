@@ -370,6 +370,10 @@ object Lexer {
   /** Lexes a single source (file) into its tokens and its semantic tokens. */
   def lex(src: Source): (SourceTokens, List[LexerError]) = {
     implicit val s: State = new State(src)
+
+    // Skip a byte order mark at the start of the source. Some editors write one. Anywhere else it is an error.
+    s.sc.advanceIfByteOrderMark()
+
     while (!eof()) {
       s.sc.advanceWhile(CharClass.isWhitespace)
       if (!eof()) {
