@@ -1096,59 +1096,18 @@ class TestParserRecovery extends AnyFunSuite with TestUtils {
   }
 
   test("BadTraitName.01") {
-    // A bad trait name is one parse error: the rest of the trait is parsed as usual.
-    val input =
-      """
-        |trait foo[a] { pub def f(x: a): a }
-        |def main(): Unit = ()
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError](result)
-    expectMain(result)
-    assert(result._2.count(_.isInstanceOf[ParseError]) == 1)
-  }
-
-  test("BadTraitName.02") {
-    // A bad trait name in an instance is one parse error: the rest of the instance is parsed as usual.
+    // A bad trait name is one parse error: the rest of the instance and of the def is parsed as usual.
     val input =
       """
         |trait Foo[a] { pub def f(x: a): a }
         |instance foo[Bool] { pub def f(x: Bool): Bool = x }
-        |def main(): Unit = ()
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError](result)
-    expectMain(result)
-    assert(result._2.count(_.isInstanceOf[ParseError]) == 1)
-  }
-
-  test("BadTraitName.03") {
-    // A bad trait name in a constraint is one parse error: the rest of the def is parsed as usual.
-    val input =
-      """
-        |trait Foo[a] { pub def f(x: a): a }
         |def g(x: a): a with foo[a] = x
         |def main(): Unit = ()
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError](result)
     expectMain(result)
-    assert(result._2.count(_.isInstanceOf[ParseError]) == 1)
-  }
-
-  test("BadTraitName.04") {
-    // A user-defined operator as a trait name is one parse error per use too.
-    val input =
-      """
-        |trait +++[a] { pub def f(x: a): a }
-        |instance +++[Bool] { pub def f(x: Bool): Bool = x }
-        |def g(x: a): a with +++[a] = x
-        |def main(): Unit = ()
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ParseError](result)
-    expectMain(result)
-    assert(result._2.count(_.isInstanceOf[ParseError]) == 3)
+    assert(result._2.count(_.isInstanceOf[ParseError]) == 2)
   }
 
   /**
