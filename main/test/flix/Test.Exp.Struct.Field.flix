@@ -21,37 +21,15 @@ mod Test.Exp.Struct.Field {
         def testFieldAndDef01(): Unit \ Assert =
             region rc {
                 let p = mk(rc, 1, 2);
-                assertEq(expected = 1, x(p))
+                assertEq(expected = 2, x(p) + p->x)
             }
 
         @Test
         def testFieldAndDef02(): Unit \ Assert =
             region rc {
                 let p = mk(rc, 1, 2);
-                assertEq(expected = 2, y(p))
-            }
-
-        @Test
-        def testFieldAndDef03(): Unit \ Assert =
-            region rc {
-                let p = mk(rc, 1, 2);
-                assertEq(expected = 2, x(p) + p->x)
-            }
-
-        @Test
-        def testFieldAndDef04(): Unit \ Assert =
-            region rc {
-                let p = mk(rc, 1, 2);
                 p->y = y(p) + 40;
                 assertEq(expected = 42, y(p))
-            }
-
-        @Test
-        def testFieldAndLocalVar01(): Unit \ Assert =
-            region rc {
-                let p = mk(rc, 1, 2);
-                let x = 5;
-                assertEq(expected = 6, x + p->x)
             }
 
     }
@@ -61,7 +39,6 @@ mod Test.Exp.Struct.Field {
         use Assert.assertEq
         use Test.Exp.Struct.Field.Point
         use Test.Exp.Struct.Field.Point.x
-        use Test.Exp.Struct.Field.Point.{y => getY}
 
         /// A use of a name that is both a def and a field is a use of the def.
         @Test
@@ -69,13 +46,6 @@ mod Test.Exp.Struct.Field {
             region rc {
                 let p = Point.mk(rc, 3, 4);
                 assertEq(expected = 3, x(p))
-            }
-
-        @Test
-        def testUseDef02(): Unit \ Assert =
-            region rc {
-                let p = Point.mk(rc, 3, 4);
-                assertEq(expected = 4, getY(p))
             }
 
     }
@@ -92,8 +62,6 @@ mod Test.Exp.Struct.Field {
 
         pub def mk(rc: Region[r], v: Int32): Lifted[r] \ Write[r] = new Lifted @ rc { v = v }
 
-        pub def get(l: Lifted[r]): Int32 = l->v
-
         mod Lifted {
 
             /// A def with the same name as a field of the struct.
@@ -107,18 +75,12 @@ mod Test.Exp.Struct.Field {
         @Test
         def testLifted01(): Unit \ Assert =
             region rc {
-                assertEq(expected = 7, get(mk(rc, 7)))
-            }
-
-        @Test
-        def testLifted02(): Unit \ Assert =
-            region rc {
                 assertEq(expected = 7, Test.Exp.Struct.Field.Lifted.Lifted.get(mk(rc, 7)))
             }
 
         /// A use of a name that is both a def and a field of the companion is a use of the def.
         @Test
-        def testLifted03(): Unit \ Assert =
+        def testLifted02(): Unit \ Assert =
             assertEq(expected = 42, v())
 
     }

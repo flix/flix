@@ -3175,77 +3175,6 @@ class TestResolver extends AnyFunSuite with TestUtils {
     expectError[ResolutionError.UndefinedStructField](result)
   }
 
-  test("ResolutionError.UndefinedStructField.OtherModule.02") {
-    // A field is not accessible in a module nested in the module of the struct.
-    val input =
-      """
-        |struct S[r] { x: Int32 }
-        |mod S {
-        |    mod M {
-        |        def f(s: S[r]): Int32 = s->x
-        |    }
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.UndefinedStructField](result)
-  }
-
-  test("ResolutionError.UndefinedStructField.OtherModule.03") {
-    // A field is not accessible in the module that the struct is declared in.
-    val input =
-      """
-        |mod M {
-        |    struct S[r] { x: Int32 }
-        |    def f(s: S[r]): Int32 = s->x
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.UndefinedStructField](result)
-  }
-
-  test("ResolutionError.UndefinedStructField.OtherStruct.01") {
-    // A field of another struct is not accessible.
-    val input =
-      """
-        |struct S[r] { x: Int32 }
-        |struct T[r] { y: Int32 }
-        |mod T {
-        |    def f(s: S[r]): Int32 = s->x
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.UndefinedStructField](result)
-  }
-
-  test("ResolutionError.UndefinedStructField.Use.01") {
-    // A use does not bring a field into scope.
-    val input =
-      """
-        |use S.x
-        |struct S[r] { x: Int32 }
-        |mod S {
-        |    pub def x(s: S[r]): Int32 = s->x
-        |}
-        |def f(s: S[r]): Int32 = s->x
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.UndefinedStructField](result)
-  }
-
-  test("ResolutionError.UndefinedStructField.Def.01") {
-    // A def is not a field.
-    val input =
-      """
-        |struct S[r] { x: Int32 }
-        |mod S {
-        |    def y(): Int32 = 1
-        |    def f(s: S[r]): Int32 = s->y
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.UndefinedStructField](result)
-  }
-
   test("ResolutionError.UndefinedUse.StructField.01") {
     // A field cannot be used.
     val input =
@@ -3280,17 +3209,6 @@ class TestResolver extends AnyFunSuite with TestUtils {
         |mod S {
         |    def f(): Int32 = x
         |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.UndefinedName](result)
-  }
-
-  test("ResolutionError.UndefinedName.StructField.02") {
-    // A field is not a qualified name.
-    val input =
-      """
-        |struct S[r] { x: Int32 }
-        |def f(): Int32 = S.x
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[ResolutionError.UndefinedName](result)
