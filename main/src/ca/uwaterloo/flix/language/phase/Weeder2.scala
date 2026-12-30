@@ -2828,11 +2828,13 @@ object Weeder2 {
       }
 
       def visitHex(d1: Char, d2: Char, d3: Char, d4: Char): Result[Char, CompilationMessage] = {
-        try {
-          Result.Ok(Integer.parseInt(s"$d1$d2$d3$d4", 16).toChar)
-        } catch {
-          // Case: the four characters following "\u" does not make up a number
-          case _: NumberFormatException => Result.Err(MalformedUnicodeEscapeSequence(s"$d1$d2$d3$d4", loc))
+        val digits = s"$d1$d2$d3$d4"
+        // We check the digits ourselves: `Integer.parseInt` also accepts a sign (e.g. "+041") and non-ASCII digits.
+        if (digits.forall(Lexer.CharClass.isHexDigit)) {
+          Result.Ok(Integer.parseInt(digits, 16).toChar)
+        } else {
+          // Case: the four characters following "\u" are not four hexadecimal digits.
+          Result.Err(MalformedUnicodeEscapeSequence(digits, loc))
         }
       }
 
