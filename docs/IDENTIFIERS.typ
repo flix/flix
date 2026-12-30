@@ -110,34 +110,30 @@ In Flix, uppercase and lowercase names serve different roles:
 Because only lowercase Greek letters are allowed, names starting with a Greek letter belong to the
 latter category—for example, a type or module name cannot start with a Greek letter.
 
-A Greek letter can name a formal parameter (lowercase), alongside uppercase type names like `Int32`:
+For example, this function uses lowercase ASCII names for the function and its parameters, and
+uppercase names for types:
 
 ```flix
-def rotate(θ: Int32, p: Int32): Int32 = θ + p
+def add(x: Int32, y: Int32): Int32 = x + y
 ```
 
-It can name a function:
+Lowercase Greek letters can be used in any of those lowercase roles, such as function names and type
+variables:
+
+#grid(
+  columns: (1fr, 1fr),
+  ```flix
+  def π(): Float64 = 3.14159
+  ```,
+  ```flix
+  def id(x: α): α = x
+  ```,
+)
+
+Greek letters, ASCII letters, and digits can be mixed freely within a name:
 
 ```flix
-def σ(x: Int32): Int32 = x + 1
-```
-
-It can name a type variable (lowercase), in contrast to uppercase concrete types:
-
-```flix
-def id(x: α): α = x
-```
-
-It can also name record labels:
-
-```flix
-def area(r: {ρ = Int32, φ = Int32}): Int32 = r#ρ * r#φ
-```
-
-Greek letters, ASCII letters, and digits can be mixed freely within a name.
-
-```flix
-def step(dθ: Int32, θMax: Int32): Int32 = let θ1 = dθ + 1; θ1 + θMax
+def step(dθ: Int32, θ1: Int32): Int32 = dθ + θ1
 ```
 
 = Symbolic names
