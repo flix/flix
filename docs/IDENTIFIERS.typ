@@ -138,8 +138,7 @@ def rotate(θ0: Float64, dθ: Float64): Float64 = θ0 + dθ
 
 = Symbolic names
 
-#rulebox(2, [The symbol set])[A symbol character is any Unicode mathematical operator or arrow,
-  excluding brackets.]
+#rulebox(2, [The symbol set])[A symbol character is any Unicode mathematical operator or arrow.]
 
 A symbol can be a mathematical operator, such as `⊕` for exclusive-or or `⊔` for least upper bound:
 
@@ -157,17 +156,8 @@ def ↦(k: String, v: Int32): (String, Int32) = (k, v)
 #rulebox(3, [One symbol, one name])[A symbolic name consists of a single symbol character. Symbols
   never combine with letters, digits, ASCII operator characters, or other symbols.]
 
-// Sticky: the paragraph stays on the page of the listing it introduces.
-#block(sticky: true)[Because symbols never combine with neighbouring characters, spaces around them
-  are optional. In `tokens`, `a∪∅` is parsed as three separate tokens: `a`, `∪`, and `∅`.]
-
-```flix
-use Set.{union => ∪}
-
-def tokens(a: Set[Int32]): Set[Int32] =
-    let ∅ = Set#{};
-    a∪∅
-```
+You cannot form multi-character symbolic names such as `⊕⊕` or `x⊕`; adjacent symbols and letters
+are always separate tokens (so `a∪∅` is parsed as `a`, `∪`, and `∅`).
 
 #rulebox(4, [Term level])[A symbolic name can be bound and referenced at the term level (such as in
   `def`, `let`, and lambda parameters). Written between two expressions, `a ⊕ b` is shorthand for
