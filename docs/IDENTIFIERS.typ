@@ -11,11 +11,10 @@
 #show heading.where(level: 1): set block(above: 1.15em, below: 0.6em)
 #show raw: set text(size: 1.02em)
 #show raw.where(block: false): it => box(it) // Inline code never breaks across lines.
-#show raw.where(block: true): block.with(inset: (left: 2pt, y: 3pt), width: 100%, breakable: false)
+#show raw.where(block: true): it => pad(left: 1.2em, block(inset: (y: 3pt), width: 100%, breakable: false, it))
 
-// Syntax highlighting of Flix listings. The colours, the word lists and the line numbers follow the
-// `flix` style of the LaTeX package at https://github.com/flix/latex-flix.
-#let flix-linenumber-color = rgb(170, 170, 170)
+// Syntax highlighting of Flix listings. The colours and the word lists follow the `flix` style of
+// the LaTeX package at https://github.com/flix/latex-flix.
 #let flix-keyword-color = rgb(155, 70, 147)
 #let flix-effect-color = rgb(0, 116, 102)
 #let flix-type-color = rgb(72, 118, 158)
@@ -67,11 +66,7 @@
 }).join()
 
 #show raw.where(lang: "flix", block: true): it => {
-  show raw.line: line => {
-    box(width: 1.3em, align(right, text(size: 0.85em, fill: flix-linenumber-color, str(line.number))))
-    h(1.1em)
-    flix-highlight(line.text)
-  }
+  show raw.line: line => flix-highlight(line.text)
   it
 }
 #let neutral = luma(244)
@@ -98,20 +93,21 @@ math symbols.
 def lerp(τ: Float64, u: Vec2, v: Vec2): Vec2 = ((1.0 - τ) ⊙ u) ⊕ (τ ⊙ v)
 ```
 
-Two kinds of name are at work in `lerp`, and they are kept apart throughout. The Greek letter `τ` is
+Two categories of character are at work in `lerp`, and they are kept apart throughout. The Greek letter `τ` is
 a _letter_: it makes an ordinary lowercase name, and it names a thing. The symbols `⊙` and `⊕` are
 _symbolic names_: each is a token of its own, names an operation, and is written between its
-arguments. A character belongs to at most one of the two kinds.
+arguments. A character belongs to at most one of the two categories.
 
 = Names made of letters
 
 #rulebox(1, [letters])[A name starts with an ASCII letter or a lowercase Greek letter and continues
-  with such letters, digits, `_`, `!` or `$`.]
+  with such letters, digits, underscores (`_`),
+  exclamation marks (`!`) or dollar signs (`$`).]
 
-Flix decides what a name is from the case of its first letter: uppercase for types, tags, traits and
-modules, lowercase for values and type variables. Greek has case, and only its lowercase is
-admitted. A Greek name is therefore a lowercase name, and it can be used wherever a lowercase name
-can: as a parameter, a def, a type variable and a record label.
+Flix decides what a name is from the case of its first letter. Modules, types, tags, effects and
+predicates are uppercase. Functions, formal parameters, local variables, type variables, record
+labels and struct fields are lowercase. Greek has case, and only its lowercase is admitted. A Greek
+name is therefore a lowercase name, and it can be used wherever a lowercase name can.
 
 ```flix
 def rotate(θ: Int32, p: Int32): Int32 = θ + p
@@ -133,17 +129,11 @@ def step(dθ: Int32): Int32 =
     inc(θ1) + θMax
 ```
 
-Omicron is the one letter left out, because it cannot be told from the letter `o`.
-
-The rule is worded as "ASCII plus mathematical notation", not as "a script was added". That wording
-is the reason to stop at Greek: admitting every script would commit the compiler to normalisation
-of names, lookalike detection and a rule for scripts without case.
-
 = Symbolic names
 
 #rulebox(2, [the symbol set])[A symbol character is one of `¬` `±` `×` `÷`, or a character of the
   Unicode blocks of arrows and mathematical operators, with their supplements, that is not a reserved
-  symbol of rule 5 and not a bracket.]
+  symbol of rule 6 and not a bracket.]
 
 ```flix
 def ⊔(x: Int32, y: Int32): Int32 = if (x >= y) x else y
@@ -172,17 +162,22 @@ def tokens(a: Set[Int32]): Set[Int32] =
 
 #rulebox(4, [term level])[A symbolic name may appear wherever a `def` or a `let` can bind a name, and
   wherever such a name is referenced. Between two expressions, `a ⊕ b` is the call `⊕(a, b)`. It is
-  never a type, a type variable, a record label, a tag, a module or an annotation.]
+  never a module, a type, a tag, an effect, a type variable, a record label, a struct field or an
+  annotation.]
 
 A qualified symbol is written infix between backticks, which is how to say which module is meant
-when two modules define the same symbol.
+when two modules define the same symbol. `Lattice.flix` declares `⊓`.
 
 ```flix
-use Lattice.⊓
-
 mod Lattice {
     pub def ⊓(x: Int32, y: Int32): Int32 = if (x <= y) x else y
 }
+```
+
+`Main.flix` imports `⊓` and uses it, and `⊔` from rule 2, in each position.
+
+```flix
+use Lattice.⊓
 
 def positions(a: Int32, b: Int32): Int32 =
     let ∆ = a ⊔ b;
@@ -194,9 +189,10 @@ def positions(a: Int32, b: Int32): Int32 =
     ∆ + m + f(n) + q + r
 ```
 
-All symbols share one precedence level, which binds tighter than `*` and `+`. When two symbols
-meet, the grouping is written with parentheses. A symbol has no prefix operator form, so a symbol
-with one parameter is called with parentheses.
+#rulebox(5, [precedence])[All symbols share one precedence level, which binds tighter than `*` and
+  `+`. When two symbols meet, the grouping is written with parentheses.]
+
+A symbol has no prefix operator form, so a symbol with one parameter is called with parentheses.
 
 ```flix
 def four(): Int32 = 1 + 2 ⊔ 3                 // 1 + (2 ⊔ 3)
@@ -208,7 +204,7 @@ def root(): Float64 = √(16.0)
 
 = Reserved symbols
 
-#rulebox(5, [lookalikes of syntax])[The three symbols `→`, `⇒` and `←` are neither names nor
+#rulebox(6, [lookalikes of syntax])[The three symbols `→`, `⇒` and `←` are neither names nor
   aliases of `->`, `=>` and `<-`.]
 
 The split follows what the ASCII form is. `->` and `=>` are grammar, so a user-defined `→` would
@@ -253,7 +249,8 @@ mod Vec {
 }
 ```
 
-`Main.flix` imports three of the symbols and uses the fourth, `⋅`, qualified between backticks.
+`Main.flix` imports three of the symbols at the top, and `main` imports the fourth, `⋅`, with a
+local `use`.
 
 ```flix
 use Vec.{⊕, ⊙, ⟂}
@@ -271,11 +268,12 @@ def lerp(τ: Float64, u: Vec2, v: Vec2): Vec2 =
     ((1.0 - τ) ⊙ u) ⊕ (τ ⊙ v)
 
 def main(): Unit \ IO =
+    use Vec.⋅;
     let dθ = (0.0, 1.0);
     let ∆ = fromPolar({ρ = 1.0, ω = (1.0, 0.0)});
     let quarter = λ -> rotate(dθ, λ);
     let half = quarter ∘ quarter;
     println(quarter(∆) ⟂ ∆);                // true
-    println(∆ `Vec.⋅` half(∆));             // -1.0
+    println(∆ ⋅ half(∆));                   // -1.0
     println(lerp(0.25, ∆, (0.0, 4.0)))      // (0.75, 1.0)
 ```
