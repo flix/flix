@@ -146,7 +146,7 @@ pub def println(x: a): Unit \ IO with ToString[a] =
 ///
 @Inline
 pub def bug!(m: String): a = unsafe IO {
-    printErrorMessage(m);
+    System.err.println("BUG: ${m}");
     throw new RuntimeException(m)
 }
 
@@ -155,23 +155,8 @@ pub def bug!(m: String): a = unsafe IO {
 ///
 @Inline
 pub def unreachable!(): a = unsafe IO {
-    printErrorMessage("Reached unreachable expression.");
+    System.err.println("BUG: Reached unreachable expression.");
     throw new RuntimeException("Reached unreachable expression.")
-}
-
-///
-/// Prints the given error message `m` to standard error.
-///
-/// Not polymorphic, unlike `bug!` and `unreachable!`, so that there is only one copy of it.
-///
-@DontInline
-def printErrorMessage(m: String): Unit \ IO = {
-    System.err.println("*".repeat(80));
-    System.err.println("**");
-    System.err.println("**  BUG: ${m}");
-    System.err.println("**");
-    System.err.println("*".repeat(80));
-    System.err.println("")
 }
 
 ///
