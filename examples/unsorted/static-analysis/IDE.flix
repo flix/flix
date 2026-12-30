@@ -266,7 +266,7 @@ mod ConstantProp {
     /// The Greatest Lower Bound (required but not used).
     ///
     instance MeetLattice[MicroFunction] {
-        pub def greatestLowerBound(_x: MicroFunction, _y: MicroFunction): MicroFunction = bug!("Not Implemented")
+        pub def greatestLowerBound(_x: MicroFunction, _y: MicroFunction): MicroFunction = bug("Not Implemented")
     }
 
     ///

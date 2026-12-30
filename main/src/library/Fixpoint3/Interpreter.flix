@@ -155,7 +155,7 @@ pub mod Fixpoint3.Interpreter {
             foreach ((num, search) <- ForEach.withIndex(searches)) {
                 let pos = match Map.get((relSym, num), posMap) {
                     case Some(v) => v
-                    case None    => bug!("In Fixpoint.Interpreter.interpretWithInput: ${relSym} has no index!")
+                    case None    => bug("In Fixpoint.Interpreter.interpretWithInput: ${relSym} has no index!")
                 };
                 storeIndex(mkIndex(rc, relSym, search, tuples), pos, indexes)
             }

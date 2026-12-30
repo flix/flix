@@ -173,7 +173,7 @@ pub mod Channel {
         @LoweringTargetChannel
         def newChannel(bufferSize: Int32): Mpmc[a] \ IO = unsafe Write[Global] as IO {
             if (bufferSize < 0)
-                bug!("bufferSize < 0")
+                bug("bufferSize < 0")
             else {
                 let unBuffered = bufferSize == 0;
                 let channelLock = new ReentrantLock();
@@ -264,7 +264,7 @@ pub mod Channel {
                 case None =>
                     // The compiler should only use `unsafeGetAndUnlock` based on the
                     // guaranteed output of `selectFrom`, so this should never happen.
-                    bug!("unsafeGetAndUnlock could not retrieve channel element")
+                    bug("unsafeGetAndUnlock could not retrieve channel element")
 
                 case Some(element) =>
                     // Signal waiting putters that the channel has space

@@ -222,7 +222,7 @@ mod Test.Dec.AssocType {
 
         pub def f(x: Option2[a]): C.T[a] = match x {
             case Option2.Some2(y) => C.f(y)
-            case Option2.None2 => bug!("unexpected empty option")
+            case Option2.None2 => bug("unexpected empty option")
         }
     }
 

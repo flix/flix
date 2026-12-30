@@ -173,9 +173,9 @@ pub mod Fixpoint3.Phase.IndexSelection {
             match indexOf {
                 case Some(v) => v
                 case None =>
-                    bug!("In Fixpoint.Phase.IndexSelection.indexOp: Could not find an index for search ${search} for relation ${relSym}")
+                    bug("In Fixpoint.Phase.IndexSelection.indexOp: Could not find an index for search ${search} for relation ${relSym}")
             }
-        case None => bug!("In Fixpoint.Phase.IndexSelection.indexOp: ${relSym} has no index!")
+        case None => bug("In Fixpoint.Phase.IndexSelection.indexOp: ${relSym} has no index!")
     }
 
     ///
@@ -196,7 +196,7 @@ pub mod Fixpoint3.Phase.IndexSelection {
                         case BoolExp.Eq(_, RamTerm.RowLoad(_, i, _, _)) => i :: acc
                         case _ =>
                             // This is only a bug when the only index type available is `BPlusTree`
-                            bug!("In Fixpoint.Phase.IndexSelection.indexOp: Found non-equality BoolExp in indexOp!")
+                            bug("In Fixpoint.Phase.IndexSelection.indexOp: Found non-equality BoolExp in indexOp!")
                     }
                 )
                 |> List.toVector;

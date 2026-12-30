@@ -91,7 +91,7 @@ pub mod Fixpoint3.Solver {
                     |> Debugging.notifyPreInterpret
                     |> Interpreter.interpret(rc)
                     |> toModelOnlyFull(withProv, r)
-            case _ => bug!("Datalog Boxing bug")
+            case _ => bug("Datalog Boxing bug")
         };
         let m = Debugging.notifyPostSolve(model);
         m
@@ -146,12 +146,12 @@ pub mod Fixpoint3.Solver {
                 case None =>
                     // Temporary
                     let termsStr = Vector.join(", ", f);
-                    bug!("${p}(${termsStr}) is not a fact")
+                    bug("${p}(${termsStr}) is not a fact")
                 case Some(facts) => match BPlusTree.memberOf(f, facts) {
                     case false =>
                         // Temporary
                         let termsStr = Vector.join(", ", f);
-                        bug!("${p}(${termsStr}) is not a fact")
+                        bug("${p}(${termsStr}) is not a fact")
                     case true => Vector#{mkExtVar(p, f)}
                 }
             }
@@ -159,7 +159,7 @@ pub mod Fixpoint3.Solver {
         case Provenance(_, _) => match Fixpoint3.ProvenanceReconstruct.provQuery(p, f, withh, d) {
             case None =>
                 let termsStr = Vector.join(", ", f);
-                bug!("${p}(${termsStr}) is not a fact")
+                bug("${p}(${termsStr}) is not a fact")
             case Some(v) => Vector.map(match (pred, fact) -> mkExtVar(pred, fact), v)
         }
         case Join(_, _) => provenanceOf(p, f, withh, mkExtVar, runSolverWithProvenance(d))
@@ -817,7 +817,7 @@ pub mod Fixpoint3.Solver {
     ///
     def headTermValue(t: HeadTerm): Boxed = match t {
         case HeadTerm.Lit(v) => v
-        case _               => bug!("Unexpected non-value term.")
+        case _               => bug("Unexpected non-value term.")
     }
 
     ///

@@ -180,7 +180,7 @@ pub mod Fixpoint3.ProvenanceReconstruct {
                     Some(filterAndFlattenProof(tree, p -> Vector.memberOf(p, withh)))
             }
         }
-        case _ => bug!("In Fixpoint.Provenance.provQuery: Can only build a proof from a provenance model")
+        case _ => bug("In Fixpoint.Provenance.provQuery: Can only build a proof from a provenance model")
     }
 
     ///

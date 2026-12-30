@@ -229,7 +229,7 @@ mod BPlusTree.Node {
     ///
     def unwrapNode(opt: Option[Node[k, v, r]]): Node[k, v, r] = match opt {
         case Some(value) => value
-        case None      => bug!("")
+        case None      => bug("")
     }
 
     ///
@@ -764,7 +764,7 @@ mod BPlusTree.Node {
             // If some thread had a lock on your parent and changed your parent pointer retry.
             let possiblyNewParent = match node->parent {
                 case Some(v) => v
-                case None    => bug!("Cannot happen (when there are no deletions). Parent pointer replaced by None")
+                case None    => bug("Cannot happen (when there are no deletions). Parent pointer replaced by None")
             };
             let isSame = equalByReference(possiblyNewParent, parent);
             if (not isSame) {

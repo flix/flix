@@ -51,7 +51,7 @@ pub mod Fixpoint3 {
             case (Boxed.NoValue, Boxed.NoValue)                          => true
             case (Boxed.NoValue, _)                                      => false
             case (_, Boxed.NoValue)                                      => false
-            case _                                                       => bug!("Mismatched types.")
+            case _                                                       => bug("Mismatched types.")
         }
     }
 
@@ -66,7 +66,7 @@ pub mod Fixpoint3 {
             case (Boxed.BoxedFloat32(v1), Boxed.BoxedFloat32(v2))        => v1 <=> v2
             case (Boxed.BoxedFloat64(v1), Boxed.BoxedFloat64(v2))        => v1 <=> v2
             case (Boxed.BoxedObject(v1, cmp1), Boxed.BoxedObject(v2, _)) => cmp1(v1, v2)
-            case _                                                       => bug!("Mismatched types.")
+            case _                                                       => bug("Mismatched types.")
         }
     }
 

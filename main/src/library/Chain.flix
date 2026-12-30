@@ -217,12 +217,12 @@ pub mod Chain {
     ///
     /// Returns the element at position `i` in the chain `c`.
     ///
-    /// Throws `IndexOutOfBoundsException` if the index is out of bounds.
+    /// Crashes if the index is out of bounds.
     ///
     pub def get(i: Int32, c: Chain[a]): a =
         match nth(i, c) {
             case Some(x) => x
-            case None    => indexOutOfBounds!("index ${i} is out of bounds for Chain of length ${length(c)}")
+            case None    => bug("index ${i} is out of bounds for Chain of length ${length(c)}")
         }
 
     ///

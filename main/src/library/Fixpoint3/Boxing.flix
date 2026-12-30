@@ -245,7 +245,7 @@ pub mod Fixpoint3.Boxing {
                 // We remap to low, so this only goes wrong when dealing with more
                 // than 2^32 different RelSyms
                 marshallObject(v, index, info)
-            case Boxed.NoValue => bug!("NoValue should never be in a position to be unboxed unboxed")
+            case Boxed.NoValue => bug("NoValue should never be in a position to be unboxed unboxed")
         }
 
     ///
@@ -264,7 +264,7 @@ pub mod Fixpoint3.Boxing {
             case Types.TyFloat32 => BoxedFloat32(Float.intBitsToFloat(getOrCrash(Int64.tryToInt32(v))))
             case Types.TyFloat64 => BoxedFloat64(Double.longBitsToDouble(v))
             case Types.TyObject  => deMarshalObject(v, index, info)
-            case Types.TyUnknown => bug!("Unormalizing value, which has never been normalized")
+            case Types.TyUnknown => bug("Unormalizing value, which has never been normalized")
         }
 
 }

@@ -168,12 +168,12 @@ pub mod Nel {
     ///
     /// Returns the element at position `i` in the non-empty list `l`.
     ///
-    /// Throws `IndexOutOfBoundsException` if the index is out of bounds.
+    /// Crashes if the index is out of bounds.
     ///
     pub def get(i: Int32, l: Nel[a]): a =
         match nth(i, l) {
             case Some(x) => x
-            case None    => indexOutOfBounds!("index ${i} is out of bounds for Nel of length ${length(l)}")
+            case None    => bug("index ${i} is out of bounds for Nel of length ${length(l)}")
         }
 
     ///

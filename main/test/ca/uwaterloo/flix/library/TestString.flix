@@ -1812,7 +1812,7 @@ mod TestString {
         case 120 => 'x'
         case 121 => 'y'
         case 122 => 'z'
-        case _   => bug!("toChar called with bad input!")
+        case _   => bug("toChar called with bad input!")
     }
 
     @Test

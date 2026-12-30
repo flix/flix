@@ -321,7 +321,7 @@ pub mod Fixpoint3.Phase.Lowering {
                     tests
                 );
                 if (Vector.length(otherBools) != 0) {
-                    unchecked_cast(bug!("Bug in Fixpoint.Lowering: Bools except equality in query") as _ \ Read[r])
+                    unchecked_cast(bug("Bug in Fixpoint.Lowering: Bools except equality in query") as _ \ Read[r])
                 };
                 ExecutableRam.RelOp.Query(lowerRowVar(rv, idToIndex), index, oldPos, den, thisWriteTo, loweredBody)
             case Ram.RelOp.Functional(rv, f, terms, body, _, thisType) =>
@@ -473,7 +473,7 @@ pub mod Fixpoint3.Phase.Lowering {
                 None
             case Ram.BoolExp.Leq(box, rv, relSym) =>
                 let leq = match toDenotation(relSym) {
-                    case Denotation.Relational               => _ -> _ -> bug!("Using lattice logic on normal relation")
+                    case Denotation.Relational               => _ -> _ -> bug("Using lattice logic on normal relation")
                     case Denotation.Latticenal(_, leq, _, _) => leq
                 };
                 Some(ExecutableRam.BoolExp.Leq(box, leq, lowerRowVar(rv, idToIndex)))
@@ -604,7 +604,7 @@ pub mod Fixpoint3.Phase.Lowering {
             |> MutMap.putWith(
                 v1 -> v2 ->
                     if (v1 != v2)
-                        bug!("Bug in Fixpoint.Lowering: Different value for position. Should have been removed by Hoisting")
+                        bug("Bug in Fixpoint.Lowering: Different value for position. Should have been removed by Hoisting")
                     else
                         v1,
                 toIndex,

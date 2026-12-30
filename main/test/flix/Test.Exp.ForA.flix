@@ -231,7 +231,7 @@ mod Test.Exp.ForA {
     /// `es` must be non-empty!
     ///
     def fs(es: List[e]): Validation[e, t] = match es {
-        case Nil     => bug!("Called with empty list")
+        case Nil     => bug("Called with empty list")
         case x :: xs => List.foldLeft(Nec.snoc, Nec.singleton(x), xs) |> Validation.Failure
     }
 

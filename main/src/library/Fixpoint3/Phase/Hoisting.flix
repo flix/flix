@@ -105,7 +105,7 @@ pub mod Fixpoint3.Phase.Hoisting {
                                         if (v != value) { MutSet.add(fst(rep), impossible) }
                                     };
                                     innerAcc
-                                    case Some(_) => bug!("In Fixpoint.Phase.Hoisting.hoistProgram: termMap contains non-literals before hoistStmt!")
+                                    case Some(_) => bug("In Fixpoint.Phase.Hoisting.hoistProgram: termMap contains non-literals before hoistStmt!")
                                     case None => Map.insert(rep, RamTerm.Lit(value, ty), innerAcc)
                                 }
                             }
@@ -269,7 +269,7 @@ pub mod Fixpoint3.Phase.Hoisting {
                     }
                 }
             case RelOp.Query(_, _, _, _, _, _) =>
-                bug!("In Fixpoint.Phase.Hoisting.hoistOp: Query should not exists when introducing Query")
+                bug("In Fixpoint.Phase.Hoisting.hoistOp: Query should not exists when introducing Query")
             case RelOp.Functional(rowVar, func, terms, body, arity, t) =>
                 let fakeRelSym = functionalRelSym(arity);
                 let termMapWithCur = registerNewTerms(rowVar, termMap, equalitySets, t, fakeRelSym);
@@ -374,7 +374,7 @@ pub mod Fixpoint3.Phase.Hoisting {
                 acc -> i -> {
                     match MutDisjointSets.find((rv, i), equalitySets) {
                         case Some(rep) => Map.insertWith(_ -> v -> v, rep, RamTerm.RowLoad(rv, i, Vector.get(i, types), relSym), acc)
-                        case None      => bug!("In Fixpoint.Phase.Hoisting: Everything should be in the equalitySet")
+                        case None      => bug("In Fixpoint.Phase.Hoisting: Everything should be in the equalitySet")
                     }
                 }
             )
@@ -658,7 +658,7 @@ pub mod Fixpoint3.Phase.Hoisting {
             loadsIntoOf(rowVar, arity, equalitySets);
             unifyEqualitiesOp(equalitySets, constEqualities, body)
         case RelOp.Query(_, _, _, _, _, _) =>
-            bug!("In Fixpoint.Phase.Hoisting.unifyEqualitiesOp: Query should not exist at this point!")
+            bug("In Fixpoint.Phase.Hoisting.unifyEqualitiesOp: Query should not exist at this point!")
         case RelOp.Functional(rowVar, _, _, body, arity, _) =>
             loadsIntoOf(rowVar, arity, equalitySets);
             unifyEqualitiesOp(equalitySets, constEqualities, body)
