@@ -1904,7 +1904,7 @@ object Parser2 {
       assert(at(TokenKind.Tick))
       val mark = open()
       advance()
-      nameAllowQualified(NAME_QNAME)
+      nameAllowQualified(NAME_DEFINITION)
       expect(TokenKind.Tick, Some("Infix function is missing a closing '`'"))
       close(mark, TreeKind.Operator)
     }
