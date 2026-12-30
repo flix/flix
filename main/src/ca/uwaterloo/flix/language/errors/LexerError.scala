@@ -8,7 +8,7 @@ package ca.uwaterloo.flix.language.errors
 
 import ca.uwaterloo.flix.language.ast.{SourceLocation, TypedAst}
 import ca.uwaterloo.flix.language.{CompilationMessage, CompilationMessageKind}
-import ca.uwaterloo.flix.util.Formatter
+import ca.uwaterloo.flix.util.{Formatter, InternalCompilerException}
 
 sealed trait LexerError extends CompilationMessage {
   val kind: CompilationMessageKind = CompilationMessageKind.LexerError
@@ -194,6 +194,39 @@ object LexerError {
          |
          |${src(loc, "unexpected character")}
          |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised when a reserved symbol is encountered.
+    *
+    * A reserved symbol looks like a piece of syntax, but is not that syntax (e.g. `→` and `->`).
+    *
+    * @param found The reserved symbol.
+    * @param loc   The location of `found`.
+    */
+  case class ReservedSymbol(found: Char, loc: SourceLocation) extends LexerError {
+    def code: ErrorCode = ErrorCode.E4456
+
+    def summary: String = s"Reserved symbol ${showCodePoint(found.toInt)}."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Reserved symbol ${red(showCodePoint(found.toInt))}.
+         |
+         |${src(loc, "reserved symbol")}
+         |
+         |${underline("Explanation:")} The symbol looks like '${cyan(asciiForm)}', but it is a different character.
+         |Write '${cyan(asciiForm)}' instead.
+         |""".stripMargin
+    }
+
+    /** The syntax that `found` looks like. */
+    private def asciiForm: String = found match {
+      case '\u2190' => "<-"
+      case '\u2192' => "->"
+      case '\u21D2' => "=>"
+      case _ => throw InternalCompilerException(s"Unexpected reserved symbol: '$found'.", loc)
     }
   }
 
