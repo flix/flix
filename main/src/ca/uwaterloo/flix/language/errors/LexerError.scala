@@ -335,8 +335,8 @@ object LexerError {
     * Returns a description of the code point `cp`.
     *
     * A printable ASCII character is quoted (e.g. `'%'`). Any other character is given by its
-    * code point and its Unicode name, after the character itself if it is visible on its own
-    * (e.g. `'α' (U+03B1 GREEK SMALL LETTER ALPHA)` and `U+00A0 NO-BREAK SPACE`).
+    * code point and its Unicode name (e.g. `U+03B1 GREEK SMALL LETTER ALPHA`), and is not
+    * printed itself, since it may be invisible or may not render in the terminal.
     */
   private def showCodePoint(cp: Int): String =
     if (32 <= cp && cp <= 126) {
@@ -344,19 +344,7 @@ object LexerError {
     } else {
       val hex = f"U+$cp%04X"
       // The name is `null` if the code point is unassigned.
-      val described = Option(Character.getName(cp)).map(name => s"$hex $name").getOrElse(hex)
-      if (isVisible(cp)) s"'${Character.toString(cp)}' ($described)" else described
+      Option(Character.getName(cp)).map(name => s"$hex $name").getOrElse(hex)
     }
-
-  /** Returns `true` if the code point `cp` has a glyph that can be shown by itself. */
-  private def isVisible(cp: Int): Boolean = {
-    val tpe = Character.getType(cp)
-    val isInvisible = tpe == Character.CONTROL || tpe == Character.FORMAT ||
-      tpe == Character.SURROGATE || tpe == Character.PRIVATE_USE || tpe == Character.UNASSIGNED ||
-      tpe == Character.SPACE_SEPARATOR || tpe == Character.LINE_SEPARATOR || tpe == Character.PARAGRAPH_SEPARATOR
-    val isCombining = tpe == Character.NON_SPACING_MARK || tpe == Character.ENCLOSING_MARK ||
-      tpe == Character.COMBINING_SPACING_MARK
-    !isInvisible && !isCombining
-  }
 
 }
