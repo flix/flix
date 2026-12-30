@@ -78,22 +78,21 @@
 #let ink = luma(70)
 
 // A numbered rule, set apart from the commentary on it.
-#let rulebox(n, title, body) = block(
+#let rulebox(n, title, body) = pad(x: 1.2em, block(
   width: 100%,
   fill: neutral,
   stroke: (left: 2pt + ink),
-  inset: (x: 7pt, y: 5.5pt),
+  inset: (x: 8pt, y: 6.5pt),
   above: 0.9em,
   below: 0.9em,
-)[*Rule #n: #title.* #body]
+)[#set text(size: 10.5pt); *Rule #n: #title.* #body])
 
 #align(center)[
   #text(size: 15pt, weight: "bold")[Identifiers: ASCII Letters, Greek Letters and Math Symbols]
 ]
 
 A Flix name is written in ASCII plus _mathematical notation_: the lowercase Greek letters and the
-math symbols. No other script is part of a name. This note states the six rules, each with
-examples. Every rule about a single character is one predicate of `Lexer.CharClass`.
+math symbols.
 
 ```flix
 def lerp(τ: Float64, u: Vec2, v: Vec2): Vec2 = ((1.0 - τ) ⊙ u) ⊕ (τ ⊙ v)
@@ -107,9 +106,7 @@ arguments. A character belongs to at most one of the two kinds.
 = Names made of letters
 
 #rulebox(1, [letters])[A name starts with an ASCII letter or a lowercase Greek letter and continues
-  with such letters, digits, `_`, `!` or `$`. A leading `_` marks the name as unused. The lowercase
-  Greek letters are `α` to `ω`, U+03B1 to U+03C9, without omicron `ο`, U+03BF. Keywords,
-  annotations and built-in names are ASCII.]
+  with such letters, digits, `_`, `!` or `$`.]
 
 Flix decides what a name is from the case of its first letter: uppercase for types, tags, traits and
 modules, lowercase for values and type variables. Greek has case, and only its lowercase is
@@ -126,22 +123,17 @@ def id(x: α): α = x
 def area(r: {ρ = Int32, φ = Int32}): Int32 = r#ρ * r#φ
 ```
 
-Greek letters, ASCII letters and digits mix freely in a name, in any order. This is the common case
-in mathematics, where names such as `dθ`, `σx` and `μs` combine the two alphabets. A local variable
-and a lambda parameter are lowercase names as well, and a leading `_` works as it does in ASCII.
+Greek letters, ASCII letters and digits mix freely in a name, in any order.
 
 ```flix
 def step(dθ: Int32): Int32 =
     let θMax = 10;
     let θ1 = dθ + 1;
-    let _ε = 0;
     let inc = λ -> λ + 1;
     inc(θ1) + θMax
 ```
 
-Omicron is the one letter left out, because it cannot be told from the letter `o`. Capital, accented
-and archaic Greek letters are not letters. Since no capital is admitted, the name of a type, a tag
-or a module is always ASCII.
+Omicron is the one letter left out, because it cannot be told from the letter `o`.
 
 The rule is worded as "ASCII plus mathematical notation", not as "a script was added". That wording
 is the reason to stop at Greek: admitting every script would commit the compiler to normalisation
@@ -149,14 +141,9 @@ of names, lookalike detection and a rule for scripts without case.
 
 = Symbolic names
 
-#rulebox(2, [the symbol set])[A symbol character is one of `¬` `±` `×` `÷`, or a character in
-  U+2190 to U+22FF, U+27C0 to U+27FF or U+2900 to U+2AFF, that is not a reserved symbol of rule 5
-  and not a bracket.]
-
-The three ranges are whole Unicode blocks: the arrows and the mathematical operators, with their
-supplements. Blocks never change, so the set does not depend on a Unicode version. The four defs
-below take a symbol from the Mathematical Operators block, from Latin-1, from a supplement block
-and from the Arrows block.
+#rulebox(2, [the symbol set])[A symbol character is one of `¬` `±` `×` `÷`, or a character of the
+  Unicode blocks of arrows and mathematical operators, with their supplements, that is not a reserved
+  symbol of rule 5 and not a bracket.]
 
 ```flix
 def ⊔(x: Int32, y: Int32): Int32 = if (x >= y) x else y
@@ -168,9 +155,8 @@ def ⟂(x: Int32, y: Int32): Bool = x × y == 0
 def ↦(k: String, v: Int32): (String, Int32) = (k, v)
 ```
 
-#rulebox(3, [one symbol, one name])[A symbolic name is exactly one symbol character, optionally
-  after a `_` that marks it as unused. Symbols never join with letters, digits, ASCII operator
-  characters or each other.]
+#rulebox(3, [one symbol, one name])[A symbolic name is exactly one symbol character. Symbols never
+  join with letters, digits, ASCII operator characters or each other.]
 
 // Sticky: the paragraph stays on the page of the listing it introduces.
 #block(sticky: true)[Because a symbol never joins with its neighbours, an expression written without
@@ -181,7 +167,6 @@ use Set.{union => ∪}
 
 def tokens(a: Set[Int32]): Set[Int32] =
     let ∅ = Set#{};
-    let _∆ = 0;
     a∪∅
 ```
 
@@ -189,10 +174,8 @@ def tokens(a: Set[Int32]): Set[Int32] =
   wherever such a name is referenced. Between two expressions, `a ⊕ b` is the call `⊕(a, b)`. It is
   never a type, a type variable, a record label, a tag, a module or an annotation.]
 
-A symbol is declared and imported like any other def. It can name a local variable or a lambda
-parameter, and it can be called infix, prefix and qualified. A qualified symbol is written infix
-between backticks, which is how to say which module is meant when two modules define the same
-symbol.
+A qualified symbol is written infix between backticks, which is how to say which module is meant
+when two modules define the same symbol.
 
 ```flix
 use Lattice.⊓
@@ -223,18 +206,14 @@ def √(x: Float64): Float64 = Float64.pow(base = x, 0.5)
 def root(): Float64 = √(16.0)
 ```
 
-A symbol has one meaning: it is an operator in expressions. A type variable that is not ASCII is a
-Greek letter, by rule 1.
-
-= Reserved symbols and whitespace
+= Reserved symbols
 
 #rulebox(5, [lookalikes of syntax])[The three symbols `→`, `⇒` and `←` are neither names nor
-  aliases of `->`, `=>` and `<-`. Nothing else is reserved.]
+  aliases of `->`, `=>` and `<-`.]
 
 The split follows what the ASCII form is. `->` and `=>` are grammar, so a user-defined `→` would
 hide a mistyped lambda. `<=` is a function call, so `≤` can be one too. The symbols that resemble
-built-in operators are ordinary symbolic names. None is predefined, and a library defines each in
-one line.
+built-in operators are ordinary symbolic names.
 
 ```flix
 def ≤(x: Int32, y: Int32): Bool = x <= y
@@ -245,12 +224,6 @@ def ¬(x: Bool): Bool = not x
 
 def check(): Bool = ¬(1 ≠ 2) or 1 ≤ 2
 ```
-
-#rulebox(6, [whitespace])[Between tokens, whitespace is a space, a tab, a line feed or a carriage
-  return. Inside string literals and comments every character is allowed.]
-
-A no-break space or an em space pasted from a web page is invisible, so it is not accepted as
-whitespace: the compiler names the character and asks for a space.
 
 #pagebreak()
 
@@ -287,8 +260,6 @@ use Vec.{⊕, ⊙, ⟂}
 
 def ∘(f: β -> γ, g: α -> β): α -> γ = x -> f(g(x))
 
-def √(x: Float64): Float64 = Float64.pow(base = x, 0.5)
-
 def fromPolar(p: {ρ = Float64, ω = Vec2}): Vec2 = p#ρ ⊙ p#ω
 
 def rotate(ω: Vec2, v: Vec2): Vec2 =
@@ -301,13 +272,10 @@ def lerp(τ: Float64, u: Vec2, v: Vec2): Vec2 =
 
 def main(): Unit \ IO =
     let dθ = (0.0, 1.0);
-    let _ε = 1.0e-9;
     let ∆ = fromPolar({ρ = 1.0, ω = (1.0, 0.0)});
     let quarter = λ -> rotate(dθ, λ);
     let half = quarter ∘ quarter;
     println(quarter(∆) ⟂ ∆);                // true
     println(∆ `Vec.⋅` half(∆));             // -1.0
-    println(lerp(0.25, ∆, (0.0, 4.0)));     // (0.75, 1.0)
-    println(√(∆ `Vec.⋅` ∆));                // 1.0
-    println(1.0 + 2.0 ⊙ ∆ `Vec.⋅` ∆)        // 3.0
+    println(lerp(0.25, ∆, (0.0, 4.0)))      // (0.75, 1.0)
 ```
