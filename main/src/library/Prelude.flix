@@ -150,23 +150,6 @@ pub def bug(m: String): a = unsafe IO {
 }
 
 ///
-/// Crashes the current process with the given message `m`.
-///
-/// Use `bug` instead. This function will be removed.
-///
-@Inline
-pub def bug!(m: String): a = bug(m)
-
-///
-/// Asserts that this expression is unreachable. Crashes if not.
-///
-@Inline
-pub def unreachable!(): a = unsafe IO {
-    System.err.println("BUG: Reached unreachable expression.");
-    throw new RuntimeException("Reached unreachable expression.")
-}
-
-///
 /// Type of unary functions tagged as either pure or impure.
 ///
 pub enum Purity[a: Type, b: Type, ef: Eff] {
