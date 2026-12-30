@@ -138,17 +138,19 @@ def rotate(θ0: Float64, dθ: Float64): Float64 = θ0 + dθ
 
 = Symbolic names
 
-#rulebox(2, [The symbol set])[A symbol character is `¬`, `±`, `×`, `÷`, or any character from the
-  Unicode arrows and mathematical operators blocks (including their supplements), excluding
-  brackets and the reserved symbols in Rule 6.]
+#rulebox(2, [The symbol set])[A symbol character is any Unicode mathematical operator or arrow,
+  excluding brackets.]
+
+A symbol can be a mathematical operator, such as `⊕` for exclusive-or or `⊔` for least upper bound:
 
 ```flix
+def ⊕(x: Bool, y: Bool): Bool = x xor y
 def ⊔(x: Int32, y: Int32): Int32 = if (x >= y) x else y
+```
 
-def ×(x: Int32, y: Int32): Int32 = x * y
+It can also be an arrow, such as `↦` for pairing a key and value:
 
-def ⟂(x: Int32, y: Int32): Bool = x × y == 0
-
+```flix
 def ↦(k: String, v: Int32): (String, Int32) = (k, v)
 ```
 
