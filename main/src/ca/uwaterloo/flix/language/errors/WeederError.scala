@@ -253,6 +253,30 @@ object WeederError {
   }
 
   /**
+    * An error raised to indicate that the label of a named argument is not a lowercase name.
+    *
+    * @param loc the location of the illegal label.
+    */
+  case class IllegalArgumentLabel(loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E3287
+
+    def summary: String = "Unexpected label of named argument."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Unexpected label of named argument.
+         |
+         |${src(loc, "expected a lowercase name")}
+         |
+         |${underline("Explanation:")} The label of a named argument must be an unqualified
+         |lowercase name. For example:
+         |
+         |    f(x = 1)
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised to indicate an illegal BigDecimal pattern.
     *
     * @param loc the location where the illegal BigDecimal pattern occurs.

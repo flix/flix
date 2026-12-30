@@ -1129,14 +1129,15 @@ object Weeder2 {
 
     private def visitArgumentNamed(tree: Tree)(implicit sctx: SharedContext): Expr = {
       expect(tree, TreeKind.ArgumentNamed)
-      pickAll(TreeKind.Expr.Expr, tree).map(visitExpr) match {
-        case e1 :: e2 :: Nil =>
-          // First expression must be a name
-          e1 match {
-            case Expr.Ambiguous(qname, _) =>
-              Expr.RecordExtend(Name.mkLabel(qname.ident), e2, Expr.Cst(Constant.RecordEmpty, tree.loc), tree.loc)
-            case _ =>
-              val error = Malformed(NamedTokenSet.Name, loc = tree.loc)
+      pickAll(TreeKind.Expr.Expr, tree) match {
+        case t1 :: t2 :: Nil =>
+          val e2 = visitExpr(t2)
+          // The parser reads the label as an expression. We check that it is a label.
+          tryPickLabel(t1) match {
+            case Some(ident) =>
+              Expr.RecordExtend(Name.mkLabel(ident), e2, Expr.Cst(Constant.RecordEmpty, tree.loc), tree.loc)
+            case None =>
+              val error = IllegalArgumentLabel(t1.loc)
               sctx.errors.add(error)
               Expr.Error(error)
           }
@@ -1144,6 +1145,27 @@ object Weeder2 {
           val error = Malformed(NamedTokenSet.Name, loc = tree.loc)
           sctx.errors.add(error)
           Expr.Error(error)
+      }
+    }
+
+    /**
+      * Optionally returns the name in `exprTree` if it is a legal label, i.e. a single unqualified lowercase name.
+      *
+      * For example, `x`, `_x` and `α` are labels, whereas `⊕`, `Foo`, `A.B.x`, `(+++)` and `_` are not.
+      *
+      * We look at the kind of the token and not at its text: a lowercase name can start with an
+      * underscore or with a Greek letter.
+      */
+    private def tryPickLabel(exprTree: Tree)(implicit sctx: SharedContext): Option[Name.Ident] = {
+      val tree = unfold(exprTree)
+      // A qualified name has several identifiers or ends with a dot.
+      (tree.kind, pickAllTrees(tree)) match {
+        case (TreeKind.QName, ident :: Nil) if ident.kind == TreeKind.Ident =>
+          ident.children.headOption match {
+            case Some(Token(TokenKind.NameLowercase, _, _, _, _, _)) => Some(tokenToIdent(ident))
+            case _ => None
+          }
+        case _ => None
       }
     }
 

@@ -38,6 +38,16 @@ mod Test.Exp.Apply.Named {
         let unnamedNamedLambda = (p1, _p2) -> p1;
         assertEq(expected = true, unnamedNamedLambda(true, param2 = true))
 
+    // A label can start with a Greek letter.
+    @Test
+    def testNamedParam09(): Unit \ Assert =
+        assertEq(expected = true, namedGreek(α = true))
+
+    // A label can start with an underscore.
+    @Test
+    def testNamedParam10(): Unit \ Assert =
+        assertEq(expected = true, namedUnderscore(_param1 = true))
+
     def named(p1: {param1 = Bool}): Bool = p1#param1
 
     def namedNamed(p1: {param1 = Bool}, _p2: {param2 = Bool}): Bool = p1#param1
@@ -45,5 +55,9 @@ mod Test.Exp.Apply.Named {
     def namedUnnamed(p1: {param1 = Bool}, _p2: Bool): Bool = p1#param1
 
     def unnamedNamed(p1: Bool, _p2: {param2 = Bool}): Bool = p1
+
+    def namedGreek(p1: {α = Bool}): Bool = p1#α
+
+    def namedUnderscore(p1: {_param1 = Bool}): Bool = p1#_param1
 
 }
