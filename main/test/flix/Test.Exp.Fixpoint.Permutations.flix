@@ -265,7 +265,7 @@ mod Test.Exp.Fixpoint.Permutations {
     ///
     def forceToChar(v: Int32): Char = match Char.forDigit(radix=16, v) {
         case Some(c) => c
-        case None    => unreachable!()
+        case None    => bug("unreachable")
     }
 
     ///
@@ -442,7 +442,7 @@ mod Test.Exp.Fixpoint.Permutations {
     ///
     def forceToInt8(v: Int32): Int8 = match Int32.tryToInt8(v) {
         case Some(n) => n
-        case None    => unreachable!()
+        case None    => bug("unreachable")
     }
 
     ///
@@ -535,7 +535,7 @@ mod Test.Exp.Fixpoint.Permutations {
     ///
     def forceToInt16(v: Int32): Int16 = match Int32.tryToInt16(v) {
         case Some(n) => n
-        case None    => unreachable!()
+        case None    => bug("unreachable")
     }
 
     ///

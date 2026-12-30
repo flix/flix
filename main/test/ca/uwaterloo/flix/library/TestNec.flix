@@ -760,7 +760,7 @@ mod TestNec {
     @Test
     def sum06(): Unit \ Assert = match Nec.range(1, 101) {
         case Some(n1) => assertEq(expected = 5050, Nec.sum(n1))
-        case _        => unreachable!()
+        case _        => bug("unreachable")
     }
 
     /////////////////////////////////////////////////////////////////////////////
@@ -1349,7 +1349,7 @@ mod TestNec {
     def iterator02(): Unit \ Assert = region rc {
         match Nec.range(-100, 100) {
             case Some(nec) => assertEq(expected = List.range(-100, 100), nec |> Nec.iterator(rc) |> Iterator.toList)
-            case None      => unreachable!()
+            case None      => bug("unreachable")
         }
     }
 

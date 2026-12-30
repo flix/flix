@@ -165,10 +165,10 @@ mod Test.Eff.Poly.Char {
     @Test
     def testMultipleEffects(): Unit \ Assert =
         let result = run useBoth('a', "before") with handler AskTell {
-            def askTell(x, k) = if (x == 'a') k('b') else unreachable!()
+            def askTell(x, k) = if (x == 'a') k('b') else bug("unreachable")
         } with handler State {
             def get(k) = k("after")
-            def put(x, k) = if (x == "before") k(()) else unreachable!()
+            def put(x, k) = if (x == "before") k(()) else bug("unreachable")
         };
         assertEq(expected = ('b', "after"), result)
 

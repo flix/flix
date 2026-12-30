@@ -113,7 +113,7 @@ pub mod Regex {
         try {
             Pattern.compile("^\\b$")
         } catch {
-            case _: PatternSyntaxException => unreachable!()
+            case _: PatternSyntaxException => bug("unreachable: invalid pattern")
         }
 
     ///

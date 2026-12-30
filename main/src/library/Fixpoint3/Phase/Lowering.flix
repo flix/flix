@@ -412,7 +412,7 @@ pub mod Fixpoint3.Phase.Lowering {
             rv
         case Ram.RamTerm.Meet(_, _, (rv, _), _) =>
             rv
-        case _ => unreachable!()
+        case _ => bug("unreachable: expected RowLoad or Meet")
     }
 
     ///
@@ -433,7 +433,7 @@ pub mod Fixpoint3.Phase.Lowering {
                 let (_, meetDisjointSet) = meetWithMap;
                 MutDisjointSets.union(rv, unifyingRv, meetDisjointSet);
                 loop(t1)
-            case _ => unreachable!()
+            case _ => bug("unreachable: expected RowLoad or Meet")
         };
         loop(term)
     }

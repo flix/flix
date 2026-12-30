@@ -755,7 +755,7 @@ pub mod Map {
                             case None    => acc
                             case Some(w) => insert(k, w, acc)
                         }
-                    case None => unreachable!()
+                    case None => bug("unreachable: key not found")
                 }
             else
                 acc;

@@ -64,9 +64,9 @@ mod TestLogger {
                 let res = "Logging to Console: " + s + k();
                 res
             }
-            def readln(_) = unreachable!()
-            def write(_, _) = unreachable!()
-            def writeErr(_, _) = unreachable!()
-            def writeErrLine(_, _) = unreachable!()
+            def readln(_) = bug("unreachable")
+            def write(_, _) = bug("unreachable")
+            def writeErr(_, _) = bug("unreachable")
+            def writeErrLine(_, _) = bug("unreachable")
         }
 }

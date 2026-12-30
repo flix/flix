@@ -43,7 +43,7 @@ mod Test.Handler.Ask.Char {
         case 'x' => 'y'
         case 'y' => 'z'
         case 'z' => 'a'
-        case _ => unreachable!()
+        case _ => bug("unreachable")
     }
 
     def range(a: Char, b: Char): List[Char] =

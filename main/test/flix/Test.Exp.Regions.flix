@@ -46,7 +46,7 @@ mod Test.Exp.Regions {
             MutList.push(Array.repeat(rc, 8, 1), l);
             match MutList.pop(l) {
                 case Some(a) => assertTrue(a `Array.sameElements` Array.repeat(rc, 8, 1))
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -59,7 +59,7 @@ mod Test.Exp.Regions {
             MutMap.put(1, l, m);
             match MutMap.get(1, m) {
                 case Some(x) => assertTrue(x `MutList.sameElements` l)
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -78,7 +78,7 @@ mod Test.Exp.Regions {
             MutList.push(Array.repeat(rc, 8, 1), l);
             match MutList.pop(l) {
                 case Some(a) => assertTrue(a `Array.sameElements` Array.repeat(rc, 8, 1))
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -91,7 +91,7 @@ mod Test.Exp.Regions {
             MutMap.put(1, l, m);
             match MutMap.get(1, m) {
                 case Some(x) => assertTrue(x `MutList.sameElements` l)
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -104,7 +104,7 @@ mod Test.Exp.Regions {
             MutMap.put(1, l, Array.get(0, a));
             match MutMap.get(1, Array.get(0, a)) {
                 case Some(k) => assertEq(expected = Some(1), MutList.pop(k))
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -117,7 +117,7 @@ mod Test.Exp.Regions {
             MutList.push(a, l);
             match MutList.pop(l) {
                 case Some(b) => assertEq(expected = Some(1), MutMap.get(1, Array.get(0, b)))
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -131,9 +131,9 @@ mod Test.Exp.Regions {
             match MutMap.get(1, m) {
                 case Some(k) => match MutList.pop(k) {
                     case Some(a) => assertEq(expected = 1, Array.get(0, a))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -147,9 +147,9 @@ mod Test.Exp.Regions {
             match MutMap.get(1, Array.get(0, a)) {
                 case Some(k) => match MutList.pop(k) {
                     case Some(b) => assertEq(expected = 1, Array.get(0, b))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -165,9 +165,9 @@ mod Test.Exp.Regions {
             match MutList.pop(l) {
                 case Some(b) => match MutMap.get(1, Array.get(0, b)) {
                     case Some(k) => assertEq(expected = Some(1), MutList.pop(k))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -183,9 +183,9 @@ mod Test.Exp.Regions {
             match MutMap.get(1, m) {
                 case Some(k) => match MutList.pop(k) {
                     case Some(b) => assertEq(expected = Some(1), MutMap.get(1, Array.get(0, b)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -405,7 +405,7 @@ mod Test.Exp.Regions {
                 MutList.push(Array.repeat(rc2, 8, 1), l);
                 match MutList.pop(l) {
                     case Some(a) => assertEq(expected = 1, Array.get(0, a))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -420,7 +420,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, l, m);
                 match MutMap.get(1, m) {
                     case Some(k) => assertEq(expected = Some(1), MutList.pop(k))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -443,7 +443,7 @@ mod Test.Exp.Regions {
                 MutList.push(Array.repeat(rc1, 8, 1), l);
                 match MutList.pop(l) {
                     case Some(a) => assertEq(expected = 1, Array.get(0, a))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -458,7 +458,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, l, m);
                 match MutMap.get(1, m) {
                     case Some(k) => assertEq(expected = Some(1), MutList.nth(0, k))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             };
             assertEq(expected = Some(1), MutList.nth(0, l))
@@ -474,7 +474,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, l, Array.get(0, a));
                 match MutMap.get(1, Array.get(0, a)) {
                     case Some(k) => assertEq(expected = Some(1), MutList.nth(0, k))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -489,7 +489,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, 1, Array.get(0, a)); // Mutate a[0], the MutList `l` above should also be updated by this
                 match MutList.pop(l) {
                     case Some(b) => assertEq(expected = Some(1), MutMap.get(1, Array.get(0, b)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -504,7 +504,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, l, m);
                 match MutMap.get(1, m) {
                     case Some(k) => assertEq(expected = Some(1), MutList.nth(0, k) |> Option.flatMap(Array.nth(0)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -519,7 +519,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, l, Array.get(0, a));
                 match MutMap.get(1, Array.get(0, a)) {
                     case Some(k) => assertEq(expected = Some(1), MutList.nth(0, k) |> Option.flatMap(Array.nth(0)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -537,9 +537,9 @@ mod Test.Exp.Regions {
                 match MutList.pop(l) {
                     case Some(b) => match MutMap.get(1, Array.get(0, b)) {
                         case Some(k) => assertEq(expected = Some(1), MutList.nth(0, k))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -557,7 +557,7 @@ mod Test.Exp.Regions {
                 match MutMap.get(1, m) {
                     case Some(k) => assertEq(expected = Some(1), MutList.nth(0, k) |> Option.flatMap(Array.nth(0))
                                                       |> Option.flatMap(MutMap.get(1)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -649,7 +649,7 @@ mod Test.Exp.Regions {
                     MutMap.put(1, 1, m);
                     assertTrue(match MutList.pop(l) {
                         case Some(n) => MutMap.get(1, n) == Some(1)
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     })
                 }
             }
@@ -667,7 +667,7 @@ mod Test.Exp.Regions {
                     MutMap.put(1, l, m);
                     match MutMap.get(1, m) {
                         case Some(k) => assertEq(expected = Some(1), MutList.pop(k))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     };
                     assertEq(expected = None, MutList.pop(l))
                 }
@@ -687,7 +687,7 @@ mod Test.Exp.Regions {
                     Array.put(m, 0, a);
                     assertTrue(match MutMap.get(1, Array.get(0, a)) {
                         case Some(k) => MutList.pop(k) == Some(1)
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     } and MutList.pop(l) == None)
                 }
             }
@@ -704,7 +704,7 @@ mod Test.Exp.Regions {
                     MutMap.put(1, 1, Array.get(0, a));
                     assertTrue(match MutList.pop(l) {
                         case Some(b) => MutMap.get(1, Array.get(0, b)) == Some(1)
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     })
                 }
             }
@@ -721,7 +721,7 @@ mod Test.Exp.Regions {
                     MutList.push(Array.repeat(rc1, 8, 1), l);
                     match MutMap.get(1, m) {
                         case Some(k) => assertEq(expected = Some(1), MutList.nth(0, k) |> Option.flatMap(Array.nth(0)))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
                 }
             }
@@ -738,7 +738,7 @@ mod Test.Exp.Regions {
                     MutList.push(Array.repeat(rc1, 8, 1), l);
                     match MutMap.get(1, Array.get(0, a)) {
                         case Some(k) => assertEq(expected = Some(1), MutList.nth(0, k) |> Option.flatMap(Array.nth(0)))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
                 }
             }
@@ -758,9 +758,9 @@ mod Test.Exp.Regions {
                     match MutList.pop(l) {
                         case Some(b) => match MutMap.get(1, Array.get(0, b)) {
                             case Some(k) => assertEq(expected = Some(1), MutList.pop(k))
-                            case _       => unreachable!()
+                            case _       => bug("unreachable")
                         }
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     };
                     assertEq(expected = None, MutList.pop(l2))
                 }
@@ -780,7 +780,7 @@ mod Test.Exp.Regions {
                     MutMap.put(1, 1, Array.get(0, a));
                     match MutMap.get(1, m) {
                         case Some(k) => assertEq(expected = Some(1), MutList.nth(0, k) |> Option.flatMap(Array.nth(0)) |> Option.flatMap(MutMap.get(1)))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
                 }
             }
@@ -824,7 +824,7 @@ mod Test.Exp.Regions {
             MutList.push(Ref.fresh(rc, Array.repeat(rc, 8, 1)), Ref.get(l));
             match MutList.pop(Ref.get(l)) {
                 case Some(a) => assertTrue((Ref.get(a)) `Array.sameElements` Array.repeat(rc, 8, 1))
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -837,7 +837,7 @@ mod Test.Exp.Regions {
             MutMap.put(1, l, m);
             match MutMap.get(1, m) {
                 case Some(x) => assertTrue(Ref.get(x) `MutList.sameElements` Ref.get(l))
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -856,7 +856,7 @@ mod Test.Exp.Regions {
             MutList.push(Array.repeat(rc, 8, 1), Ref.get(l));
             match MutList.pop(Ref.get(l)) {
                 case Some(a) => assertTrue(a `Array.sameElements` Array.repeat(rc, 8, 1))
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -869,7 +869,7 @@ mod Test.Exp.Regions {
             MutMap.put(1, l, Ref.get(Array.get(0, Ref.get(a))));
             match MutMap.get(1, Ref.get(Array.get(0, Ref.get(a)))) {
                 case Some(k) => assertEq(expected = Some(1), MutList.pop(Ref.get(k)))
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -882,7 +882,7 @@ mod Test.Exp.Regions {
             MutList.push(a, Ref.get(l));
             match MutList.pop(Ref.get(l)) {
                 case Some(b) => assertEq(expected = Some(1), MutMap.get(1, Ref.get(Array.get(0, Ref.get(b)))))
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -896,9 +896,9 @@ mod Test.Exp.Regions {
             match MutMap.get(1, Ref.get(m)) {
                 case Some(k) => match MutList.pop(Ref.get(k)) {
                     case Some(a) => assertEq(expected = 1, Array.get(0, Ref.get(a)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -912,9 +912,9 @@ mod Test.Exp.Regions {
             match MutMap.get(1, Ref.get(Array.get(0, Ref.get(a)))) {
                 case Some(k) => match MutList.pop(Ref.get(k)) {
                     case Some(b) => assertEq(expected = 1, Array.get(0, Ref.get(b)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -930,9 +930,9 @@ mod Test.Exp.Regions {
             match MutList.pop(Ref.get(l)) {
                 case Some(b) => match MutMap.get(1, Ref.get(Array.get(0, Ref.get(b)))) {
                     case Some(k) => assertEq(expected = Some(1), MutList.pop(Ref.get(k)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -948,9 +948,9 @@ mod Test.Exp.Regions {
             match MutMap.get(1, Ref.get(m)) {
                 case Some(k) => match MutList.pop(Ref.get(k)) {
                     case Some(b) => assertEq(expected = Some(1), MutMap.get(1, Ref.get(Array.get(0, Ref.get(b)))))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
-                case _       => unreachable!()
+                case _       => bug("unreachable")
             }
         }
 
@@ -1048,7 +1048,7 @@ mod Test.Exp.Regions {
                 MutList.push(Ref.fresh(rc1, Array.repeat(rc2, 8, 1)), Ref.get(l));
                 match MutList.pop(Ref.get(l)) {
                     case Some(a) => assertEq(expected = 1, Array.get(0, Ref.get(a)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -1063,7 +1063,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, l, Ref.get(Ref.get(m)));
                 match MutMap.get(1, Ref.get(Ref.get(m))) {
                     case Some(k) => assertEq(expected = Some(1), MutList.pop(Ref.get(k)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -1088,7 +1088,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, l, Ref.get(Array.get(0, Ref.get(a))));
                 match MutMap.get(1, Ref.get(Array.get(0, Ref.get(a)))) {
                     case Some(k) => assertEq(expected = Some(1), MutList.nth(0, Ref.get(k)))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -1103,7 +1103,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, 1, Ref.get(Array.get(0, Ref.get(a)))); // Mutate a[0], the MutList `l` above should also be updated by this
                 match MutList.pop(Ref.get(l)) {
                     case Some(b) => assertEq(expected = Some(1), MutMap.get(1, Ref.get(Array.get(0, Ref.get(b)))))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -1118,7 +1118,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, l, Ref.get(m));
                 match MutMap.get(1, Ref.get(m)) {
                     case Some(k) => assertEq(expected = Some(1), MutList.nth(0, Ref.get(k)) |> Option.flatMap(arr -> Array.nth(0, Ref.get(arr))))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -1133,7 +1133,7 @@ mod Test.Exp.Regions {
                 MutMap.put(1, l, Ref.get(Array.get(0, Ref.get(a))));
                 match MutMap.get(1, Ref.get(Array.get(0, Ref.get(a)))) {
                     case Some(k) => assertEq(expected = Some(1), MutList.nth(0, Ref.get(k)) |> Option.flatMap(arr -> Array.nth(0, Ref.get(arr))))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -1151,9 +1151,9 @@ mod Test.Exp.Regions {
                 match MutList.pop(Ref.get(l)) {
                     case Some(b) => match MutMap.get(1, Ref.get(Array.get(0, Ref.get(b)))) {
                         case Some(k) => assertEq(expected = Some(1), MutList.nth(0, Ref.get(k)))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -1171,7 +1171,7 @@ mod Test.Exp.Regions {
                 match MutMap.get(1, Ref.get(m)) {
                     case Some(k) => assertEq(expected = Some(1), MutList.nth(0, Ref.get(k)) |> Option.flatMap(arr -> Array.nth(0, Ref.get(arr)))
                                                                |> Option.flatMap(m1 -> MutMap.get(1, Ref.get(m1))))
-                    case _       => unreachable!()
+                    case _       => bug("unreachable")
                 }
             }
         }
@@ -1270,7 +1270,7 @@ mod Test.Exp.Regions {
                     MutMap.put(1, 1, Ref.get(m));
                     match MutList.pop(Ref.get(l)) {
                         case Some(n) => assertEq(expected = Some(1), MutMap.get(1, Ref.get(n)))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
                 }
             }
@@ -1288,7 +1288,7 @@ mod Test.Exp.Regions {
                     MutMap.put(1, l, Ref.get(m));
                     match MutMap.get(1, Ref.get(m)) {
                         case Some(k) => assertEq(expected = Some(1), MutList.pop(Ref.get(k)))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     };
                     assertEq(expected = None, MutList.pop(Ref.get(l)))
                 }
@@ -1308,7 +1308,7 @@ mod Test.Exp.Regions {
                     Array.put(m, 0, Ref.get(a));
                     match MutMap.get(1, Ref.get(Array.get(0, Ref.get(a)))) {
                         case Some(k) => assertEq(expected = Some(1), MutList.pop(Ref.get(k)))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     };
                     assertEq(expected = None, MutList.pop(Ref.get(l)))
                 }
@@ -1326,7 +1326,7 @@ mod Test.Exp.Regions {
                     MutMap.put(1, 1, Ref.get(Array.get(0, Ref.get(a))));
                     match MutList.pop(Ref.get(l)) {
                         case Some(b) => assertEq(expected = Some(1), MutMap.get(1, Ref.get(Array.get(0, Ref.get(b)))))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
                 }
             }
@@ -1343,7 +1343,7 @@ mod Test.Exp.Regions {
                     MutList.push(Ref.fresh(rc2, Array.repeat(rc1, 8, 1)), Ref.get(l));
                     match MutMap.get(1, Ref.get(m)) {
                         case Some(k) => assertEq(expected = Some(1), MutList.nth(0, Ref.get(k)) |> Option.flatMap(arr -> Array.nth(0, Ref.get(arr))))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
                 }
             }
@@ -1360,7 +1360,7 @@ mod Test.Exp.Regions {
                     MutList.push(Ref.fresh(rc1, Array.repeat(rc1, 8, 1)), Ref.get(l));
                     match MutMap.get(1, Ref.get(Array.get(0, Ref.get(a)))) {
                         case Some(k) => assertEq(expected = Some(1), MutList.nth(0, Ref.get(k)) |> Option.flatMap(arr -> Array.nth(0, Ref.get(arr))))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
                 }
             }
@@ -1380,9 +1380,9 @@ mod Test.Exp.Regions {
                     match MutList.pop(Ref.get(l)) {
                         case Some(b) => match MutMap.get(1, Ref.get(Array.get(0, Ref.get(b)))) {
                             case Some(k) => assertEq(expected = Some(1), MutList.pop(Ref.get(k)))
-                            case _       => unreachable!()
+                            case _       => bug("unreachable")
                         }
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     };
                     assertEq(expected = None, MutList.pop(Ref.get(l2)))
                 }
@@ -1403,7 +1403,7 @@ mod Test.Exp.Regions {
                     match MutMap.get(1, Ref.get(m)) {
                         case Some(k) => assertEq(expected = Some(1), MutList.nth(0, Ref.get(k)) |> Option.flatMap(arr -> Array.nth(0, Ref.get(arr)))
                                                                    |> Option.flatMap(m1 -> MutMap.get(1, Ref.get(m1))))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
                 }
             }
@@ -1424,7 +1424,7 @@ mod Test.Exp.Regions {
                     match MutMap.get(1, Ref.get(Ref.get(Ref.get(Ref.get(m)))))                    {
                         case Some(k) => assertEq(expected = Some(1), MutList.nth(0, Ref.get(k)) |> Option.flatMap(arr -> Array.nth(0, Ref.get(arr)))
                                                                    |> Option.flatMap(m1 -> MutMap.get(1, Ref.get(Ref.get(Ref.get(Ref.get(m1)))))))
-                        case _       => unreachable!()
+                        case _       => bug("unreachable")
                     }
                 }
             }

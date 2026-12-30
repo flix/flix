@@ -46,7 +46,7 @@ pub mod Net.IpAddr {
         case b1 :: b2 :: b3 :: b4 :: b5 :: b6 :: b7 :: b8 :: b9 :: b10 :: b11 :: b12 :: b13 :: b14 :: b15 :: b16 :: Nil => {
             IpAddr.V6(Ipv6Addr.Ipv6Addr(b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16))
         }
-        case _ => unreachable!()
+        case _ => bug("unreachable: expected 4 or 16 bytes")
     }
 
     ///
