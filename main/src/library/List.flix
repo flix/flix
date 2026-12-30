@@ -613,7 +613,7 @@ pub mod List {
     def at(i: Int32, l: List[a]): a = match (i, l) {
         case (0, x :: _)  => x
         case (p, _ :: xs) => at(p - 1, xs)
-        case _            => unreachable!()
+        case _            => bug("unreachable: index out of bounds")
     }
 
     ///
@@ -693,7 +693,7 @@ pub mod List {
         def loop(ll, acc) = match ll {
             case x1 :: Nil => x1 :: acc
             case x1 :: xs  => loop(xs, a :: x1 :: acc)
-            case _         => unreachable!()
+            case _         => bug("unreachable: empty list")
         };
         match l {
             case Nil => Nil
@@ -710,7 +710,7 @@ pub mod List {
         def loop(ll, acc) = match ll {
             case x :: Nil => reverseAppend(x, acc)
             case x1 :: xs => loop(xs, reverseAppend(l1, reverseAppend(x1, acc)))
-            case _        => unreachable!()
+            case _        => bug("unreachable: empty list")
         };
         match l2 {
             case Nil => Nil
@@ -752,7 +752,7 @@ pub mod List {
     def applyListHelper(l1: List[a], l2: List[List[a]]): List[List[a]] = match (l1, l2) {
         case (Nil, Nil)         => Nil
         case (x :: xs, y :: ys) => (x :: y) :: applyListHelper(xs, ys)
-        case _                  => unreachable!()
+        case _                  => bug("unreachable: lists of different lengths")
     }
 
     ///
@@ -905,7 +905,7 @@ pub mod List {
         def loop(ll, acc) = match ll {
             case _ :: Nil => acc
             case x :: xs  => loop(xs, x :: acc)
-            case Nil      => unreachable!()
+            case Nil      => bug("unreachable: empty list")
         };
         match l {
             case Nil => None

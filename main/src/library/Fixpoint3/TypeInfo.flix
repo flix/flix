@@ -129,7 +129,7 @@ pub mod Fixpoint3.TypeInfo {
             // Don't copy arrays, just cast them.
             unchecked_cast(arr as TypeInformation)
         }
-        case _ => unreachable!()
+        case _ => bug("unreachable: expected Datalog")
     }
 
     ///

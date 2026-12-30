@@ -85,7 +85,7 @@ pub mod Fixpoint3.Phase.Compiler {
     ///
     pub def enumerateRules(d: Datalog): Vector[(Int32, Constraint)] = match d {
         case Datalog(_, rules) => Vector.mapWithIndex(i -> r -> (i, r), rules)
-        case _                 => unreachable!()
+        case _                 => bug("unreachable: expected Datalog")
     }
 
     ///

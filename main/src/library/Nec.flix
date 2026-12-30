@@ -387,7 +387,7 @@ pub mod Nec {
         def loop(ix: Int32, k: Nec[Int32] -> Nec[Int32]) = match (e - 1) {
             case e1 if ix == e1 => k(singleton(ix))
             case e1 if ix < e1  => loop(ix + 1, ks -> k(cons(ix, ks)))
-            case _              => unreachable!()
+            case _              => bug("unreachable: index out of range")
         };
         if (b < e)
             loop(b, ks -> ks) |> Some
@@ -476,7 +476,7 @@ pub mod Nec {
         case ViewLeft.OneLeft(x) => singleton(x :: Nil)
         case ViewLeft.SomeLeft(x, xs) => match fromList(List.permutations(x :: toList(xs))) {
             case Some(ans) => ans
-            case None      => unreachable!()
+            case None      => bug("unreachable: empty list")
         }
     }
     ///
@@ -488,7 +488,7 @@ pub mod Nec {
         case ViewLeft.OneLeft(x) => cons(x :: Nil, singleton(Nil))
         case ViewLeft.SomeLeft(x, xs) => match fromList(List.subsequences(x :: toList(xs))) {
             case Some(ans) => ans
-            case None      => unreachable!()
+            case None      => bug("unreachable: empty list")
         }
     }
 
@@ -888,7 +888,7 @@ pub mod Nec {
         let ans = toArray(rc, c) !> Array.sort |> fromArray;
         match ans {
             case Some(n1) => n1
-            case None     => unreachable!()
+            case None     => bug("unreachable: empty array")
         }
     }
 
@@ -903,7 +903,7 @@ pub mod Nec {
         let ans = toArray(rc, c) !> Array.sortBy(f) |> fromArray;
         match ans {
             case Some(n1) => n1
-            case None     => unreachable!()
+            case None     => bug("unreachable: empty array")
         }
     }
 
@@ -918,7 +918,7 @@ pub mod Nec {
         let ans = toArray(rc, c) !> Array.sortWith(cmp) |> fromArray;
         match ans {
             case Some(n1) => n1
-            case None     => unreachable!()
+            case None     => bug("unreachable: empty array")
         }
     }
 

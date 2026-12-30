@@ -172,7 +172,7 @@ pub mod Fixpoint3.Solver {
     ///
     def provenanceToModel(d: Datalog): Datalog = match d {
         case Provenance(_, facts) => Model(provenanceModeltoModel(facts))
-        case _                    => unreachable!()
+        case _                    => bug("unreachable: expected Provenance")
     }
 
     ///

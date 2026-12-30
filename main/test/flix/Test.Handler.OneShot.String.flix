@@ -128,7 +128,7 @@ mod Test.Handler.OneShot.String {
     def next(c: String): String = match c {
         case "a" => "b"
         case "b" => "a"
-        case _   => unreachable!()
+        case _   => bug("unreachable")
     }
 
 }

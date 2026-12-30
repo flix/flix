@@ -296,7 +296,7 @@ pub mod Nel {
         let Nel(x, xs) = l;
         match List.mapWithIndex(f, x :: xs) {
             case y :: ys => Nel(y, ys)
-            case _       => unreachable!()
+            case _       => bug("unreachable: empty list")
         }
 
     ///
@@ -333,7 +333,7 @@ pub mod Nel {
     pub def reverse(l: Nel[a]): Nel[a] = match l {
         case Nel(x, xs) => match List.reverse(x :: xs) {
             case y :: ys => Nel(y, ys)
-            case _       => unreachable!()
+            case _       => bug("unreachable: empty list")
         }
     }
 
@@ -351,7 +351,7 @@ pub mod Nel {
     pub def permutations(l: Nel[a]): Nel[List[a]] = match l {
         case Nel(x, xs) => match List.permutations(x :: xs) {
             case y :: ys => Nel(y, ys)
-            case Nil     => unreachable!()
+            case Nil     => bug("unreachable: empty list")
         }
     }
 
@@ -363,7 +363,7 @@ pub mod Nel {
     pub def subsequences(l: Nel[a]): Nel[List[a]] = match l {
         case Nel(x, xs) => match List.subsequences(x :: xs) {
             case y :: ys => Nel(y, ys)
-            case Nil     => unreachable!()
+            case Nil     => bug("unreachable: empty list")
         }
     }
 
@@ -422,7 +422,7 @@ pub mod Nel {
         def loop(ll, k) = match ll {
             case x :: Nil => k(g(x))
             case x :: xs  => loop(xs, ks -> k(f(x, ks)))
-            case _        => unreachable!()
+            case _        => bug("unreachable: empty list")
         };
         let Nel(x, xs) = l;
         loop(x :: xs, z -> z)
@@ -450,7 +450,7 @@ pub mod Nel {
     ///
     pub def reduceRight(f: (a, a) -> a \ ef, l: Nel[a]): a \ ef = match l {
         case Nel(x, xs) => match List.reduceRight(f, x :: xs) {
-            case None    => unreachable!()
+            case None    => bug("unreachable: empty list")
             case Some(v) => v
         }
     }
@@ -609,7 +609,7 @@ pub mod Nel {
         let list = toArray(rc, l) !> Array.sort |> Array.toList;
         match list {
             case x :: xs => Nel(x, xs)
-            case _       => unreachable!()
+            case _       => bug("unreachable: empty list")
         }
     }
 
@@ -625,7 +625,7 @@ pub mod Nel {
         let list = toArray(rc, l) !> Array.sortBy(f) |> Array.toList;
         match list {
             case x :: xs => Nel(x, xs)
-            case _       => unreachable!()
+            case _       => bug("unreachable: empty list")
         }
     }
 
@@ -641,7 +641,7 @@ pub mod Nel {
         let list = toArray(rc, l) !> Array.sortWith(cmp) |> Array.toList;
         match list {
             case x :: xs => Nel(x, xs)
-            case _       => unreachable!()
+            case _       => bug("unreachable: empty list")
         }
     }
 

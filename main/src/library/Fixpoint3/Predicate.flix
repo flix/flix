@@ -268,7 +268,7 @@ pub mod Fixpoint3.Predicate {
     ///
     def bodyAtomToFullRelSym(body: BodyPredicate): RelSym = match body {
         case BodyAtom(pred, den, _, _, terms) => RelSym.Symbol(pred, Vector.length(terms), den)
-        case _                                => unreachable!()
+        case _                                => bug("unreachable: expected BodyAtom")
     }
 
 }

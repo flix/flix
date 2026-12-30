@@ -12,7 +12,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             f1()
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -23,7 +23,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             f2()
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -35,7 +35,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             f3()
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -46,7 +46,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             r(0)
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -57,7 +57,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             r(1)
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -68,7 +68,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             r(10)
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -77,7 +77,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             mutual1(0)
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -86,7 +86,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             mutual1(1)
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -95,7 +95,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             mutual1(2)
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -104,7 +104,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             mutual1(3)
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -113,7 +113,7 @@ mod Test.Handler.MultiShot.Unit {
         let result = run {
             mutual1(10)
         } with handler AskTell {
-            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else unreachable!()
+            def askTell(x, k) = if (k(x) == () and k(x) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 

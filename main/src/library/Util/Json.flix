@@ -302,7 +302,7 @@ pub mod Util.Json {
     def hexDigit(n: Int32): Char =
         match Char.forDigit(radix = 16, n) {
             case Some(c) => c
-            case None    => unreachable!()
+            case None    => bug("unreachable: digit out of range")
         }
 
     ///

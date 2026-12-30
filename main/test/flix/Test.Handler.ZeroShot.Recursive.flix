@@ -9,7 +9,7 @@ mod Test.Handler.ZeroShot.Recursive {
     @Test
     def testRecursiveTryWith01(): Unit \ Assert =
         def r(x) = run {
-            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); unreachable!() }
+            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); bug("unreachable: handler does not resume") }
         } with handler Exc {
             def raise(_k) = 42
         };
@@ -18,7 +18,7 @@ mod Test.Handler.ZeroShot.Recursive {
     @Test
     def testRecursiveTryWith02(): Unit \ Assert =
         def r(x) = run {
-            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); unreachable!() }
+            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); bug("unreachable: handler does not resume") }
         } with handler Exc {
             def raise(_k) = 42
         };
@@ -27,7 +27,7 @@ mod Test.Handler.ZeroShot.Recursive {
     @Test
     def testRecursiveTryWith03(): Unit \ Assert =
         def r(x) = run {
-            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); unreachable!() }
+            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); bug("unreachable: handler does not resume") }
         } with handler Exc {
             def raise(_k) = 42
         };
@@ -36,7 +36,7 @@ mod Test.Handler.ZeroShot.Recursive {
     @Test
     def testRecursiveTryWith04(): Unit \ Assert =
         def r(x) = run {
-            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); unreachable!() }
+            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); bug("unreachable: handler does not resume") }
         } with handler Exc {
             def raise(_k) = 42
         };
@@ -45,7 +45,7 @@ mod Test.Handler.ZeroShot.Recursive {
     @Test
     def testRecursiveTryWith05(): Unit \ Assert =
         def r(x) = run {
-            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); unreachable!() }
+            if (x == 0) 0 else { let _ = r(x - 1); Exc.raise(); bug("unreachable: handler does not resume") }
         } with handler Exc {
             def raise(_k) = 42
         };

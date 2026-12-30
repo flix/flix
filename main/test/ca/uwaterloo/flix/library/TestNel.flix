@@ -531,7 +531,7 @@ mod TestNel {
     @Test
     def sum06(): Unit \ Assert = match List.range(1, 101) {
         case x :: xs => assertEq(expected = 5050, Nel.sum(Nel(x, xs)))
-        case _       => unreachable!()
+        case _       => bug("unreachable")
     }
 
 
@@ -1142,7 +1142,7 @@ mod TestNel {
                     assertEq(expected = 1, Nel.length(ll));
                     assertEq(expected = Set#{1}, ll |> Nel.toList |> List.toSet)
                 }
-                case _        => assertEq(expected = (), unreachable!())
+                case _        => assertEq(expected = (), bug("unreachable"))
             }
         } with Shuffle.runWithIO
 
@@ -1155,7 +1155,7 @@ mod TestNel {
                     assertEq(expected = 3, Nel.length(ll));
                     assertEq(expected = Set#{1, 2, 3}, ll |> Nel.toList |> List.toSet)
                 }
-                case _        => assertEq(expected = (), unreachable!())
+                case _        => assertEq(expected = (), bug("unreachable"))
             }
         } with Shuffle.runWithIO
 
@@ -1168,7 +1168,7 @@ mod TestNel {
                     assertEq(expected = 8, Nel.length(ll));
                     assertEq(expected = Set#{1, 2, 3, 4, 5, 6, 7, 8}, ll |> Nel.toList |> List.toSet)
                 }
-                case _        => assertEq(expected = (), unreachable!())
+                case _        => assertEq(expected = (), bug("unreachable"))
             }
         } with Shuffle.runWithIO
 

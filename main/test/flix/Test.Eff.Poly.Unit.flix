@@ -36,7 +36,7 @@ mod Test.Eff.Poly.Unit {
     def testAskTellMultiShot(): Unit \ Assert =
         let result = run AskTell.askTell(()) with handler AskTell {
             def askTell(x, k) =
-                if (x == () and k(()) == () and k(()) == ()) () else unreachable!()
+                if (x == () and k(()) == () and k(()) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -70,7 +70,7 @@ mod Test.Eff.Poly.Unit {
         } with handler State {
             def get(k) = k(())
             def put(x, k) =
-                if (x == () and k(()) == () and k(()) == ()) () else unreachable!()
+                if (x == () and k(()) == () and k(()) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -92,7 +92,7 @@ mod Test.Eff.Poly.Unit {
     def testResultMultiShot(): Unit \ Assert =
         let result = run fail() with handler Result {
             def fail(error, k) =
-                if (error == "boom" and k(()) == () and k(()) == ()) () else unreachable!()
+                if (error == "boom" and k(()) == () and k(()) == ()) () else bug("unreachable")
         };
         assertEq(expected = (), result)
 
@@ -156,10 +156,10 @@ mod Test.Eff.Poly.Unit {
     @Test
     def testMultipleEffects(): Unit \ Assert =
         let result = run useBoth((), "before") with handler AskTell {
-            def askTell(x, k) = if (x == ()) k(()) else unreachable!()
+            def askTell(x, k) = if (x == ()) k(()) else bug("unreachable")
         } with handler State {
             def get(k) = k("after")
-            def put(x, k) = if (x == "before") k(()) else unreachable!()
+            def put(x, k) = if (x == "before") k(()) else bug("unreachable")
         };
         assertEq(expected = ((), "after"), result)
 
