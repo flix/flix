@@ -390,6 +390,20 @@ class TestLexer extends AnyFunSuite with TestUtils {
     expectError[LexerError.UnexpectedChar](result)
   }
 
+  test("LexerError.UnexpectedChar.08") {
+    // An em space, which is a Unicode space but not whitespace.
+    val input = "\u2003"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
+  test("LexerError.UnexpectedChar.09") {
+    // A form feed, which is an ASCII control character but not whitespace.
+    val input = "\u000C"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[LexerError.UnexpectedChar](result)
+  }
+
   test("LexerError.UnterminatedBlockComment.01") {
     val input =
       s"""
@@ -788,6 +802,11 @@ class TestLexer extends AnyFunSuite with TestUtils {
 
   test("ColonColon.Hyphen.02") {
     assertResult(List(TokenKind.KeywordUse, TokenKind.NameLowercase, TokenKind.Minus, TokenKind.NameLowercase, TokenKind.ColonColonTight, TokenKind.NameUppercase))(kindsOf("use flix-json::Board"))
+  }
+
+  test("Whitespace.01") {
+    // A space, a tab, a line feed and a carriage return separate tokens.
+    assertResult(List(TokenKind.NameLowercase, TokenKind.NameLowercase, TokenKind.NameLowercase, TokenKind.NameLowercase))(kindsOf("a b\tc\r\nd"))
   }
 
   test("NameMath.01") {
