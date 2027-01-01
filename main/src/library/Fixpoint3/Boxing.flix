@@ -120,7 +120,7 @@ pub mod Fixpoint3.Boxing {
     ///
     def initializeInternal(rc: Region[r], program: RamProgram, withProv: Bool): Boxing[r] \ { Read[r], Write[r] } =
         let RamProgram.Program(_, _, _, _, typeInfo) = program;
-        let max = 1 + Vector.map(v -> Option.getWithDefault(0, Vector.maximum(v)), typeInfo) |> Vector.maximum |> Option.getWithDefault(-1);
+        let max = 1 + (Vector.map(v -> Option.getWithDefault(0, Vector.maximum(v)), typeInfo) |> Vector.maximum |> Option.getWithDefault(-1));
         let intToBox = Vector.init(_ -> MutList.empty(rc), max);
         let boxToInt = Vector.init(_ -> BPlusTree.empty(rc), max);
         let locks = Vector.init(_ -> mkLock(rc), max);

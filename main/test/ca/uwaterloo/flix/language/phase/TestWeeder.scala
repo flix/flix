@@ -1630,9 +1630,9 @@ class TestWeeder extends AnyFunSuite with TestUtils {
   test("MixedOperators.02") {
     val input =
       """
-        |def f(): Int32 = 2 * 3 `A.⊕` 4
+        |def f(): Int32 = 2 * 3 `A.add` 4
         |mod A {
-        |    pub def ⊕(x: Int32, y: Int32): Int32 = x
+        |    pub def add(x: Int32, y: Int32): Int32 = x
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)

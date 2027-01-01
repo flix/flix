@@ -2061,19 +2061,19 @@ mod TestVector {
 
     @Test
     def foldLeft01(): Unit \ Assert =
-        assertEq(expected = 100, Vector.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Vector#{}))
+        assertEq(expected = 100, Vector.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Vector#{}))
 
     @Test
     def foldLeft02(): Unit \ Assert =
-        assertEq(expected = 198, Vector.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Vector#{1}))
+        assertEq(expected = 198, Vector.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Vector#{1}))
 
     @Test
     def foldLeft03(): Unit \ Assert =
-        assertEq(expected = 196, Vector.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Vector#{1, 2}))
+        assertEq(expected = 196, Vector.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Vector#{1, 2}))
 
     @Test
     def foldLeft04(): Unit \ Assert =
-        assertEq(expected = 386, Vector.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Vector#{1, 2, 3}))
+        assertEq(expected = 386, Vector.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Vector#{1, 2, 3}))
 
     /////////////////////////////////////////////////////////////////////////////
     // foldRight                                                               //
@@ -2081,19 +2081,19 @@ mod TestVector {
 
     @Test
     def foldRight01(): Unit \ Assert =
-        assertEq(expected = 100, Vector.foldRight((e, i) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Vector#{}))
+        assertEq(expected = 100, Vector.foldRight((e, i) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Vector#{}))
 
     @Test
     def foldRight02(): Unit \ Assert =
-        assertEq(expected = 198, Vector.foldRight((e, i) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Vector#{1}))
+        assertEq(expected = 198, Vector.foldRight((e, i) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Vector#{1}))
 
     @Test
     def foldRight03(): Unit \ Assert =
-        assertEq(expected = 194, Vector.foldRight((e, i) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Vector#{1, 2}))
+        assertEq(expected = 194, Vector.foldRight((e, i) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Vector#{1, 2}))
 
     @Test
     def foldRight04(): Unit \ Assert =
-        assertEq(expected = 382, Vector.foldRight((e, i) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Vector#{1, 2, 3}))
+        assertEq(expected = 382, Vector.foldRight((e, i) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Vector#{1, 2, 3}))
 
     /////////////////////////////////////////////////////////////////////////////
     // foldMap                                                                 //

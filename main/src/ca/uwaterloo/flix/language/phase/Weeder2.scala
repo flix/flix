@@ -1398,7 +1398,7 @@ object Weeder2 {
       *
       *   - a math symbol or a letter name meets a different user-defined operator. It can only be chained
       *     with itself. Backticks make no difference, but a module path makes a different name.
-      *   - a math symbol meets one of `+`, `-`, `*` and `/`.
+      *   - a user-defined operator meets one of `+`, `-`, `*` and `/`.
       *
       * Two ASCII operators can be mixed, e.g. `f <$> x <*> y`.
       */
@@ -1406,9 +1406,9 @@ object Weeder2 {
       if (isUserDefinedOperator(op1.kind) && isUserDefinedOperator(op2.kind)) {
         val isAscii = op1.kind == TokenKind.AsciiOperator && op2.kind == TokenKind.AsciiOperator
         !isAscii && op1.name != op2.name
-      } else if (op1.kind == TokenKind.MathSymbol) {
+      } else if (isUserDefinedOperator(op1.kind)) {
         isArithmeticOperator(op2.kind)
-      } else if (op2.kind == TokenKind.MathSymbol) {
+      } else if (isUserDefinedOperator(op2.kind)) {
         isArithmeticOperator(op1.kind)
       } else {
         false

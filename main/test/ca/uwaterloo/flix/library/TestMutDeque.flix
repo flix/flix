@@ -855,21 +855,21 @@ mod TestMutDeque {
 
     @Test
     def foldLeft01(): Unit \ Assert = region rc {
-        assertEq(expected = 100, MutDeque.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, MutDeque.empty(rc)))
+        assertEq(expected = 100, MutDeque.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, MutDeque.empty(rc)))
     }
 
     @Test
     def foldLeft02(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
         MutDeque.pushBack(1, d);
-        assertEq(expected = 198, MutDeque.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, d))
+        assertEq(expected = 198, MutDeque.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, d))
     }
 
     @Test
     def foldLeft03(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
         MutDeque.pushFront(1, d);
-        assertEq(expected = 198, MutDeque.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, d))
+        assertEq(expected = 198, MutDeque.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, d))
     }
 
     @Test
@@ -877,7 +877,7 @@ mod TestMutDeque {
         let d = MutDeque.empty(rc);
         MutDeque.pushFront(1, d);
         MutDeque.pushBack(2, d);
-        assertEq(expected = 196, MutDeque.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, d))
+        assertEq(expected = 196, MutDeque.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, d))
     }
 
     @Test
@@ -886,7 +886,7 @@ mod TestMutDeque {
         MutDeque.pushBack(2, d);
         MutDeque.pushBack(3, d);
         MutDeque.pushFront(1, d);
-        assertEq(expected = 386, MutDeque.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, d))
+        assertEq(expected = 386, MutDeque.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, d))
     }
 
 
@@ -903,21 +903,21 @@ mod TestMutDeque {
 
     @Test
     def foldRight01(): Unit \ Assert = region rc {
-        assertEq(expected = 100, MutDeque.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, MutDeque.empty(rc)))
+        assertEq(expected = 100, MutDeque.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, MutDeque.empty(rc)))
     }
 
     @Test
     def foldRight02(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
         MutDeque.pushBack(1, d);
-        assertEq(expected = 198, MutDeque.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, d))
+        assertEq(expected = 198, MutDeque.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, d))
     }
 
     @Test
     def foldRight03(): Unit \ Assert = region rc {
         let d = MutDeque.empty(rc);
         MutDeque.pushFront(1, d);
-        assertEq(expected = 198, MutDeque.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, d))
+        assertEq(expected = 198, MutDeque.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, d))
     }
 
     @Test
@@ -925,7 +925,7 @@ mod TestMutDeque {
         let d = MutDeque.empty(rc);
         MutDeque.pushFront(1, d);
         MutDeque.pushBack(2, d);
-        assertEq(expected = 194, MutDeque.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, d))
+        assertEq(expected = 194, MutDeque.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, d))
     }
 
     @Test
@@ -934,7 +934,7 @@ mod TestMutDeque {
         MutDeque.pushBack(2, d);
         MutDeque.pushBack(3, d);
         MutDeque.pushFront(1, d);
-        assertEq(expected = 382, MutDeque.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, d))
+        assertEq(expected = 382, MutDeque.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, d))
     }
 
 
