@@ -785,12 +785,12 @@ object Weeder2 {
             Nel.of(unitFormalParameter(t.loc))
           } else {
             val fparams = params.map(visitParameter(_, presence))
-            // Check for duplicates
+            // Check for duplicates. Only the wildcard `_` may repeat.
             val paramsWithoutWildcards = fparams.filter {
               p => Wildness.mk(p.ident.name) match {
-                case Wildness.Wild => false
-                case Wildness.LabelledWild(_) => false
                 case Wildness.NotWild => true
+                case Wildness.Wild => false
+                case Wildness.LabelledWild(_) => true
               }
             }
             val errors = SeqOps.getDuplicates(paramsWithoutWildcards, (p: FormalParam) => p.ident.name)
@@ -3503,14 +3503,14 @@ object Weeder2 {
     /**
       * Reports a [[DuplicateTypeParam]] error for every type parameter in `tparams` that repeats an earlier name.
       *
-      * Wildcard names (prefixed with `_`) are exempt, as they are for formal parameters.
+      * Only the wildcard `_` may repeat, as for formal parameters.
       */
     private def checkDuplicateTypeParams(tparams: List[TypeParam])(implicit sctx: SharedContext): Unit = {
       val tparamsWithoutWildcards = tparams.filter {
         t => Wildness.mk(t.ident.name) match {
-          case Wildness.Wild => false
-          case Wildness.LabelledWild(_) => false
           case Wildness.NotWild => true
+          case Wildness.Wild => false
+          case Wildness.LabelledWild(_) => true
         }
       }
       val errors = SeqOps.getDuplicates(tparamsWithoutWildcards, (t: TypeParam) => t.ident.name).map {
