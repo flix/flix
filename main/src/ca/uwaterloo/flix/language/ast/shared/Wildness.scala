@@ -7,42 +7,42 @@
 package ca.uwaterloo.flix.language.ast.shared
 
 /**
-  * A common super-type for what a name is: an ordinary name, the wildcard, or a wildcard with a label.
+  * A common super-type for the wildness of a name: not a wildcard, the wildcard, or a wildcard with a label.
   */
-sealed trait NameKind
+sealed trait Wildness
 
-object NameKind {
+object Wildness {
 
   /**
-    * An ordinary name, e.g. `x` or `Foo`.
+    * The name is not a wildcard, e.g. `x` or `Foo`.
     */
-  case object Ordinary extends NameKind
+  case object NotWild extends Wildness
 
   /**
-    * The wildcard `_`.
+    * The name is the wildcard `_`.
     */
-  case object Wild extends NameKind
+  case object Wild extends Wildness
 
   /**
-    * A wildcard with a label, e.g. `_x`.
+    * The name is a wildcard with a label, e.g. `_x`.
     *
     * @param label the name without its underscore, e.g. `x` for `_x`.
     */
-  case class LabelledWild(label: String) extends NameKind
+  case class LabelledWild(label: String) extends Wildness
 
   /**
-    * Returns the kind of the given `name`.
+    * Returns the wildness of the given `name`.
     *
     * This is the place that reads the underscore of a name. A phase should match on the result,
     * and not look at the character itself.
     */
-  def of(name: String): NameKind = {
+  def of(name: String): Wildness = {
     if (name == "_") {
       Wild
     } else if (name.startsWith("_")) {
       LabelledWild(name.substring(1))
     } else {
-      Ordinary
+      NotWild
     }
   }
 
