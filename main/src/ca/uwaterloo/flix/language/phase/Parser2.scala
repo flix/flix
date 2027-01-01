@@ -1919,7 +1919,7 @@ object Parser2 {
       val mark = open()
       advance()
       nameAllowQualified(NAME_DEFINITION)
-      expect(TokenKind.Tick, Some("Infix function is missing a closing '`'"))
+      expect(TokenKind.Tick, Some("Backticked name is missing a closing '`'"))
       close(mark, TreeKind.Operator)
     }
 
@@ -3833,7 +3833,7 @@ object Parser2 {
       * A math symbol is a term-level name: it is neither a type nor a type variable.
       */
     private def mathSymbolInType(expected: NamedTokenSet)(implicit sctx: SyntacticContext, s: State): ParseError =
-      UnexpectedToken(expected = expected, actual = Some(TokenKind.MathSymbol), sctx = sctx, hint = Some("a math name cannot be used as a type or as a type variable."), loc = currentSourceLocation())
+      UnexpectedToken(expected = expected, actual = Some(TokenKind.MathSymbol), sctx = sctx, hint = Some("a math symbol cannot be used as a type or as a type variable."), loc = currentSourceLocation())
 
     private def variableType()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Unknown

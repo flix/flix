@@ -1174,7 +1174,7 @@ object WeederError {
          |
          |${src(loc2, "second operator")}
          |
-         |${underline("Explanation:")} A math name has no precedence relative to a different math name,
+         |${underline("Explanation:")} A math symbol has no precedence relative to a different math symbol,
          |nor to '+', '-', '*' and '/'. Use parentheses to group the operands:
          |
          |    (x $op1 y) $op2 z

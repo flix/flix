@@ -1274,7 +1274,7 @@ class TestResolver extends AnyFunSuite with TestUtils {
   }
 
   test("UndefinedUse.05") {
-    // The path continues after a math name.
+    // The path continues after a math symbol.
     val input =
       s"""
          |use M.⊕.foo

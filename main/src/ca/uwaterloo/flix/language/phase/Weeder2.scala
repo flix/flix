@@ -1299,7 +1299,7 @@ object Weeder2 {
                 case Token(TokenKind.Tick, _, _, _, _, _) =>
                   val opExpr = op.children.collectFirst {
                     case Tree(TreeKind.ErrorTree(err), _, _) => Expr.Error(err)
-                  }.getOrElse(throw InternalCompilerException("Expr.Binary infix function without a name", op.loc))
+                  }.getOrElse(throw InternalCompilerException("Expr.Binary backticked name without a name", op.loc))
                   Expr.Infix(e1, opExpr, e2, tree.loc)
                 // Standard operators.
                 case Token(kind, _, _, _, _, _) if tokenOperatorToName(kind).isDefined =>

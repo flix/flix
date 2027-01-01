@@ -143,22 +143,22 @@ mod Test.Exp.Lambda.Op {
         assertEq(expected = 1 :: 2 :: 3 :: Nil, append(1 :: Nil, 2 :: 3 :: Nil))
 
     //
-    // User-Defined Operators
+    // ASCII Operators
     //
 
     def +++(x: Int32, y: Int32): Int32 = x + y + 1
 
     @Test
-    def testLambdaOpUserDefined01(): Unit \ Assert =
+    def testLambdaOpAscii01(): Unit \ Assert =
         let f = (+++);
         assertEq(expected = 6, f(2, 3))
 
     @Test
-    def testLambdaOpUserDefined02(): Unit \ Assert =
+    def testLambdaOpAscii02(): Unit \ Assert =
         assertEq(expected = 16, (+++)(5, 10))
 
     @Test
-    def testLambdaOpUserDefined03(): Unit \ Assert =
+    def testLambdaOpAscii03(): Unit \ Assert =
         assertEq(expected = 9, List.foldLeft((+++), 0, 1 :: 2 :: 3 :: Nil))
 
     //
