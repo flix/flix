@@ -80,6 +80,7 @@
   inset: (x: 8pt, y: 6.5pt),
   above: 0.9em,
   below: 0.9em,
+  breakable: false,
 )[#set text(size: 10.5pt); *Rule #n: #title.* #body])
 
 #align(center)[
@@ -188,15 +189,19 @@ To call a module-qualified symbol infix, wrap it in backticks:
 a `Lattice.⊔` b
 ```
 
-#rulebox(5, [Precedence])[All bare symbols share a single precedence level that binds tighter
-  than `*` and `+` (backtick-quoted infix calls bind at the same level). When an expression combines
-  multiple symbols, parentheses are required to group them.]
+#rulebox(5, [Precedence])[All symbols share a single precedence level that binds tighter than
+  every built-in binary operator, and backticked names and ASCII operators share that level. A
+  symbol or a backticked name can be chained only with itself: next to a different user-defined
+  operator it requires parentheses, and so does a symbol next to `+`, `-`, `*`, or `/`.]
 
-For example, `⊔` binds tighter than `+`, while chaining `⊕` requires parentheses:
+For example, `⊔` binds tighter than `==` and can be chained with itself, while other combinations
+require parentheses:
 
 ```flix
-1 + 2 ⊔ 3        // parsed as 1 + (2 ⊔ 3)
-(a ⊕ b) ⊕ c      // parentheses are required when combining symbols
+a ⊔ b == c       // parsed as (a ⊔ b) == c
+a ⊔ b ⊔ c        // parsed as (a ⊔ b) ⊔ c
+1 + (2 ⊔ 3)      // parentheses are required next to +, -, * and /
+(τ ⊙ u) ⊕ v      // and between different symbols
 ```
 
 = Reserved symbols
@@ -251,6 +256,8 @@ precedence declarations. The table below summarizes the three kinds of identifie
     [Infix by position],
     [Infix by position],
 )
+
+#pagebreak(weak: true)
 
 = A worked example
 
