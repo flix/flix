@@ -831,6 +831,32 @@ object WeederError {
   }
 
   /**
+    * An error raised to indicate that a wildcard is used as an expression.
+    *
+    * @param name the wildcard, i.e. `_` or a name that starts with an underscore.
+    * @param loc  the location of the wildcard.
+    */
+  case class IllegalWildcardExpr(name: String, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E3298
+
+    def summary: String = s"Unexpected wildcard '$name' used as an expression."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Unexpected wildcard '${red(name)}' used as an expression.
+         |
+         |${src(loc, "wildcard")}
+         |
+         |${underline("Explanation:")} A name prefixed with an underscore is allowed to be unused,
+         |but it cannot be accessed. To use the name, remove the underscore:
+         |
+         |    let _x = 123; _x   // not OK
+         |    let x = 123; x     // OK
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised to indicate a function is annotated with both `@Inline` and `@DontInline`.
     *
     * @param inlineLoc     the source location of the `@Inline` annotation.
