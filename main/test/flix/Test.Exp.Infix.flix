@@ -26,8 +26,23 @@ mod Test.Exp.Infix {
     def testInfix06(): Unit \ Assert =
         assertEq(expected = 3 / 2, 3 `Test.Exp.Infix.Divisible.div` 2)
 
+    // An infix function, a user-defined operator, and a math name have the same precedence.
+    @Test
+    def testInfix07(): Unit \ Assert =
+        assertEq(expected = (1 - 2) - 3, 1 `sub` 2 |-| 3)
+
+    @Test
+    def testInfix08(): Unit \ Assert =
+        assertEq(expected = (1 - 2) - 3, 1 |-| 2 ⊖ 3)
+
+    @Test
+    def testInfix09(): Unit \ Assert =
+        assertEq(expected = (1 - 2) - 3, 1 ⊖ 2 `sub` 3)
+
     def add(x: Int32, y: Int32): Int32 = x + y
     def sub(x: Int32, y: Int32): Int32 = x - y
+    def |-|(x: Int32, y: Int32): Int32 = x - y
+    def ⊖(x: Int32, y: Int32): Int32 = x - y
 
     mod A {
         pub def mul(x: Int32, y: Int32): Int32 = x * y
