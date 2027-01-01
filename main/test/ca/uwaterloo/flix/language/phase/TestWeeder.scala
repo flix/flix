@@ -2366,4 +2366,101 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     rejectError[WeederError.IllegalEffectfulVal](result)
   }
 
+  test("IllegalWildcardExpr.Let.01") {
+    val input =
+      s"""
+         |def f(): Int32 =
+         |    let _x = 123;
+         |    _x
+         |
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardExpr](result)
+  }
+
+  test("IllegalWildcardExpr.Lambda.01") {
+    val input =
+      s"""
+         |def f(): Int32 =
+         |    let f = _x -> _x;
+         |    f(123)
+         |
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardExpr](result)
+  }
+
+  test("IllegalWildcardExpr.Match.01") {
+    val input =
+      s"""
+         |def f(): (Int32, Int32) =
+         |    match (123, 456) {
+         |        case (_x, _y) => (_x, _y)
+         |    }
+         |
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardExpr](result)
+  }
+
+  test("IllegalWildcardExpr.ExtMatch.01") {
+    val input =
+      s"""
+         |def f(): Int32 =
+         |    ematch xvar A(123) {
+         |        case A(_x) => _x
+         |    }
+         |
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardExpr](result)
+  }
+
+  test("IllegalWildcardExpr.Select.01") {
+    val input =
+      raw"""
+           |def f(rx: Receiver[Int32]): Int32 \ {Chan, NonDet} =
+           |    select {
+           |        case _x <- recv(rx) => _x
+           |    }
+           |
+       """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[WeederError.IllegalWildcardExpr](result)
+  }
+
+  test("IllegalWildcardExpr.Wild.01") {
+    val input =
+      s"""
+         |def f(): Int32 = _
+         |
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardExpr](result)
+  }
+
+  test("IllegalWildcardExpr.Def.01") {
+    val input =
+      s"""
+         |def _g(): Int32 = 123
+         |
+         |def f(): Int32 = _g()
+         |
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardExpr](result)
+  }
+
+  test("IllegalWildcardExpr.Head.01") {
+    val input =
+      s"""
+         |def f(): #{ A(Int32), B(Int32) } = #{
+         |    A(_x) :- B(_x).
+         |}
+         |
+       """.stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[WeederError.IllegalWildcardExpr](result)
+  }
+
 }

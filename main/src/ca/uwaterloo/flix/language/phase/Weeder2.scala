@@ -844,7 +844,7 @@ object Weeder2 {
       tree.kind match {
         case TreeKind.Ident =>
           val ident = tokenToIdent(tree)
-          Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
+          mkNameExpr(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
         case TreeKind.QName => visitQnameExpr(tree)
         case TreeKind.Expr.Paren => visitParenExpr(tree)
         case TreeKind.Expr.Block => visitBlockExpr(tree)
@@ -922,9 +922,31 @@ object Weeder2 {
       }
     }
 
-    private def visitQnameExpr(tree: Tree)(implicit sctx: SharedContext): Expr.Ambiguous = {
+    private def visitQnameExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
       val qname = visitQName(tree)
-      Expr.Ambiguous(qname, qname.loc)
+      mkNameExpr(qname, qname.loc)
+    }
+
+    /**
+      * Returns the expression that refers to `qname`.
+      *
+      * Reports an [[IllegalWildcardExpr]] error if `qname` is a wildcard: a wildcard has no value.
+      */
+    private def mkNameExpr(qname: Name.QName, loc: SourceLocation)(implicit sctx: SharedContext): Expr = {
+      Wildness.mk(qname.ident.name) match {
+        case Wildness.Wild =>
+          val error = IllegalWildcardExpr(qname.ident.name, qname.ident.loc)
+          sctx.errors.add(error)
+          Expr.Error(error)
+
+        case Wildness.LabelledWild(_) =>
+          val error = IllegalWildcardExpr(qname.ident.name, qname.ident.loc)
+          sctx.errors.add(error)
+          Expr.Error(error)
+
+        case Wildness.NotWild =>
+          Expr.Ambiguous(qname, loc)
+      }
     }
 
     private def visitParenExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -1034,7 +1056,7 @@ object Weeder2 {
       val sp1 = ident.loc.start
       val sp2 = SourcePosition.moveLeft(ident.loc.end)
       val id = Name.Ident(ident.name.stripSuffix("?"), SourceLocation(isReal = true, ident.loc.source, sp1, sp2))
-      val expr = Expr.Ambiguous(Name.QName(Name.RootNS, id, id.loc), id.loc)
+      val expr = mkNameExpr(Name.QName(Name.RootNS, id, id.loc), id.loc)
       Expr.HoleWithExp(expr, tree.loc)
     }
 
@@ -1291,7 +1313,7 @@ object Weeder2 {
           tryPickQName(op) match {
             case Some(name) =>
               // Infix Operator.
-              val opExpr = Expr.Ambiguous(name, op.loc)
+              val opExpr = mkNameExpr(name, op.loc)
               Expr.Infix(e1, opExpr, e2, tree.loc)
             case None =>
               // Single Token Operator (or synthetic ErrorOperator).

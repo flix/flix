@@ -49,69 +49,6 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
     expectError[RedundancyError.DuplicateExtPattern](result)
   }
 
-  test("HiddenVarSym.Let.01") {
-    val input =
-      s"""
-         |def f(): Int32 =
-         |    let _x = 123;
-         |    _x
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
-  test("HiddenVarSym.Lambda.01") {
-    val input =
-      s"""
-         |def f(): Int32 =
-         |    let f = _x -> _x;
-         |    f(123)
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
-  test("HiddenVarSym.Match.01") {
-    val input =
-      s"""
-         |def f(): (Int32, Int32) =
-         |    match (123, 456) {
-         |        case (_x, _y) => (_x, _y)
-         |    }
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
-  test("HiddenVarSym.ExtMatch.01") {
-    val input =
-      s"""
-         |def f(): Int32 =
-         |    ematch xvar A(123) {
-         |        case A(_x) => _x
-         |    }
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
-  test("HiddenVarSym.Select.01") {
-    val input =
-      raw"""
-           |def f(rx: Receiver[Int32]): Int32 \ {Chan, NonDet} =
-           |    select {
-           |        case _x <- recv(rx) => _x
-           |    }
-           |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibMin)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
   test("ShadowedName.Def.01") {
     val input =
       """

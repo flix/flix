@@ -77,28 +77,6 @@ object RedundancyError {
   }
 
   /**
-    * An error raised to indicate that the variable symbol `sym` is hidden.
-    *
-    * @param sym the hidden variable symbol.
-    * @param loc the source location of the use.
-    */
-  case class HiddenVarSym(sym: Symbol.VarSym, loc: SourceLocation) extends RedundancyError {
-    def code: ErrorCode = ErrorCode.E6956
-
-    def summary: String = s"Hidden variable symbol '${sym.text}'."
-
-    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import fmt.*
-      s""">> Hidden variable symbol '${red(sym.text)}'.
-         |
-         |${highlight(loc, "hidden symbol.", fmt)}
-         |
-         |${underline("Explanation:")} A hidden variable symbol cannot be accessed.
-         |""".stripMargin
-    }
-  }
-
-  /**
     * An error raised to indicate that a checked type cast is redundant.
     *
     * @param tpe the type of the expression.

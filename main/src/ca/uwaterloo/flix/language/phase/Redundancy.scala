@@ -395,16 +395,13 @@ object Redundancy {
   private def visitExp(e0: Expr, env0: Env, rc: RecursionContext)(implicit lctx: LocalContext, sctx: SharedContext, root: Root, flix: Flix): Used = e0 match {
     case Expr.Cst(_, _, _) => Used.empty
 
-    case Expr.Var(sym, _, loc) => (sym.isWild, rc.vars.contains(sym)) match {
-      // Case 1: Non-wild, non-recursive use of sym.
-      case (false, false) => Used.of(sym)
-      // Case 2: Non-wild, recursive use of sym. Does not count as a use.
-      case (false, true) => Used.empty
-      // Case 3: Wild, non-recursive use of sym.
-      case (true, false) => Used.empty + HiddenVarSym(sym, loc)
-      // Case 4: Wild, recursive use of sym.
-      case (true, true) => Used.empty + HiddenVarSym(sym, loc)
-    }
+    case Expr.Var(sym, _, _) =>
+      if (rc.vars.contains(sym)) {
+        // A recursive use of sym does not count as a use.
+        Used.empty
+      } else {
+        Used.of(sym)
+      }
 
     case Expr.Val(symUse, _, _) =>
       sctx.valSyms.put(symUse.sym, ())
