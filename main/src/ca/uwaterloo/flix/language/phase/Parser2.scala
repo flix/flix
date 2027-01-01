@@ -871,14 +871,14 @@ object Parser2 {
     *
     * Use these together with [[nameUnqualified]] and [[nameAllowQualified]].
     */
-  private val NAME_LIKE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameMath, TokenKind.GenericOperator, TokenKind.Underscore)
-  private val NAME_DEFINITION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameMath, TokenKind.GenericOperator)
-  private val NAME_FUNCTION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.GenericOperator)
-  private val NAME_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.Underscore)
-  private val NAME_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.Underscore)
+  private val NAME_LIKE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator, TokenKind.Underscore)
+  private val NAME_DEFINITION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
+  private val NAME_FUNCTION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
+  private val NAME_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore)
+  private val NAME_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore)
   private val NAME_JAVA: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_QNAME: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
-  private val NAME_USE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameMath, TokenKind.GenericOperator)
+  private val NAME_USE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
   private val NAME_PACKAGE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_FIELD: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
@@ -896,7 +896,7 @@ object Parser2 {
     *
     * Such a name is never a qualifier. A dot after it is a method call, e.g. `x.length()` or `∆.length()`.
     */
-  private val NAME_TAIL: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath)
+  private val NAME_TAIL: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol)
 
   /** Consumes a token if kind is in `kinds` and wraps it in a [[TreeKind.Ident]]. */
   private def nameUnqualified(kinds: Set[TokenKind])(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
@@ -1860,14 +1860,14 @@ object Parser2 {
         case TokenKind.KeywordAnd => Some(BinaryOp.And)
         case TokenKind.KeywordInstanceOf => Some(BinaryOp.InstanceOf)
         case TokenKind.KeywordOr => Some(BinaryOp.Or)
+        case TokenKind.MathSymbol => Some(BinaryOp.MathSymbol)
         case TokenKind.Minus => Some(BinaryOp.Minus)
-        case TokenKind.NameMath => Some(BinaryOp.NameMath)
         case TokenKind.Plus => Some(BinaryOp.Plus)
         case TokenKind.Slash => Some(BinaryOp.Slash)
         case TokenKind.Star => Some(BinaryOp.Star)
-        case TokenKind.Tick => Some(BinaryOp.InfixFunction)
+        case TokenKind.Tick => Some(BinaryOp.BacktickedName)
         case TokenKind.ColonColonColon => Some(BinaryOp.TripleColon)
-        case TokenKind.GenericOperator => Some(BinaryOp.UserDefinedOperator)
+        case TokenKind.AsciiOperator => Some(BinaryOp.AsciiOperator)
         case _ => None
       }
     }
@@ -1879,17 +1879,17 @@ object Parser2 {
       TokenKind.AngleREqual,
       TokenKind.AngledEqual,
       TokenKind.AngledPlus,
+      TokenKind.AsciiOperator,
       TokenKind.BangEqual,
       TokenKind.ColonColon,
       TokenKind.ColonColonColon,
       TokenKind.ColonColonTight,
       TokenKind.EqualEqual,
-      TokenKind.GenericOperator,
       TokenKind.KeywordAnd,
       TokenKind.KeywordInstanceOf,
       TokenKind.KeywordOr,
+      TokenKind.MathSymbol,
       TokenKind.Minus,
-      TokenKind.NameMath,
       TokenKind.Plus,
       TokenKind.Slash,
       TokenKind.Star,
@@ -1900,8 +1900,8 @@ object Parser2 {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
       assert(atAny(FIRST_BINARY_OP))
       peekBinaryOp() match {
-        case Some(BinaryOp.InfixFunction) =>
-          infixFunction()
+        case Some(BinaryOp.BacktickedName) =>
+          backtickedName()
         case Some(_) =>
           val markOp = open()
           advance()
@@ -1913,13 +1913,13 @@ object Parser2 {
       }
     }
 
-    private def infixFunction()(implicit s: State): Mark.Closed = {
+    private def backtickedName()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
       assert(at(TokenKind.Tick))
       val mark = open()
       advance()
       nameAllowQualified(NAME_DEFINITION)
-      expect(TokenKind.Tick, Some("Infix function is missing a closing '`'"))
+      expect(TokenKind.Tick, Some("Backticked name is missing a closing '`'"))
       close(mark, TreeKind.Operator)
     }
 
@@ -1950,8 +1950,8 @@ object Parser2 {
         case BinaryOp.Star | BinaryOp.Slash => 7
         case BinaryOp.AngledPlus => 8
         case UnaryOp.Discard => 9
-        // An infix function, a user-defined operator, and a math name have the same precedence.
-        case BinaryOp.InfixFunction | BinaryOp.UserDefinedOperator | BinaryOp.NameMath => 10
+        // A backticked name, an ASCII operator, and a math symbol have the same precedence.
+        case BinaryOp.BacktickedName | BinaryOp.AsciiOperator | BinaryOp.MathSymbol => 10
         case UnaryOp.Lazy | UnaryOp.Force => 11
         case UnaryOp.Plus | UnaryOp.Minus => 12
         case UnaryOp.Not => 13
@@ -2014,19 +2014,21 @@ object Parser2 {
 
       case object AngledPlus extends BinaryOp
 
+      case object AsciiOperator extends BinaryOp
+
+      case object BacktickedName extends BinaryOp
+
       case object BangEqual extends BinaryOp
 
       case object ColonColon extends BinaryOp
 
       case object EqualEqual extends BinaryOp
 
-      case object InfixFunction extends BinaryOp
-
       case object InstanceOf extends BinaryOp
 
-      case object Minus extends BinaryOp
+      case object MathSymbol extends BinaryOp
 
-      case object NameMath extends BinaryOp
+      case object Minus extends BinaryOp
 
       case object Or extends BinaryOp
 
@@ -2037,8 +2039,6 @@ object Parser2 {
       case object Star extends BinaryOp
 
       case object TripleColon extends BinaryOp
-
-      case object UserDefinedOperator extends BinaryOp
 
     }
 
@@ -2105,7 +2105,7 @@ object Parser2 {
         case TokenKind.NameLowercase if nth(1) == TokenKind.ArrowThinRWhitespace => unaryLambdaExpr()
         case TokenKind.NameLowercase => nameAllowQualified(NAME_FIELD)
         case TokenKind.NameUppercase
-             | TokenKind.NameMath => if (nth(1) == TokenKind.ArrowThinRWhitespace) unaryLambdaExpr() else nameAllowQualified(NAME_DEFINITION)
+             | TokenKind.MathSymbol => if (nth(1) == TokenKind.ArrowThinRWhitespace) unaryLambdaExpr() else nameAllowQualified(NAME_DEFINITION)
         case TokenKind.Minus
              | TokenKind.KeywordNot
              | TokenKind.Plus
@@ -3480,7 +3480,7 @@ object Parser2 {
       val mark = open()
       var lhs = nth(0) match {
         case TokenKind.NameLowercase
-             | TokenKind.NameMath
+             | TokenKind.MathSymbol
              | TokenKind.Underscore
              | TokenKind.KeywordQuery => variablePat()
         case TokenKind.LiteralString
@@ -3718,8 +3718,8 @@ object Parser2 {
       zeroOrMore(
         namedTokenSet = NamedTokenSet.Parameter,
         getItem = parameter,
-        // A math name is not a type parameter, but we let `parameter` report it.
-        checkForItem = kind => NAME_TYPE_VARIABLE.contains(kind) || kind == TokenKind.NameMath,
+        // A math symbol is not a type parameter, but we let `parameter` report it.
+        checkForItem = kind => NAME_TYPE_VARIABLE.contains(kind) || kind == TokenKind.MathSymbol,
         delimiterL = TokenKind.BracketL,
         delimiterR = TokenKind.BracketR,
         breakWhen = _.isRecoverInType,
@@ -3730,8 +3730,8 @@ object Parser2 {
     private def parameter()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Unknown
       val mark = open()
-      if (at(TokenKind.NameMath)) {
-        return advanceWithError(mathNameInType(NamedTokenSet.Parameter), Some(mark))
+      if (at(TokenKind.MathSymbol)) {
+        return advanceWithError(mathSymbolInType(NamedTokenSet.Parameter), Some(mark))
       }
       nameUnqualified(NAME_TYPE_VARIABLE)
       if (at(TokenKind.Colon)) {
@@ -3803,7 +3803,7 @@ object Parser2 {
       nth(0) match {
         case TokenKind.NameUppercase => nameAllowQualified(NAME_TYPE)
         case TokenKind.Underscore => nameUnqualified(NAME_TYPE_VARIABLE)
-        case TokenKind.NameMath => advanceWithError(mathNameInType(NamedTokenSet.Type))
+        case TokenKind.MathSymbol => advanceWithError(mathSymbolInType(NamedTokenSet.Type))
         case TokenKind.NameLowercase => variableType()
         case TokenKind.KeywordUniv
              | TokenKind.KeywordFalse
@@ -3828,12 +3828,12 @@ object Parser2 {
     }
 
     /**
-      * Returns the error for a math name in a type.
+      * Returns the error for a math symbol in a type.
       *
-      * A math name is a term-level name: it is neither a type nor a type variable.
+      * A math symbol is a term-level name: it is neither a type nor a type variable.
       */
-    private def mathNameInType(expected: NamedTokenSet)(implicit sctx: SyntacticContext, s: State): ParseError =
-      UnexpectedToken(expected = expected, actual = Some(TokenKind.NameMath), sctx = sctx, hint = Some("a math name cannot be used as a type or as a type variable."), loc = currentSourceLocation())
+    private def mathSymbolInType(expected: NamedTokenSet)(implicit sctx: SyntacticContext, s: State): ParseError =
+      UnexpectedToken(expected = expected, actual = Some(TokenKind.MathSymbol), sctx = sctx, hint = Some("a math symbol cannot be used as a type or as a type variable."), loc = currentSourceLocation())
 
     private def variableType()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Unknown
@@ -4169,11 +4169,11 @@ object Parser2 {
           breakWhen = kind => kind == TokenKind.Equal || kind.isFirstInExp
         )
         case TokenKind.NameLowercase
-             | TokenKind.NameMath
+             | TokenKind.MathSymbol
              | TokenKind.Underscore => nameUnqualified(NAME_VARIABLE)
         case at =>
           val error = UnexpectedToken(
-            expected = NamedTokenSet.FromKinds(Set(TokenKind.ParenL, TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.Underscore)),
+            expected = NamedTokenSet.FromKinds(Set(TokenKind.ParenL, TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore)),
             actual = Some(at),
             sctx,
             loc = currentSourceLocation()

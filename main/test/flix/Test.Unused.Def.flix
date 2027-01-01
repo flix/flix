@@ -10,12 +10,12 @@ mod Test.Unused.Def {
         ?hole
 
     // NB: Compile, but not execute.
-    // Unused math name
+    // Unused math symbol
     def _√(): Int32 =
         ?hole
 
     // NB: Compile, but not execute.
-    // Unused operator name
+    // Unused ASCII operator
     def _>==>(): Int32 =
         ?hole
 }

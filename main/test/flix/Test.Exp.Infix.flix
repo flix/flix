@@ -26,7 +26,7 @@ mod Test.Exp.Infix {
     def testInfix06(): Unit \ Assert =
         assertEq(expected = 3 / 2, 3 `Test.Exp.Infix.Divisible.div` 2)
 
-    // An infix function, a user-defined operator, and a math name have the same precedence.
+    // A backticked name, an ASCII operator, and a math symbol have the same precedence.
     @Test
     def testInfix07(): Unit \ Assert =
         assertEq(expected = (1 - 2) - 3, 1 `sub` 2 |-| 3)

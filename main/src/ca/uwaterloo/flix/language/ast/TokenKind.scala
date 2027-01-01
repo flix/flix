@@ -33,6 +33,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
       case TokenKind.ArrowThinL => "'<-'"
       case TokenKind.ArrowThinRTight => "'->'"
       case TokenKind.ArrowThinRWhitespace => "'->'"
+      case TokenKind.AsciiOperator => "<ASCII operator>"
       case TokenKind.At => "'@'"
       case TokenKind.Backslash => "'\\'"
       case TokenKind.Bang => "'!'"
@@ -60,7 +61,6 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
       case TokenKind.DotWhiteSpace => "'. '"
       case TokenKind.Equal => "'='"
       case TokenKind.EqualEqual => "'=='"
-      case TokenKind.GenericOperator => "<user-defined operator>"
       case TokenKind.Hash => "'#'"
       case TokenKind.HashBar => "'#|'"
       case TokenKind.HashCurlyL => "'#{'"
@@ -164,9 +164,9 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
       case TokenKind.LiteralStringInterpolationL => "'${'"
       case TokenKind.LiteralStringInterpolationR => "'}\"'"
       case TokenKind.MapHash => "'Map#'"
+      case TokenKind.MathSymbol => "<math symbol>"
       case TokenKind.Minus => "'-'"
       case TokenKind.NameLowercase => "<name>"
-      case TokenKind.NameMath => "<math name>"
       case TokenKind.NameUppercase => "<Name>"
       case TokenKind.ParenL => "'('"
       case TokenKind.ParenR => "')'"
@@ -216,8 +216,8 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.EqualEqual => true
     case TokenKind.BangEqual => true
 
-    // User-defined operators
-    case TokenKind.GenericOperator => true
+    // ASCII operators
+    case TokenKind.AsciiOperator => true
 
     // List operators
     case TokenKind.ColonColonColon => true
@@ -356,9 +356,9 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.LiteralString => true
     case TokenKind.LiteralStringInterpolationL => true
     case TokenKind.MapHash => true
+    case TokenKind.MathSymbol => true
     case TokenKind.Minus => true
     case TokenKind.NameLowercase => true
-    case TokenKind.NameMath => true
     case TokenKind.NameUppercase => true
     case TokenKind.ParenL => true
     case TokenKind.Plus => true
@@ -403,7 +403,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.KeywordTrue                  => true
     case TokenKind.NameLowercase                => true
     case TokenKind.NameUppercase                => true
-    case TokenKind.NameMath                     => true
+    case TokenKind.MathSymbol                   => true
     case TokenKind.LiteralInt                   => true
     case TokenKind.LiteralInt8                  => true
     case TokenKind.LiteralInt16                 => true
@@ -433,8 +433,8 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.KeywordRvnot => true
     case TokenKind.KeywordTrue => true
     case TokenKind.KeywordUniv => true
+    case TokenKind.MathSymbol => true
     case TokenKind.NameLowercase => true
-    case TokenKind.NameMath => true
     case TokenKind.NameUppercase => true
     case TokenKind.ParenL => true
     case TokenKind.Tilde => true
@@ -462,9 +462,9 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.LiteralInt8 => true
     case TokenKind.LiteralRegex => true
     case TokenKind.LiteralString => true
+    case TokenKind.MathSymbol => true
     case TokenKind.Minus => true
     case TokenKind.NameLowercase => true
-    case TokenKind.NameMath => true
     case TokenKind.NameUppercase => true
     case TokenKind.ParenL => true
     case TokenKind.Underscore => true
@@ -618,6 +618,8 @@ object TokenKind {
 
   case object ArrowThinRWhitespace extends TokenKind
 
+  case object AsciiOperator extends TokenKind
+
   case object At extends TokenKind
 
   case object Backslash extends TokenKind
@@ -671,8 +673,6 @@ object TokenKind {
   case object Equal extends TokenKind
 
   case object EqualEqual extends TokenKind
-
-  case object GenericOperator extends TokenKind
 
   case object Hash extends TokenKind
 
@@ -879,11 +879,11 @@ object TokenKind {
 
   case object MapHash extends TokenKind
 
+  case object MathSymbol extends TokenKind
+
   case object Minus extends TokenKind
 
   case object NameLowercase extends TokenKind
-
-  case object NameMath extends TokenKind
 
   case object NameUppercase extends TokenKind
 
