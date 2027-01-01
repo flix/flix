@@ -1349,7 +1349,7 @@ object Namer {
     * Names the given pattern `pat0`.
     */
   private def visitPattern(pat0: DesugaredAst.Pattern)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): NamedAst.Pattern = pat0 match {
-    case DesugaredAst.Pattern.Wild(loc) => NamedAst.Pattern.Wild(loc)
+    case DesugaredAst.Pattern.Wild(_, loc) => NamedAst.Pattern.Wild(loc)
     case DesugaredAst.Pattern.Var(ident, loc) =>
       // make a fresh variable symbol for the local variable.
       val sym = Symbol.freshVarSym(ident, BoundBy.Pattern)
@@ -1637,7 +1637,7 @@ object Namer {
     */
   private def freeVars(pat0: DesugaredAst.Pattern): List[Name.Ident] = pat0 match {
     case DesugaredAst.Pattern.Var(ident, _) => List(ident)
-    case DesugaredAst.Pattern.Wild(_) => Nil
+    case DesugaredAst.Pattern.Wild(_, _) => Nil
     case DesugaredAst.Pattern.Cst(_, _) => Nil
     case DesugaredAst.Pattern.Tag(_, ps, _) => ps.flatMap(freeVars)
     case DesugaredAst.Pattern.Tuple(elms, _) => elms.toList.flatMap(freeVars)

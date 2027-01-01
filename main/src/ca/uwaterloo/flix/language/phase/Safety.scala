@@ -698,12 +698,9 @@ object Safety {
 
   }
 
-  /** Returns a non-positively bound variable error, depending on `sym.isWild`. */
+  /** Reports a non-positively bound variable error for `sym`. */
   private def mkIllegalNonPositivelyBoundVariableError(sym: Symbol.VarSym, loc: SourceLocation)(implicit sctx: SharedContext): Unit = {
-    if (sym.isWild)
-      sctx.errors.add(IllegalNegativelyBoundWildVar(sym, loc))
-    else
-      sctx.errors.add(IllegalNonPositivelyBoundVar(sym, loc))
+    sctx.errors.add(IllegalNonPositivelyBoundVar(sym, loc))
   }
 
   /** Returns all the free and positively defined variable symbols in the given constraint `c`. */

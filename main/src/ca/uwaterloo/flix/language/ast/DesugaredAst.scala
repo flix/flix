@@ -226,7 +226,12 @@ object DesugaredAst {
 
   object Pattern {
 
-    case class Wild(loc: SourceLocation) extends Pattern
+    /**
+      * A wildcard pattern, e.g. `_` or `_x`.
+      *
+      * @param label the name of the wildcard if it has a label, e.g. `_x`. `None` for `_`.
+      */
+    case class Wild(label: Option[Name.Ident], loc: SourceLocation) extends Pattern
 
     case class Var(ident: Name.Ident, loc: SourceLocation) extends Pattern
 

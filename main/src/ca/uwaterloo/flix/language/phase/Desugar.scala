@@ -861,8 +861,8 @@ object Desugar {
     * Desugars the given [[WeededAst.Pattern]] `pat0`.
     */
   private def visitPattern(pat0: WeededAst.Pattern): DesugaredAst.Pattern = pat0 match {
-    case WeededAst.Pattern.Wild(loc) =>
-      DesugaredAst.Pattern.Wild(loc)
+    case WeededAst.Pattern.Wild(label, loc) =>
+      DesugaredAst.Pattern.Wild(label, loc)
 
     case WeededAst.Pattern.Var(ident, loc) =>
       DesugaredAst.Pattern.Var(ident, loc)

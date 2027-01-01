@@ -298,28 +298,6 @@ object SafetyError {
   }
 
   /**
-    * An error raised to indicate an illegal use of a wild variable in a negative atom.
-    *
-    * @param loc the position of the body atom containing the illegal variable.
-    */
-  case class IllegalNegativelyBoundWildVar(sym: Symbol.VarSym, loc: SourceLocation) extends SafetyError {
-    def code: ErrorCode = ErrorCode.E4687
-
-    def summary: String = s"Unexpected wild variable '$sym' in negated atom."
-
-    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import fmt.*
-      s""">> Unexpected wild variable '${red(sym.text)}' in negated atom.
-         |
-         |${highlight(loc, "negated atom", fmt)}
-         |
-         |${underline("Explanation:")} Wild variables cannot appear in negated atoms because
-         |negation requires all variables to be bound by a positive atom.
-         |""".stripMargin
-    }
-  }
-
-  /**
     * An error raised to indicate an illegal use of a non-positively bound variable in a negative atom.
     *
     * @param loc the position of the body atom containing the illegal variable.
