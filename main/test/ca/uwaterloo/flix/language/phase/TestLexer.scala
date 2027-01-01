@@ -379,7 +379,7 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("LexerError.UnexpectedChar.02") {
-    // U+27E6, a bracket in a math block: it is not a math name.
+    // U+27E6, a bracket in a math block: it is not a math symbol.
     val input = "\u27E6"
     val result = check(input, Options.TestWithLibNix)
     expectError[LexerError.UnexpectedChar](result)
@@ -874,39 +874,39 @@ class TestLexer extends AnyFunSuite with TestUtils {
     assertResult(List(TokenKind.NameLowercase, TokenKind.NameLowercase, TokenKind.NameLowercase, TokenKind.NameLowercase))(kindsOf("a b\tc\r\nd"))
   }
 
-  test("NameMath.01") {
+  test("MathSymbol.01") {
     // U+2200, the first char of the Mathematical Operators block.
-    assertResult(List(TokenKind.NameMath))(kindsOf("\u2200"))
+    assertResult(List(TokenKind.MathSymbol))(kindsOf("\u2200"))
   }
 
-  test("NameMath.02") {
+  test("MathSymbol.02") {
     // U+22FF, the last char of the Mathematical Operators block.
-    assertResult(List(TokenKind.NameMath))(kindsOf("\u22FF"))
+    assertResult(List(TokenKind.MathSymbol))(kindsOf("\u22FF"))
   }
 
-  test("NameMath.03") {
+  test("MathSymbol.03") {
     // Two adjacent math chars are two names.
-    assertResult(List(TokenKind.NameMath, TokenKind.NameMath))(kindsOf("\u2264\u2265"))
+    assertResult(List(TokenKind.MathSymbol, TokenKind.MathSymbol))(kindsOf("\u2264\u2265"))
   }
 
-  test("NameMath.04") {
-    // A math name needs no whitespace around it.
-    assertResult(List(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.NameMath))(kindsOf("a\u222A\u2205"))
+  test("MathSymbol.04") {
+    // A math symbol needs no whitespace around it.
+    assertResult(List(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.MathSymbol))(kindsOf("a\u222A\u2205"))
   }
 
-  test("NameMath.05") {
+  test("MathSymbol.05") {
     // An underscore and one math char are one name.
-    assertResult(List(TokenKind.NameMath, TokenKind.NameMath))(kindsOf("_\u2286\u2286"))
+    assertResult(List(TokenKind.MathSymbol, TokenKind.MathSymbol))(kindsOf("_\u2286\u2286"))
   }
 
-  test("NameMath.06") {
-    // U+00D7 MULTIPLICATION SIGN, one of the four math names in Latin-1.
-    assertResult(List(TokenKind.NameMath))(kindsOf("\u00D7"))
+  test("MathSymbol.06") {
+    // U+00D7 MULTIPLICATION SIGN, one of the four math symbols in Latin-1.
+    assertResult(List(TokenKind.MathSymbol))(kindsOf("\u00D7"))
   }
 
-  test("NameMath.07") {
+  test("MathSymbol.07") {
     // U+21D0 LEFTWARDS DOUBLE ARROW, in the Arrows block.
-    assertResult(List(TokenKind.NameMath))(kindsOf("\u21D0"))
+    assertResult(List(TokenKind.MathSymbol))(kindsOf("\u21D0"))
   }
 
   test("ByteOrderMark.01") {
@@ -924,7 +924,7 @@ class TestLexer extends AnyFunSuite with TestUtils {
 
   test("ReservedSymbol.01") {
     // A reserved symbol may not be part of a name.
-    assert("\u2190\u2192\u21D2".forall(c => CharClass.isReservedSymbol(c) && !CharClass.isNameChar(c) && !CharClass.isMathNameChar(c) && !CharClass.isUserOp(c)))
+    assert("\u2190\u2192\u21D2".forall(c => CharClass.isReservedSymbol(c) && !CharClass.isNameChar(c) && !CharClass.isMathSymbol(c) && !CharClass.isAsciiOperatorChar(c)))
   }
 
   /** Returns the kinds of the tokens of `s`, without the final [[TokenKind.Eof]]. */

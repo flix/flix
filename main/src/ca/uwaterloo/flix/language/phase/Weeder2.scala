@@ -1067,7 +1067,7 @@ object Weeder2 {
           case TokenKind.LiteralRegex => Constants.toRegex(token)
           case TokenKind.NameLowercase
                | TokenKind.NameUppercase
-               | TokenKind.NameMath =>
+               | TokenKind.MathSymbol =>
             val ident = pickNameIdent(tree)
             Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
           case _ =>
@@ -1201,8 +1201,8 @@ object Weeder2 {
       val loc = tree.loc
       val op = pick(TreeKind.Operator, tree)
       op.children.head match {
-        // User-defined operators - use the operator text directly
-        case t@Token(TokenKind.GenericOperator, _, _, _, _, _) =>
+        // ASCII operators - use the operator text directly
+        case t@Token(TokenKind.AsciiOperator, _, _, _, _, _) =>
           Expr.Ambiguous(Name.mkQName(t.text, loc), loc)
 
         // Built-in operators - lookup
@@ -1294,7 +1294,7 @@ object Weeder2 {
                   // Synthetic OperatorError inserted by the parser to recover from a missing binary operator.
                   // The parser has already reported the error, so we recover by keeping both operands.
                   Expr.LetMatch(Pattern.Wild(tree.loc.asSynthetic), None, e1, e2, tree.loc)
-                // Infix function with a malformed name, e.g. 1 `checked_cast` 2.
+                // A malformed backticked name, e.g. 1 `checked_cast` 2.
                 // The parser has already reported the error, so we recover with an error operator and keep both operands.
                 case Token(TokenKind.Tick, _, _, _, _, _) =>
                   val opExpr = op.children.collectFirst {
@@ -1328,10 +1328,10 @@ object Weeder2 {
                       sctx.errors.add(error)
                       Expr.Error(error)
                   }
-                case token@Token(TokenKind.GenericOperator, _, _, _, _, _) =>
+                case token@Token(TokenKind.AsciiOperator, _, _, _, _, _) =>
                   val ident = Name.Ident(token.text, op.loc)
                   Expr.Apply(Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), op.loc), List(e1, e2), tree.loc)
-                case token@Token(TokenKind.NameMath, _, _, _, _, _) =>
+                case token@Token(TokenKind.MathSymbol, _, _, _, _, _) =>
                   val ident = Name.Ident(token.text, op.loc)
                   Expr.Apply(Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), op.loc), List(e1, e2), tree.loc)
                 case _ =>
@@ -1365,14 +1365,14 @@ object Weeder2 {
     /**
       * Returns `true` if the operators `op1` and `op2` must not be mixed without parentheses.
       *
-      * A math name suggests a precedence (e.g. `⊗` over `⊕`) that the parser does not know: every math name
-      * binds tighter than `*` and associates to the left. Hence we require parentheses when a math name
-      * meets a different math name or one of `+`, `-`, `*` and `/`.
+      * A math symbol suggests a precedence (e.g. `⊗` over `⊕`) that the parser does not know: every math
+      * symbol binds tighter than `*` and associates to the left. Hence we require parentheses when a math
+      * symbol meets a different math symbol or one of `+`, `-`, `*` and `/`.
       */
     private def isMixed(op1: Token, op2: Token): Boolean = (op1.kind, op2.kind) match {
-      case (TokenKind.NameMath, TokenKind.NameMath) => op1.text != op2.text
-      case (TokenKind.NameMath, kind) => isArithmeticOperator(kind)
-      case (kind, TokenKind.NameMath) => isArithmeticOperator(kind)
+      case (TokenKind.MathSymbol, TokenKind.MathSymbol) => op1.text != op2.text
+      case (TokenKind.MathSymbol, kind) => isArithmeticOperator(kind)
+      case (kind, TokenKind.MathSymbol) => isArithmeticOperator(kind)
       case _ => false
     }
 
