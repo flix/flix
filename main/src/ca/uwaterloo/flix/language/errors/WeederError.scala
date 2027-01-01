@@ -857,6 +857,30 @@ object WeederError {
   }
 
   /**
+    * An error raised to indicate that a record label or a struct field starts with an underscore.
+    *
+    * @param name the name of the label or field, e.g. `_x`.
+    * @param loc  the location of the name.
+    */
+  case class IllegalWildcardLabel(name: String, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E3299
+
+    def summary: String = s"Unexpected underscore in label or field '$name'."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Unexpected underscore in label or field '${red(name)}'.
+         |
+         |${src(loc, "starts with an underscore")}
+         |
+         |${underline("Explanation:")} A record label or a struct field cannot start with an
+         |underscore. A name prefixed with an underscore is allowed to be unused, and a
+         |label or a field is never reported as unused.
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised to indicate a function is annotated with both `@Inline` and `@DontInline`.
     *
     * @param inlineLoc     the source location of the `@Inline` annotation.
