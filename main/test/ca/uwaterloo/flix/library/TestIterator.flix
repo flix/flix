@@ -218,22 +218,22 @@ mod TestIterator {
 
     @Test
     def toArray01(): Unit \ Assert = region rc {
-        assertTrue((Nil: List[Int32]) |> List.iterator(rc) |> Iterator.toArray(rc) `Array.sameElements` Array#{} @ rc)
+        assertTrue(((Nil: List[Int32]) |> List.iterator(rc) |> Iterator.toArray(rc)) `Array.sameElements` Array#{} @ rc)
     }
 
     @Test
     def toArray02(): Unit \ Assert = region rc {
-        assertTrue(Iterator.range(rc, -10, -5) |> Iterator.toArray(rc) `Array.sameElements` Array#{-10, -9, -8, -7, -6} @ rc)
+        assertTrue((Iterator.range(rc, -10, -5) |> Iterator.toArray(rc)) `Array.sameElements` Array#{-10, -9, -8, -7, -6} @ rc)
     }
 
     @Test
     def toArray03(): Unit \ Assert = region rc {
-        assertTrue(Iterator.repeat(rc, 3, 1) |> Iterator.toArray(rc) `Array.sameElements` Array#{1, 1, 1} @ rc)
+        assertTrue((Iterator.repeat(rc, 3, 1) |> Iterator.toArray(rc)) `Array.sameElements` Array#{1, 1, 1} @ rc)
     }
 
     @Test
     def toArray04(): Unit \ Assert = region rc {
-        assertTrue(Iterator.range(rc, -100, 200) |> Iterator.toArray(rc) `Array.sameElements` Array.range(rc, -100, 200))
+        assertTrue((Iterator.range(rc, -100, 200) |> Iterator.toArray(rc)) `Array.sameElements` Array.range(rc, -100, 200))
     }
 
     /////////////////////////////////////////////////////////////////////////////

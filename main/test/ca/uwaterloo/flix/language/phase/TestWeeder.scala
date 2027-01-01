@@ -1630,8 +1630,10 @@ class TestWeeder extends AnyFunSuite with TestUtils {
   test("MixedOperators.02") {
     val input =
       """
-        |def f(): Int32 = 2 * 3 ⊕ 4
-        |def ⊕(x: Int32, y: Int32): Int32 = x
+        |def f(): Int32 = 2 * 3 `A.⊕` 4
+        |mod A {
+        |    pub def ⊕(x: Int32, y: Int32): Int32 = x
+        |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[WeederError.MixedOperators](result)
@@ -1640,8 +1642,33 @@ class TestWeeder extends AnyFunSuite with TestUtils {
   test("MixedOperators.03") {
     val input =
       """
-        |def f(): Int32 = 3 ⊕ 4 - 2
+        |def f(): Int32 = 1 ⊕ 2 `A.⊕` 3
         |def ⊕(x: Int32, y: Int32): Int32 = x
+        |mod A {
+        |    pub def ⊕(x: Int32, y: Int32): Int32 = x
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MixedOperators](result)
+  }
+
+  test("MixedOperators.04") {
+    val input =
+      """
+        |def f(): Int32 = 1 `add` 2 `sub` 3
+        |def add(x: Int32, y: Int32): Int32 = x
+        |def sub(x: Int32, y: Int32): Int32 = y
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MixedOperators](result)
+  }
+
+  test("MixedOperators.05") {
+    val input =
+      """
+        |def f(): Int32 = 1 +++ 2 ⊕ 3
+        |def +++(x: Int32, y: Int32): Int32 = x
+        |def ⊕(x: Int32, y: Int32): Int32 = y
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[WeederError.MixedOperators](result)

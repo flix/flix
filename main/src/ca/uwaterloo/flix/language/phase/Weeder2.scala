@@ -1356,14 +1356,14 @@ object Weeder2 {
       */
     private def checkMixedOperators(op: Tree, exprs: List[Tree])(implicit sctx: SharedContext): Unit = {
       for {
-        outer <- tryPickOperatorToken(op).toList
+        outer <- tryPickOperator(op).toList
         exp <- exprs
-        inner <- tryPickBinaryOperatorToken(exp)
+        inner <- tryPickBinaryOperator(exp)
         if isMixed(outer, inner)
       } {
         // We report the two operators in source order.
-        val (op1, op2) = if (inner.startIndex < outer.startIndex) (inner, outer) else (outer, inner)
-        val error = MixedOperators(op1.text, op2.text, op1.mkSourceLocation(), op2.mkSourceLocation())
+        val (op1, op2) = if (inner.index < outer.index) (inner, outer) else (outer, inner)
+        val error = MixedOperators(op1.text, op2.text, op1.loc, op2.loc)
         sctx.errors.add(error)
       }
     }
@@ -1371,14 +1371,37 @@ object Weeder2 {
     /**
       * Returns `true` if the operators `op1` and `op2` must not be mixed without parentheses.
       *
-      * A math symbol suggests a precedence (e.g. `⊗` over `⊕`) that the parser does not know: every math
-      * symbol binds tighter than `*` and associates to the left. Hence we require parentheses when a math
-      * symbol meets a different math symbol or one of `+`, `-`, `*` and `/`.
+      * Every user-defined operator is on one precedence level that binds tighter than `*` and associates to
+      * the left, whatever its name suggests (e.g. `⊗` over `⊕`). Hence we require parentheses when:
+      *
+      *   - a math symbol or a letter name meets a different user-defined operator. It can only be chained
+      *     with itself. Backticks make no difference, but a module path makes a different name.
+      *   - a math symbol meets one of `+`, `-`, `*` and `/`.
+      *
+      * Two ASCII operators can be mixed, e.g. `f <$> x <*> y`.
       */
-    private def isMixed(op1: Token, op2: Token): Boolean = (op1.kind, op2.kind) match {
-      case (TokenKind.MathSymbol, TokenKind.MathSymbol) => op1.text != op2.text
-      case (TokenKind.MathSymbol, kind) => isArithmeticOperator(kind)
-      case (kind, TokenKind.MathSymbol) => isArithmeticOperator(kind)
+    private def isMixed(op1: BinaryOperator, op2: BinaryOperator): Boolean = {
+      if (isUserDefinedOperator(op1.kind) && isUserDefinedOperator(op2.kind)) {
+        val isAscii = op1.kind == TokenKind.AsciiOperator && op2.kind == TokenKind.AsciiOperator
+        !isAscii && op1.name != op2.name
+      } else if (op1.kind == TokenKind.MathSymbol) {
+        isArithmeticOperator(op2.kind)
+      } else if (op2.kind == TokenKind.MathSymbol) {
+        isArithmeticOperator(op1.kind)
+      } else {
+        false
+      }
+    }
+
+    /**
+      * Returns `true` if `kind` is the kind of a user-defined operator: an ASCII operator, a math symbol or
+      * a letter name. A letter name is only an operator in backticks.
+      */
+    private def isUserDefinedOperator(kind: TokenKind): Boolean = kind match {
+      case TokenKind.AsciiOperator => true
+      case TokenKind.MathSymbol => true
+      case TokenKind.NameLowercase => true
+      case TokenKind.NameUppercase => true
       case _ => false
     }
 
@@ -1392,19 +1415,30 @@ object Weeder2 {
     }
 
     /**
-      * Optionally returns the first token of the operator `op`.
+      * Optionally returns the operator of the operator tree `op`.
       *
-      * Returns `None` if the parser has recovered from a missing operator.
+      * Returns `None` if the parser has recovered from a missing operator or from a malformed backticked name.
       */
-    private def tryPickOperatorToken(op: Tree): Option[Token] = op.children.headOption match {
-      case Some(token: Token) => Some(token)
+    private def tryPickOperator(op: Tree): Option[BinaryOperator] = op.children.headOption match {
+      case Some(tick@Token(TokenKind.Tick, _, _, _, _, _)) =>
+        // A backticked name, e.g. `A.⊕`: its kind is the kind of `⊕` and its name is `A.⊕`.
+        val parts = tryPick(TreeKind.QName, op).toList.flatMap(pickAll(TreeKind.Ident, _)).flatMap(_.children.headOption).collect {
+          case token: Token => token
+        }
+        parts.lastOption.map {
+          last =>
+            val name = parts.map(_.text).mkString(".")
+            BinaryOperator(last.kind, name, s"`$name`", tick.startIndex, op.loc)
+        }
+      case Some(token: Token) =>
+        Some(BinaryOperator(token.kind, token.text, token.text, token.startIndex, token.mkSourceLocation()))
       case _ => None
     }
 
-    /** Optionally returns the first token of the operator of `exprTree` if it is a binary expression that is not in parentheses. */
-    private def tryPickBinaryOperatorToken(exprTree: Tree): Option[Token] = {
+    /** Optionally returns the operator of `exprTree` if it is a binary expression that is not in parentheses. */
+    private def tryPickBinaryOperator(exprTree: Tree): Option[BinaryOperator] = {
       val tree = unfold(exprTree)
-      if (tree.kind == TreeKind.Expr.Binary) tryPick(TreeKind.Operator, tree).flatMap(tryPickOperatorToken) else None
+      if (tree.kind == TreeKind.Expr.Binary) tryPick(TreeKind.Operator, tree).flatMap(tryPickOperator) else None
     }
 
     /* Optionally returns the function name of the given operator. */
@@ -3758,6 +3792,17 @@ object Weeder2 {
       case _ => acc
     })
   }
+
+  /**
+    * A binary operator as the mixed-operator check in [[Exprs]] sees it.
+    *
+    * @param kind  the kind of the operator. For a backticked name, the kind of the last part of the name.
+    * @param name  the operator without backticks, e.g. `A.⊕` for `` `A.⊕` ``.
+    * @param text  the operator as written.
+    * @param index the index of the first character of the operator in its source.
+    * @param loc   the location of the operator.
+    */
+  private case class BinaryOperator(kind: TokenKind, name: String, text: String, index: Int, loc: SourceLocation)
 
   /**
     * Ternary enumeration of constraints on the presence of something.
