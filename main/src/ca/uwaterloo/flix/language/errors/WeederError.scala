@@ -847,8 +847,8 @@ object WeederError {
          |
          |${src(loc, "wildcard")}
          |
-         |${underline("Explanation:")} A wildcard, i.e. '_' or a name that starts with an
-         |underscore, has no value. To use a name, write it without the underscore:
+         |${underline("Explanation:")} A name prefixed with an underscore is allowed to be unused,
+         |but it cannot be accessed. To use the name, remove the underscore:
          |
          |    let _x = 123; _x   // not OK
          |    let x = 123; x     // OK
