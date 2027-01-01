@@ -1950,6 +1950,7 @@ object Parser2 {
         case BinaryOp.Star | BinaryOp.Slash => 7
         case BinaryOp.AngledPlus => 8
         case UnaryOp.Discard => 9
+        // An infix function, a user-defined operator, and a math name have the same precedence.
         case BinaryOp.InfixFunction | BinaryOp.UserDefinedOperator | BinaryOp.NameMath => 10
         case UnaryOp.Lazy | UnaryOp.Force => 11
         case UnaryOp.Plus | UnaryOp.Minus => 12
