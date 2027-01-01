@@ -96,11 +96,6 @@ mod Test.Unused.Var {
 
     @Test
     def testUnusedVar15(): Unit \ Assert =
-        let _⊆ = 123;
-        success("")
-
-    @Test
-    def testUnusedVar16(): Unit \ Assert =
         let _αβγ = 123;
         success("")
 

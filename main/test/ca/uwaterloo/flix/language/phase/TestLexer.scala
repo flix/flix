@@ -895,8 +895,8 @@ class TestLexer extends AnyFunSuite with TestUtils {
   }
 
   test("MathSymbol.05") {
-    // An underscore and one math char are one name.
-    assertResult(List(TokenKind.MathSymbol, TokenKind.MathSymbol))(kindsOf("_\u2286\u2286"))
+    // An underscore is not part of a math symbol.
+    assertResult(List(TokenKind.Underscore, TokenKind.MathSymbol))(kindsOf("_\u2286"))
   }
 
   test("MathSymbol.06") {
@@ -907,6 +907,32 @@ class TestLexer extends AnyFunSuite with TestUtils {
   test("MathSymbol.07") {
     // U+21D0 LEFTWARDS DOUBLE ARROW, in the Arrows block.
     assertResult(List(TokenKind.MathSymbol))(kindsOf("\u21D0"))
+  }
+
+  test("Underscore.01") {
+    assertResult(List(TokenKind.Underscore, TokenKind.ArrowThickR, TokenKind.LiteralInt))(kindsOf("_=> 2"))
+  }
+
+  test("Underscore.02") {
+    assertResult(List(TokenKind.Underscore, TokenKind.Equal, TokenKind.LiteralInt))(kindsOf("_= 1"))
+  }
+
+  test("Underscore.03") {
+    assertResult(List(TokenKind.Underscore, TokenKind.ArrowThinL, TokenKind.NameLowercase))(kindsOf("_<- xs"))
+  }
+
+  test("Underscore.04") {
+    assertResult(List(TokenKind.Underscore, TokenKind.ArrowThinRWhitespace, TokenKind.LiteralInt))(kindsOf("_-> 1"))
+  }
+
+  test("Underscore.05") {
+    // An underscore is not part of an ASCII operator.
+    assertResult(List(TokenKind.Underscore, TokenKind.AsciiOperator))(kindsOf("_+++"))
+  }
+
+  test("Underscore.06") {
+    // An underscore before a letter is part of the name.
+    assertResult(List(TokenKind.NameLowercase, TokenKind.NameLowercase, TokenKind.NameUppercase))(kindsOf("_x _\u03B1 _X"))
   }
 
   test("ByteOrderMark.01") {
