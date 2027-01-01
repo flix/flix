@@ -2641,16 +2641,16 @@ object Weeder2 {
       expect(tree, TreeKind.Pattern.Variable)
       val ident = pickNameIdent(tree)
       Wildness.mk(ident.name) match {
+        case Wildness.NotWild =>
+          checkLinear(ident, tree.loc, seen)
+          Pattern.Var(ident, tree.loc)
+
         case Wildness.Wild =>
           Pattern.Wild(None, tree.loc)
 
         case Wildness.LabelledWild(_) =>
           checkLinear(ident, tree.loc, seen)
           Pattern.Wild(Some(ident), tree.loc)
-
-        case Wildness.NotWild =>
-          checkLinear(ident, tree.loc, seen)
-          Pattern.Var(ident, tree.loc)
       }
     }
 
@@ -2783,14 +2783,14 @@ object Weeder2 {
           // The label stands for a pattern of its own name, e.g. `{ x }` for `{ x = x }`.
           checkLinear(ident, ident.loc, seen)
           Wildness.mk(ident.name) match {
+            case Wildness.NotWild =>
+              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), None, tree.loc)
+
             case Wildness.Wild =>
               Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), Some(Pattern.Wild(None, ident.loc)), tree.loc)
 
             case Wildness.LabelledWild(_) =>
               Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), Some(Pattern.Wild(Some(ident), ident.loc)), tree.loc)
-
-            case Wildness.NotWild =>
-              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), None, tree.loc)
           }
         case pat =>
           Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), pat, tree.loc)
