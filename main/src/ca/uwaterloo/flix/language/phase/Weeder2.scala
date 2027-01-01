@@ -1409,17 +1409,6 @@ object Weeder2 {
     }
 
     /**
-      * A binary operator as the mixed-operator check sees it.
-      *
-      * @param kind  the kind of the operator. For a backticked name, the kind of the last part of the name.
-      * @param name  the operator without backticks, e.g. `A.⊕` for `` `A.⊕` ``.
-      * @param text  the operator as written.
-      * @param index the index of the first character of the operator in its source.
-      * @param loc   the location of the operator.
-      */
-    private case class BinaryOperator(kind: TokenKind, name: String, text: String, index: Int, loc: SourceLocation)
-
-    /**
       * Optionally returns the operator of the operator tree `op`.
       *
       * Returns `None` if the parser has recovered from a missing operator or from a malformed backticked name.
@@ -3771,6 +3760,17 @@ object Weeder2 {
       case _ => acc
     })
   }
+
+  /**
+    * A binary operator as the mixed-operator check in [[Exprs]] sees it.
+    *
+    * @param kind  the kind of the operator. For a backticked name, the kind of the last part of the name.
+    * @param name  the operator without backticks, e.g. `A.⊕` for `` `A.⊕` ``.
+    * @param text  the operator as written.
+    * @param index the index of the first character of the operator in its source.
+    * @param loc   the location of the operator.
+    */
+  private case class BinaryOperator(kind: TokenKind, name: String, text: String, index: Int, loc: SourceLocation)
 
   /**
     * Ternary enumeration of constraints on the presence of something.
