@@ -934,6 +934,9 @@ object Weeder2 {
       */
     private def mkNameExpr(qname: Name.QName, loc: SourceLocation)(implicit sctx: SharedContext): Expr = {
       Wildness.mk(qname.ident.name) match {
+        case Wildness.NotWild =>
+          Expr.Ambiguous(qname, loc)
+
         case Wildness.Wild =>
           val error = IllegalWildcardExpr(qname.ident.name, qname.ident.loc)
           sctx.errors.add(error)
@@ -943,9 +946,6 @@ object Weeder2 {
           val error = IllegalWildcardExpr(qname.ident.name, qname.ident.loc)
           sctx.errors.add(error)
           Expr.Error(error)
-
-        case Wildness.NotWild =>
-          Expr.Ambiguous(qname, loc)
       }
     }
 
