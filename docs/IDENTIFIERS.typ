@@ -189,8 +189,8 @@ a `Lattice.⊔` b
 ```
 
 #rulebox(5, [Precedence])[All bare symbols share a single precedence level that binds tighter
-  than `*` and `+` (backtick-quoted infix calls bind looser). When an expression combines multiple
-  symbols, parentheses are required to group them.]
+  than `*` and `+` (backtick-quoted infix calls bind at the same level). When an expression combines
+  multiple symbols, parentheses are required to group them.]
 
 For example, `⊔` binds tighter than `+`, while chaining `⊕` requires parentheses:
 

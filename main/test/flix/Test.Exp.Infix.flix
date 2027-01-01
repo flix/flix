@@ -26,6 +26,11 @@ mod Test.Exp.Infix {
     def testInfix06(): Unit \ Assert =
         assertEq(expected = 3 / 2, 3 `Test.Exp.Infix.Divisible.div` 2)
 
+    // An infix function has the same precedence as a user-defined operator.
+    @Test
+    def testInfix07(): Unit \ Assert =
+        assertEq(expected = Int32.abs(1 - 2), 1 `sub` 2 |> Int32.abs)
+
     def add(x: Int32, y: Int32): Int32 = x + y
     def sub(x: Int32, y: Int32): Int32 = x - y
 

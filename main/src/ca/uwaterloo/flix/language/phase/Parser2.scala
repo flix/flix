@@ -1938,7 +1938,7 @@ object Parser2 {
 
     sealed trait Op {
 
-      /** Precedence for operators, lower is higher precedence. */
+      /** Precedence for operators, a higher number binds tighter. */
       private def precedence: Int = this match {
         case BinaryOp.InstanceOf => 0
         case BinaryOp.Or => 1
@@ -1950,11 +1950,10 @@ object Parser2 {
         case BinaryOp.Star | BinaryOp.Slash => 7
         case BinaryOp.AngledPlus => 8
         case UnaryOp.Discard => 9
-        case BinaryOp.InfixFunction => 10
-        case BinaryOp.UserDefinedOperator | BinaryOp.NameMath => 11
-        case UnaryOp.Lazy | UnaryOp.Force => 12
-        case UnaryOp.Plus | UnaryOp.Minus => 13
-        case UnaryOp.Not => 14
+        case BinaryOp.InfixFunction | BinaryOp.UserDefinedOperator | BinaryOp.NameMath => 10
+        case UnaryOp.Lazy | UnaryOp.Force => 11
+        case UnaryOp.Plus | UnaryOp.Minus => 12
+        case UnaryOp.Not => 13
       }
 
       /**
