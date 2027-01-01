@@ -81,7 +81,7 @@ object Lexer {
     /**
       * Returns `true` if `c` is a math symbol (e.g. "⊆", "×" and "↦").
       *
-      * A math symbol token is exactly one such char, optionally after a `_`.
+      * A math symbol token is exactly one such char.
       *
       * The math symbols are the chars of the math and arrow blocks of Unicode, and four chars of Latin-1,
       * except the reserved symbols (see [[isReservedSymbol]]) and the brackets (see [[isMathBracket]]).
@@ -503,12 +503,6 @@ object Lexer {
           if (CharClass.isFirstNameChar(p)) {
             s.sc.advance()
             acceptName(p.isUpper)
-          } else if (CharClass.isMathSymbol(p)) {
-            s.sc.advance()
-            TokenKind.MathSymbol
-          } else if (CharClass.isAsciiOperatorChar(p)) {
-            s.sc.advance()
-            acceptAsciiOperator()
           } else TokenKind.Underscore
         } else TokenKind.Underscore
       case c if CharClass.isDigit(c) =>
