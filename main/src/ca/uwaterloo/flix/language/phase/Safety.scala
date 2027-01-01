@@ -676,7 +676,9 @@ object Safety {
           terms.foreach(visitPat(_, loc))
 
           // Check if any free variables are not positively bound.
-          (freeVars -- posVars).map(IllegalNonPositivelyBoundVar(_, loc)).foreach(sctx.errors.add)
+          for (sym <- freeVars -- posVars) {
+            sctx.errors.add(IllegalNonPositivelyBoundVar(sym, loc))
+          }
       }
       // Check for relational use of lattice variables. We still look at fixed atoms since latVars
       // (which means that they occur non-fixed) cannot be in another fixed atom.
@@ -690,7 +692,9 @@ object Safety {
     case Predicate.Body.Functional(_, exp, loc) =>
       // Check for non-positively in variables (free variables in exp).
       val inVars = freeVars(exp).keySet.intersect(quantVars)
-      (inVars -- posVars).toList.map(IllegalNonPositivelyBoundVar(_, loc)).foreach(sctx.errors.add)
+      for (sym <- inVars -- posVars) {
+        sctx.errors.add(IllegalNonPositivelyBoundVar(sym, loc))
+      }
       visitExp(exp)
 
     case Predicate.Body.Guard(exp, _) =>
