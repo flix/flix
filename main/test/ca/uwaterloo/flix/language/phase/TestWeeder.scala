@@ -1647,6 +1647,75 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.MixedOperators](result)
   }
 
+  test("MixedOperators.04") {
+    val input =
+      """
+        |def f(): Int32 = 1 `⊕` 2 ⊗ 3
+        |def ⊕(x: Int32, y: Int32): Int32 = x
+        |def ⊗(x: Int32, y: Int32): Int32 = y
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MixedOperators](result)
+  }
+
+  test("MixedOperators.05") {
+    val input =
+      """
+        |def f(): Int32 = 2 * 3 `A.⊕` 4
+        |mod A {
+        |    pub def ⊕(x: Int32, y: Int32): Int32 = x
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MixedOperators](result)
+  }
+
+  test("MixedOperators.06") {
+    val input =
+      """
+        |def f(): Int32 = 1 ⊕ 2 `A.⊕` 3
+        |def ⊕(x: Int32, y: Int32): Int32 = x
+        |mod A {
+        |    pub def ⊕(x: Int32, y: Int32): Int32 = x
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MixedOperators](result)
+  }
+
+  test("MixedOperators.07") {
+    val input =
+      """
+        |def f(): Int32 = 1 `add` 2 `sub` 3
+        |def add(x: Int32, y: Int32): Int32 = x
+        |def sub(x: Int32, y: Int32): Int32 = y
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MixedOperators](result)
+  }
+
+  test("MixedOperators.08") {
+    val input =
+      """
+        |def f(): Int32 = 1 +++ 2 ⊕ 3
+        |def +++(x: Int32, y: Int32): Int32 = x
+        |def ⊕(x: Int32, y: Int32): Int32 = y
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MixedOperators](result)
+  }
+
+  test("MixedOperators.09") {
+    val input =
+      """
+        |def f(): Int32 = 1 +++ 2 `add` 3
+        |def +++(x: Int32, y: Int32): Int32 = x
+        |def add(x: Int32, y: Int32): Int32 = y
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MixedOperators](result)
+  }
+
   test("NonLinearPattern.01") {
     val input =
       """def f(): Bool = match (21, 42) {

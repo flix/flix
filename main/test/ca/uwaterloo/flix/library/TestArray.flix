@@ -5649,12 +5649,12 @@ mod TestArray {
 
     @Test
     def iterator03(): Unit \ Assert = region rc {
-        assertTrue((Array#{1, 2, 3} @ rc) |> Array.iterator(rc) |> Iterator.toArray(rc) `sameElements` Array#{1, 2, 3} @ rc)
+        assertTrue(((Array#{1, 2, 3} @ rc) |> Array.iterator(rc) |> Iterator.toArray(rc)) `sameElements` Array#{1, 2, 3} @ rc)
     }
 
     @Test
     def iterator04(): Unit \ Assert = region rc {
-        assertTrue(Array.range(rc, -100, 100) |> Array.iterator(rc) |> Iterator.toArray(rc) `sameElements` Array.range(rc, -100, 100))
+        assertTrue((Array.range(rc, -100, 100) |> Array.iterator(rc) |> Iterator.toArray(rc)) `sameElements` Array.range(rc, -100, 100))
     }
 
 
