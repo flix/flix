@@ -786,7 +786,13 @@ object Weeder2 {
           } else {
             val fparams = params.map(visitParameter(_, presence))
             // Check for duplicates
-            val paramsWithoutWildcards = fparams.filter(!_.ident.isWild)
+            val paramsWithoutWildcards = fparams.filter {
+              p => NameKind.of(p.ident.name) match {
+                case NameKind.Ordinary => true
+                case NameKind.Wild => false
+                case NameKind.LabelledWild(_) => false
+              }
+            }
             val errors = SeqOps.getDuplicates(paramsWithoutWildcards, (p: FormalParam) => p.ident.name)
               .map(pair => DuplicateFormalParam(pair._1.ident.name, pair._1.loc, pair._2.loc))
             errors.foreach(sctx.errors.add)
@@ -2558,11 +2564,17 @@ object Weeder2 {
 
     private def visitExtTagDefaultPattern(tree: SyntaxTree.Tree)(implicit sctx: SharedContext): ExtPattern = {
       expect(tree, TreeKind.Pattern.Variable)
-      pickNameIdent(tree) match {
-        case ident if ident.name == "_" =>
+      val ident = pickNameIdent(tree)
+      NameKind.of(ident.name) match {
+        case NameKind.Wild =>
           ExtPattern.Default(tree.loc)
 
-        case ident =>
+        case NameKind.LabelledWild(_) =>
+          val error = IllegalExtPattern(ident.loc)
+          sctx.errors.add(error)
+          ExtPattern.Error(tree.loc)
+
+        case NameKind.Ordinary =>
           val error = IllegalExtPattern(ident.loc)
           sctx.errors.add(error)
           ExtPattern.Error(tree.loc)
@@ -2572,18 +2584,27 @@ object Weeder2 {
     private def visitVariablePat(tree: Tree, seen: collection.mutable.Map[String, Name.Ident])(implicit sctx: SharedContext): Pattern = {
       expect(tree, TreeKind.Pattern.Variable)
       val ident = pickNameIdent(tree)
-      if (ident.name == "_")
-        Pattern.Wild(tree.loc)
-      else {
-        seen.get(ident.name) match {
-          case Some(other) =>
-            val error = NonLinearPattern(ident.name, other.loc, tree.loc)
-            sctx.errors.add(error)
-            Pattern.Var(ident, tree.loc)
-          case None =>
-            seen += (ident.name -> ident)
-            Pattern.Var(ident, tree.loc)
-        }
+      NameKind.of(ident.name) match {
+        case NameKind.Wild => Pattern.Wild(tree.loc)
+        case NameKind.LabelledWild(_) => mkVarPat(ident, tree.loc, seen)
+        case NameKind.Ordinary => mkVarPat(ident, tree.loc, seen)
+      }
+    }
+
+    /**
+      * Returns the variable pattern that binds `ident`.
+      *
+      * Reports a [[NonLinearPattern]] error if `seen` already has the name of `ident`.
+      */
+    private def mkVarPat(ident: Name.Ident, loc: SourceLocation, seen: collection.mutable.Map[String, Name.Ident])(implicit sctx: SharedContext): Pattern = {
+      seen.get(ident.name) match {
+        case Some(other) =>
+          val error = NonLinearPattern(ident.name, other.loc, loc)
+          sctx.errors.add(error)
+          Pattern.Var(ident, loc)
+        case None =>
+          seen += (ident.name -> ident)
+          Pattern.Var(ident, loc)
       }
     }
 
@@ -3061,7 +3082,11 @@ object Weeder2 {
 
     def tryPickTypeNoWild(tree: Tree)(implicit sctx: SharedContext): Option[Type] = {
       tryPickType(tree) match {
-        case Some(Type.Var(ident, _)) if ident.isWild => None
+        case Some(tpe@Type.Var(ident, _)) => NameKind.of(ident.name) match {
+          case NameKind.Ordinary => Some(tpe)
+          case NameKind.Wild => None
+          case NameKind.LabelledWild(_) => None
+        }
         case t => t
       }
     }
@@ -3127,10 +3152,11 @@ object Weeder2 {
 
     private def visitIdentType(tree: Tree)(implicit sctx: SharedContext): Type = {
       val ident = tokenToIdent(tree)
-      if (ident.isWild)
-        Type.Var(ident, tree.loc)
-      else
-        Type.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
+      NameKind.of(ident.name) match {
+        case NameKind.Ordinary => Type.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
+        case NameKind.Wild => Type.Var(ident, tree.loc)
+        case NameKind.LabelledWild(_) => Type.Var(ident, tree.loc)
+      }
     }
 
     private def visitTupleType(tree: Tree)(implicit sctx: SharedContext): Type = {
@@ -3416,7 +3442,13 @@ object Weeder2 {
       * Wildcard names (prefixed with `_`) are exempt, as they are for formal parameters.
       */
     private def checkDuplicateTypeParams(tparams: List[TypeParam])(implicit sctx: SharedContext): Unit = {
-      val tparamsWithoutWildcards = tparams.filter(!_.ident.isWild)
+      val tparamsWithoutWildcards = tparams.filter {
+        t => NameKind.of(t.ident.name) match {
+          case NameKind.Ordinary => true
+          case NameKind.Wild => false
+          case NameKind.LabelledWild(_) => false
+        }
+      }
       val errors = SeqOps.getDuplicates(tparamsWithoutWildcards, (t: TypeParam) => t.ident.name).map {
         case (tparam1, tparam2) => DuplicateTypeParam(tparam1.ident.name, tparam1.ident.loc, tparam2.ident.loc)
       }
