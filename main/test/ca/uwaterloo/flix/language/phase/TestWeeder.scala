@@ -75,6 +75,18 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.DuplicateFormalParam](result)
   }
 
+  test("DuplicateFormalParam.06") {
+    val input = "def f(_x: Int32, _x: Int32): Int32 = 42"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.DuplicateFormalParam](result)
+  }
+
+  test("DuplicateFormalParam.07") {
+    val input = "def f(): (Int32, Int32) -> Int32 = (_x, _x) -> 42"
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.DuplicateFormalParam](result)
+  }
+
   test("DuplicateStructField.01") {
     val input =
       """struct Person[r] {
@@ -180,6 +192,16 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     val input =
       """trait T[a] {
         |    pub def f[b: Type, b: Type](x: b): a
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.DuplicateTypeParam](result)
+  }
+
+  test("DuplicateTypeParam.08") {
+    val input =
+      """enum E[_a, _a] {
+        |    case E1
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
