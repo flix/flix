@@ -1860,14 +1860,14 @@ object Parser2 {
         case TokenKind.KeywordAnd => Some(BinaryOp.And)
         case TokenKind.KeywordInstanceOf => Some(BinaryOp.InstanceOf)
         case TokenKind.KeywordOr => Some(BinaryOp.Or)
-        case TokenKind.MathSymbol => Some(BinaryOp.MathSymbol)
+        case TokenKind.MathSymbol => Some(BinaryOp.UserOp)
         case TokenKind.Minus => Some(BinaryOp.Minus)
         case TokenKind.Plus => Some(BinaryOp.Plus)
         case TokenKind.Slash => Some(BinaryOp.Slash)
         case TokenKind.Star => Some(BinaryOp.Star)
-        case TokenKind.Tick => Some(BinaryOp.BacktickedName)
+        case TokenKind.Tick => Some(BinaryOp.UserOp)
         case TokenKind.ColonColonColon => Some(BinaryOp.TripleColon)
-        case TokenKind.AsciiOperator => Some(BinaryOp.AsciiOperator)
+        case TokenKind.AsciiOperator => Some(BinaryOp.UserOp)
         case _ => None
       }
     }
@@ -1900,7 +1900,7 @@ object Parser2 {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
       assert(atAny(FIRST_BINARY_OP))
       peekBinaryOp() match {
-        case Some(BinaryOp.BacktickedName) =>
+        case Some(BinaryOp.UserOp) if at(TokenKind.Tick) =>
           backtickedName()
         case Some(_) =>
           val markOp = open()
@@ -1951,7 +1951,7 @@ object Parser2 {
         case BinaryOp.AngledPlus => 8
         case UnaryOp.Discard => 9
         // A backticked name, an ASCII operator, and a math symbol have the same precedence.
-        case BinaryOp.BacktickedName | BinaryOp.AsciiOperator | BinaryOp.MathSymbol => 10
+        case BinaryOp.UserOp => 10
         case UnaryOp.Lazy | UnaryOp.Force => 11
         case UnaryOp.Plus | UnaryOp.Minus => 12
         case UnaryOp.Not => 13
@@ -2014,10 +2014,6 @@ object Parser2 {
 
       case object AngledPlus extends BinaryOp
 
-      case object AsciiOperator extends BinaryOp
-
-      case object BacktickedName extends BinaryOp
-
       case object BangEqual extends BinaryOp
 
       case object ColonColon extends BinaryOp
@@ -2025,8 +2021,6 @@ object Parser2 {
       case object EqualEqual extends BinaryOp
 
       case object InstanceOf extends BinaryOp
-
-      case object MathSymbol extends BinaryOp
 
       case object Minus extends BinaryOp
 
@@ -2039,6 +2033,8 @@ object Parser2 {
       case object Star extends BinaryOp
 
       case object TripleColon extends BinaryOp
+
+      case object UserOp extends BinaryOp
 
     }
 
