@@ -252,7 +252,7 @@ object WeededAst {
 
   object Pattern {
 
-    case class Wild(loc: SourceLocation) extends Pattern
+    case class Wild(label: Option[Name.Ident], loc: SourceLocation) extends Pattern
 
     case class Var(ident: Name.Ident, loc: SourceLocation) extends Pattern
 

@@ -1884,18 +1884,12 @@ object Resolver {
         ResolvedAst.Pattern.Wild(loc)
 
       case NamedAst.Pattern.Var(sym0, loc) =>
-        // TODO NS-REFACTOR wild patterns should not be counted as vars
-        // if the sym is wild then just call the pattern wild
-        if (sym0.isWild) {
-          ResolvedAst.Pattern.Wild(loc)
-        } else {
-          scp0(sym0.text).collectFirst {
-            case Resolution.Var(sym) => sym
-          } match {
-            case Some(sym) =>
-              ResolvedAst.Pattern.Var(sym, loc)
-            case None => throw InternalCompilerException("unexpected unrecognized sym in constraint pattern", loc)
-          }
+        scp0(sym0.text).collectFirst {
+          case Resolution.Var(sym) => sym
+        } match {
+          case Some(sym) =>
+            ResolvedAst.Pattern.Var(sym, loc)
+          case None => throw InternalCompilerException("unexpected unrecognized sym in constraint pattern", loc)
         }
 
       case NamedAst.Pattern.Cst(cst, loc) =>

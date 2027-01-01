@@ -1321,7 +1321,7 @@ object Weeder2 {
                 case t: SyntaxTree.Tree if t.kind == TreeKind.OperatorError =>
                   // Synthetic OperatorError inserted by the parser to recover from a missing binary operator.
                   // The parser has already reported the error, so we recover by keeping both operands.
-                  Expr.LetMatch(Pattern.Wild(tree.loc.asSynthetic), None, e1, e2, tree.loc)
+                  Expr.LetMatch(Pattern.Wild(None, tree.loc.asSynthetic), None, e1, e2, tree.loc)
                 // A malformed backticked name, e.g. 1 `checked_cast` 2.
                 // The parser has already reported the error, so we recover with an error operator and keep both operands.
                 case Token(TokenKind.Tick, _, _, _, _, _) =>
@@ -1630,7 +1630,7 @@ object Weeder2 {
       Patterns.pickPattern(tree) match {
         case Pattern.Tag(qname, pats, loc0) =>
           val inner = pats.map {
-            case Pattern.Wild(loc) => WeededAst.RestrictableChoosePattern.Wild(loc)
+            case Pattern.Wild(_, loc) => WeededAst.RestrictableChoosePattern.Wild(loc)
             case Pattern.Var(ident, loc) => WeededAst.RestrictableChoosePattern.Var(ident, loc)
             case Pattern.Cst(Constant.Unit, loc) => WeededAst.RestrictableChoosePattern.Wild(loc)
             case _ =>
@@ -2641,26 +2641,31 @@ object Weeder2 {
       expect(tree, TreeKind.Pattern.Variable)
       val ident = pickNameIdent(tree)
       Wildness.mk(ident.name) match {
-        case Wildness.Wild => Pattern.Wild(tree.loc)
-        case Wildness.LabelledWild(_) => mkVarPat(ident, tree.loc, seen)
-        case Wildness.NotWild => mkVarPat(ident, tree.loc, seen)
+        case Wildness.NotWild =>
+          checkLinear(ident, tree.loc, seen)
+          Pattern.Var(ident, tree.loc)
+
+        case Wildness.Wild =>
+          Pattern.Wild(None, tree.loc)
+
+        case Wildness.LabelledWild(_) =>
+          checkLinear(ident, tree.loc, seen)
+          Pattern.Wild(Some(ident), tree.loc)
       }
     }
 
     /**
-      * Returns the variable pattern that binds `ident`.
+      * Adds `ident` to `seen`.
       *
       * Reports a [[NonLinearPattern]] error if `seen` already has the name of `ident`.
       */
-    private def mkVarPat(ident: Name.Ident, loc: SourceLocation, seen: collection.mutable.Map[String, Name.Ident])(implicit sctx: SharedContext): Pattern = {
+    private def checkLinear(ident: Name.Ident, loc: SourceLocation, seen: collection.mutable.Map[String, Name.Ident])(implicit sctx: SharedContext): Unit = {
       seen.get(ident.name) match {
         case Some(other) =>
           val error = NonLinearPattern(ident.name, other.loc, loc)
           sctx.errors.add(error)
-          Pattern.Var(ident, loc)
         case None =>
           seen += (ident.name -> ident)
-          Pattern.Var(ident, loc)
       }
     }
 
@@ -2719,7 +2724,7 @@ object Weeder2 {
     }
 
     private def restrictToVarOrWild(pat: Pattern)(implicit sctx: SharedContext): ExtTagPattern = pat match {
-      case Pattern.Wild(loc) => ExtTagPattern.Wild(loc)
+      case Pattern.Wild(_, loc) => ExtTagPattern.Wild(loc)
       case Pattern.Var(ident, loc) => ExtTagPattern.Var(ident, loc)
       case _ =>
         val error = WeederError.IllegalExtPattern(pat.loc)
@@ -2752,8 +2757,8 @@ object Weeder2 {
           Pattern.Record(x :: xs, Pattern.Var(v, l), tree.loc)
 
         // Pattern { x, ... | _ }
-        case (x :: xs, Some(Pattern.Wild(l))) =>
-          Pattern.Record(x :: xs, Pattern.Wild(l), tree.loc)
+        case (x :: xs, Some(Pattern.Wild(label, l))) =>
+          Pattern.Record(x :: xs, Pattern.Wild(label, l), tree.loc)
 
         // Illegal pattern: { | r }
         case (Nil, Some(r)) =>
@@ -2775,14 +2780,17 @@ object Weeder2 {
       val ident = pickNameIdent(tree)
       maybePattern.map(visitPattern(_, seen)) match {
         case None =>
-          seen.get(ident.name) match {
-            case None =>
-              seen += (ident.name -> ident)
+          // The label stands for a pattern of its own name, e.g. `{ x }` for `{ x = x }`.
+          checkLinear(ident, ident.loc, seen)
+          Wildness.mk(ident.name) match {
+            case Wildness.NotWild =>
               Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), None, tree.loc)
-            case Some(other) =>
-              val error = NonLinearPattern(ident.name, other.loc, ident.loc)
-              sctx.errors.add(error)
-              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), None, tree.loc)
+
+            case Wildness.Wild =>
+              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), Some(Pattern.Wild(None, ident.loc)), tree.loc)
+
+            case Wildness.LabelledWild(_) =>
+              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), Some(Pattern.Wild(Some(ident), ident.loc)), tree.loc)
           }
         case pat =>
           Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), pat, tree.loc)
