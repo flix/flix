@@ -3656,7 +3656,7 @@ object Parser2 {
 
     /**
       * A precedence table for type operators, mapping each operator to its precedence level,
-      * where lower is higher precedence.
+      * where a higher level binds tighter.
       */
     private val TYPE_OP_PRECEDENCE: Map[TokenKind, Int] = List(
       // Binary ops.
