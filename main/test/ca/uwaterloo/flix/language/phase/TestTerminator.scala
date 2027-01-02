@@ -679,6 +679,7 @@ class TestTerminator extends AnyFunSuite with TestUtils {
     val input =
       """
         |enum List[a] { case Nil, case Cons(a, List[a]) }
+        |
         |@Tailrec
         |def f(x: List[Int32]): Int32 = match x {
         |    case List.Nil         => 0
@@ -699,7 +700,9 @@ class TestTerminator extends AnyFunSuite with TestUtils {
     val input =
       """
         |enum List[a] { case Nil, case Cons(a, List[a]) }
+        |
         |def g(x: Int32, k: Int32 -> Int32): Int32 = k(x)
+        |
         |@Tailrec
         |def f(l: List[Int32], k: Int32 -> Int32): Int32 = match l {
         |    case List.Nil         => k(0)
@@ -716,7 +719,9 @@ class TestTerminator extends AnyFunSuite with TestUtils {
     val input =
       """
         |enum List[a] { case Nil, case Cons(a, List[a]) }
+        |
         |def g(x: Int32, k: Int32 -> Int32): Int32 = k(x)
+        |
         |@Tailrec
         |def f(l: List[Int32]): Int32 = match l {
         |    case List.Nil         => 0
@@ -794,6 +799,7 @@ class TestTerminator extends AnyFunSuite with TestUtils {
     val input =
       """
         |enum List[a] { case Nil, case Cons(a, List[a]) }
+        |
         |def f(l: List[Int32]): Int32 = {
         |    let h = u -> {
         |        @Tailrec
@@ -820,7 +826,9 @@ class TestTerminator extends AnyFunSuite with TestUtils {
     val input =
       """
         |enum List[a] { case Nil, case Cons(a, List[a]) }
+        |
         |def g(x: Int32, k: Int32 -> Int32): Int32 = k(x)
+        |
         |def f(l: List[Int32]): Int32 = {
         |    @Tailrec
         |    def loop(ll: List[Int32], k: Int32 -> Int32): Int32 = match ll {
