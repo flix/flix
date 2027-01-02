@@ -674,6 +674,45 @@ class TestTerminator extends AnyFunSuite with TestUtils {
     expectError[NonTailRecursiveCall](result)
   }
 
+  test("NonTailRecursiveCall.06") {
+    // Self-call in the tail position of a lambda (continuation-passing style)
+    val input =
+      """
+        |enum List[a] { case Nil, case Cons(a, List[a]) }
+        |def g(x: Int32, k: Int32 -> Int32): Int32 = k(x)
+        |@Tailrec
+        |def f(l: List[Int32], k: Int32 -> Int32): Int32 = match l {
+        |    case List.Nil         => k(0)
+        |    case List.Cons(x, xs) => g(x, y -> f(xs, z -> k(y + z)))
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[NonTailRecursiveCall](result)
+    assert(result._2.exists {
+      case e: NonTailRecursiveCall => e.inLambda
+      case _ => false
+    })
+  }
+
+  test("NonTailRecursiveCall.07") {
+    // A non-tail self-call outside a lambda is not reported as inside a lambda
+    val input =
+      """
+        |enum List[a] { case Nil, case Cons(a, List[a]) }
+        |@Tailrec
+        |def f(x: List[Int32]): Int32 = match x {
+        |    case List.Nil         => 0
+        |    case List.Cons(_, xs) => f(xs) + 1
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[NonTailRecursiveCall](result)
+    assert(result._2.forall {
+      case e: NonTailRecursiveCall => !e.inLambda
+      case _ => true
+    })
+  }
+
   // =========================================================================
   // NonTailRecursiveLocalCall
   // =========================================================================
@@ -733,6 +772,54 @@ class TestTerminator extends AnyFunSuite with TestUtils {
       """.stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[NonTailRecursiveLocalCall](result)
+  }
+
+  test("NonTailRecursiveLocalCall.04") {
+    // @Tailrec local def with self-call in the tail position of a lambda
+    val input =
+      """
+        |enum List[a] { case Nil, case Cons(a, List[a]) }
+        |def g(x: Int32, k: Int32 -> Int32): Int32 = k(x)
+        |def f(l: List[Int32]): Int32 = {
+        |    @Tailrec
+        |    def loop(ll: List[Int32], k: Int32 -> Int32): Int32 = match ll {
+        |        case List.Nil         => k(0)
+        |        case List.Cons(x, xs) => g(x, y -> loop(xs, z -> k(y + z)))
+        |    };
+        |    loop(l, x -> x)
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[NonTailRecursiveLocalCall](result)
+    assert(result._2.exists {
+      case e: NonTailRecursiveLocalCall => e.inLambda
+      case _ => false
+    })
+  }
+
+  test("NonTailRecursiveLocalCall.05") {
+    // A lambda around a @Tailrec local def is not a lambda in its body
+    val input =
+      """
+        |enum List[a] { case Nil, case Cons(a, List[a]) }
+        |def f(l: List[Int32]): Int32 = {
+        |    let h = u -> {
+        |        @Tailrec
+        |        def loop(ll: List[Int32]): Int32 = match ll {
+        |            case List.Nil         => u
+        |            case List.Cons(_, xs) => loop(xs) + 1
+        |        };
+        |        loop(l)
+        |    };
+        |    h(0)
+        |}
+      """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[NonTailRecursiveLocalCall](result)
+    assert(result._2.forall {
+      case e: NonTailRecursiveLocalCall => !e.inLambda
+      case _ => true
+    })
   }
 
   // =========================================================================

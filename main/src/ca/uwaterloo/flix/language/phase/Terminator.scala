@@ -384,7 +384,10 @@ object Terminator {
           if (e eq exp1) exp0 else Expr.Use(sym, alias, e, loc)
 
         case Expr.Lambda(fparam, exp1, tpe, loc) =>
+          val prevInLambda = lctx.inLambda
+          lctx.inLambda = true
           val e = visitExp(contexts, exp1, ApplyPosition.NonTail)
+          lctx.inLambda = prevInLambda
           if (e eq exp1) exp0 else Expr.Lambda(fparam, e, tpe, loc)
 
         case e: Expr.ApplyExpr => visitApplyExpr(contexts, e, pos)
@@ -492,9 +495,9 @@ object Terminator {
     lctx.tailRecSym.foreach { trSym =>
       ctx.selfSym match {
         case SelfDef(defnSym) if defnSym == trSym && pos == ApplyPosition.NonTail =>
-          sctx.errors.add(TerminationError.NonTailRecursiveCall(trSym, loc))
+          sctx.errors.add(TerminationError.NonTailRecursiveCall(trSym, lctx.inLambda, loc))
         case SelfInstanceDef(defnSym, _) if defnSym == trSym && pos == ApplyPosition.NonTail =>
-          sctx.errors.add(TerminationError.NonTailRecursiveCall(trSym, loc))
+          sctx.errors.add(TerminationError.NonTailRecursiveCall(trSym, lctx.inLambda, loc))
         case _ => ()
       }
     }
@@ -508,7 +511,7 @@ object Terminator {
     // Check @Tailrec on local defs
     ctx.selfSym match {
       case SelfLocalDef(varSym, _) if lctx.tailRecLocalSyms.contains(varSym) && pos == ApplyPosition.NonTail =>
-        sctx.errors.add(TerminationError.NonTailRecursiveLocalCall(varSym, loc))
+        sctx.errors.add(TerminationError.NonTailRecursiveLocalCall(varSym, lctx.inLambda, loc))
       case _ => ()
     }
     val argInfos = args.zip(ctx.fparams).map {
@@ -553,6 +556,9 @@ object Terminator {
 
       val prevLocalDefSym = lctx.currentLocalDefSym
       lctx.currentLocalDefSym = Some(bnd.sym)
+      // A lambda around the local def is not a lambda in the body of the local def.
+      val prevInLambda = lctx.inLambda
+      lctx.inLambda = false
       val (e1, fps) = if (contexts.nonEmpty || isTerminates) {
         val parentSym = contexts.headOption.map(_.selfSym.sym).getOrElse(VarSymAsQualified(bnd.sym))
         val localSelfSym = SelfLocalDef(bnd.sym, parentSym)
@@ -568,6 +574,7 @@ object Terminator {
         sctx.errors.add(TerminationError.NonRecursiveLocalTailRec(bnd.sym, loc))
       }
       lctx.currentLocalDefSym = prevLocalDefSym
+      lctx.inLambda = prevInLambda
       val e2 = visitExp(contexts, exp2, pos)
       if ((e1 eq exp1) && (e2 eq exp2) && (fps eq fparams0)) exp0
       else Expr.LocalDef(ann, bnd, fps, e1, e2, tpe, eff, loc)
@@ -597,7 +604,7 @@ object Terminator {
           if (symUse.sym == trSym) {
             lctx.selfCallObservedDef += trSym
             if (pos == ApplyPosition.NonTail) {
-              sctx.errors.add(TerminationError.NonTailRecursiveCall(trSym, loc))
+              sctx.errors.add(TerminationError.NonTailRecursiveCall(trSym, lctx.inLambda, loc))
             }
           }
         }
@@ -619,7 +626,7 @@ object Terminator {
         if (lctx.currentLocalDefSym.contains(symUse.sym)) {
           lctx.selfCallObservedLocal += symUse.sym
           if (lctx.tailRecLocalSyms.contains(symUse.sym) && pos == ApplyPosition.NonTail) {
-            sctx.errors.add(TerminationError.NonTailRecursiveLocalCall(symUse.sym, loc))
+            sctx.errors.add(TerminationError.NonTailRecursiveLocalCall(symUse.sym, lctx.inLambda, loc))
           }
         }
         val isSelfCall = lctx.currentLocalDefSym.contains(symUse.sym)
@@ -1106,8 +1113,9 @@ object Terminator {
     *                          that have been passed a strict substructure at some call site.
     * @param tailRecSym        the top-level `@Tailrec` def symbol, if any.
     * @param tailRecLocalSyms  local defs annotated with `@Tailrec`.
+    * @param inLambda          `true` while visiting the body of a lambda in the current def or local def.
     */
-  private case class LocalContext(decreasingParams: mutable.Map[SelfSym, mutable.Set[Int]], tailRecSym: Option[Symbol.DefnSym], tailRecLocalSyms: mutable.Set[Symbol.VarSym], selfCallObservedDef: mutable.Set[Symbol.DefnSym], selfCallObservedLocal: mutable.Set[Symbol.VarSym], var currentLocalDefSym: Option[Symbol.VarSym] = None) {
+  private case class LocalContext(decreasingParams: mutable.Map[SelfSym, mutable.Set[Int]], tailRecSym: Option[Symbol.DefnSym], tailRecLocalSyms: mutable.Set[Symbol.VarSym], selfCallObservedDef: mutable.Set[Symbol.DefnSym], selfCallObservedLocal: mutable.Set[Symbol.VarSym], var currentLocalDefSym: Option[Symbol.VarSym] = None, var inLambda: Boolean = false) {
 
     /** Records that parameter at `idx` is decreasing for `selfSym`. */
     def addDecreasing(selfSym: SelfSym, idx: Int): Unit =
