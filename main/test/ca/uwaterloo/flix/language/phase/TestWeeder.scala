@@ -2512,4 +2512,70 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.IllegalWildcardExpr](result)
   }
 
+  test("IllegalWildcardLabel.Record.01") {
+    val input =
+      """
+        |def f(): Int32 =
+        |    let r = { _x = 123 };
+        |    456
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardLabel](result)
+  }
+
+  test("IllegalWildcardLabel.RecordType.01") {
+    val input =
+      """
+        |def f(r: { _x = Int32 }): Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardLabel](result)
+  }
+
+  test("IllegalWildcardLabel.RecordSelect.01") {
+    val input =
+      """
+        |def f(r: { x = Int32 }): Int32 = r#_x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardLabel](result)
+  }
+
+  test("IllegalWildcardLabel.NamedArgument.01") {
+    val input =
+      """
+        |def f(r: { x = Int32 }): Int32 = r#x
+        |
+        |def g(): Int32 = f(_x = 123)
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardLabel](result)
+  }
+
+  test("IllegalWildcardLabel.Struct.01") {
+    val input =
+      """
+        |struct S[r] {
+        |    _f: Int32
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardLabel](result)
+  }
+
+  test("IllegalWildcardLabel.StructGet.01") {
+    val input =
+      """
+        |struct S[r] {
+        |    f: Int32
+        |}
+        |
+        |mod S {
+        |    pub def g(s: S[r]): Int32 \ r = s->_f
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalWildcardLabel](result)
+  }
+
 }

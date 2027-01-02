@@ -492,7 +492,7 @@ object Weeder2 {
       val ttype = Types.pickType(tree)
       // Make a source location that spans the name and type
       val loc = SourceLocation(isReal = true, ident.loc.source, ident.loc.start, tree.loc.end)
-      StructField(doc, mod, Name.mkLabel(ident), ttype, loc)
+      StructField(doc, mod, mkFieldLabel(ident), ttype, loc)
     }
 
     private def visitTypeAliasDecl(tree: Tree)(implicit sctx: SharedContext): Declaration.TypeAlias = {
@@ -1163,7 +1163,7 @@ object Weeder2 {
           // The parser reads the label as an expression. We check that it is a label.
           tryPickLabel(t1) match {
             case Some(ident) =>
-              Expr.RecordExtend(Name.mkLabel(ident), e2, Expr.Cst(Constant.RecordEmpty, tree.loc), tree.loc)
+              Expr.RecordExtend(mkFieldLabel(ident), e2, Expr.Cst(Constant.RecordEmpty, tree.loc), tree.loc)
             case None =>
               val error = IllegalArgumentLabel(t1.loc)
               sctx.errors.add(error)
@@ -1179,10 +1179,10 @@ object Weeder2 {
     /**
       * Optionally returns the name in `exprTree` if it is a legal label, i.e. a single unqualified lowercase name.
       *
-      * For example, `x`, `_x` and `α` are labels, whereas `⊕`, `Foo`, `A.B.x`, `(+++)` and `_` are not.
+      * For example, `x` and `α` are labels, whereas `⊕`, `Foo`, `A.B.x`, `(+++)` and `_` are not.
       *
-      * We look at the kind of the token and not at its text: a lowercase name can start with an
-      * underscore or with a Greek letter.
+      * We look at the kind of the token and not at its text: a lowercase name can start with a
+      * Greek letter. It can also start with an underscore, which [[mkFieldLabel]] reports.
       */
     private def tryPickLabel(exprTree: Tree)(implicit sctx: SharedContext): Option[Name.Ident] = {
       val tree = unfold(exprTree)
@@ -1843,7 +1843,7 @@ object Weeder2 {
 
     private def visitLiteralRecordField(tree: Tree)(implicit sctx: SharedContext): (Name.Label, Expr, SourceLocation) = {
       val ident = pickNameIdent(tree)
-      (Name.mkLabel(ident), pickExpr(tree), tree.loc)
+      (mkFieldLabel(ident), pickExpr(tree), tree.loc)
     }
 
     private def visitRecordSelectExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -1852,7 +1852,7 @@ object Weeder2 {
       idents.foldLeft(pickExpr(tree)) {
         case (acc, ident) =>
           val loc = SourceLocation(ident.loc.isReal, tree.loc.source, tree.loc.start, ident.loc.end)
-          Expr.RecordSelect(acc, Name.mkLabel(ident), loc)
+          Expr.RecordSelect(acc, mkFieldLabel(ident), loc)
       }
     }
 
@@ -1880,15 +1880,16 @@ object Weeder2 {
         op.kind match {
           case TreeKind.Expr.RecordOpExtend =>
             val id = pickNameIdent(op)
-            Expr.RecordExtend(Name.mkLabel(id), pickExpr(op), acc, loc)
+            Expr.RecordExtend(mkFieldLabel(id), pickExpr(op), acc, loc)
           case TreeKind.Expr.RecordOpRestrict =>
             val id = pickNameIdent(op)
-            Expr.RecordRestrict(Name.mkLabel(id), acc, loc)
+            Expr.RecordRestrict(mkFieldLabel(id), acc, loc)
           case TreeKind.Expr.RecordOpUpdate =>
             val id = pickNameIdent(op)
+            val label = mkFieldLabel(id)
             // An update is a restrict followed by an extension
-            val restricted = Expr.RecordRestrict(Name.mkLabel(id), acc, loc)
-            Expr.RecordExtend(Name.mkLabel(id), pickExpr(op), restricted, loc)
+            val restricted = Expr.RecordRestrict(label, acc, loc)
+            Expr.RecordExtend(label, pickExpr(op), restricted, loc)
           case k => throw InternalCompilerException(s"'$k' is not a record operation", op.loc)
         }
       })
@@ -2148,7 +2149,7 @@ object Weeder2 {
     private def visitStructGetExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
       expect(tree, TreeKind.Expr.StructGet)
       val ident = pickNameIdent(tree)
-      Expr.StructGet(pickExpr(tree), Name.mkLabel(ident), tree.loc)
+      Expr.StructGet(pickExpr(tree), mkFieldLabel(ident), tree.loc)
     }
 
     private def visitStructPutExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -2156,7 +2157,7 @@ object Weeder2 {
       val struct = pickExpr(tree)
       val ident = pickNameIdent(tree)
       val rhs = pickExpr(pick(TreeKind.Expr.StructPutRHS, tree))
-      Expr.StructPut(struct, Name.mkLabel(ident), rhs, tree.loc)
+      Expr.StructPut(struct, mkFieldLabel(ident), rhs, tree.loc)
     }
 
     private def visitJvmMethod(tree: Tree)(implicit sctx: SharedContext): JvmMethod = {
@@ -2199,7 +2200,7 @@ object Weeder2 {
     private def visitNewStructField(tree: Tree)(implicit sctx: SharedContext): (Name.Label, Expr) = {
       expect(tree, TreeKind.Expr.LiteralStructFieldFragment)
       val ident = pickNameIdent(tree)
-      (Name.mkLabel(ident), pickExpr(tree))
+      (mkFieldLabel(ident), pickExpr(tree))
     }
 
     private def visitGlobalExpr(tree: Tree): Expr = {
@@ -2784,16 +2785,16 @@ object Weeder2 {
           checkLinear(ident, ident.loc, seen)
           Wildness.mk(ident.name) match {
             case Wildness.NotWild =>
-              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), None, tree.loc)
+              Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), None, tree.loc)
 
             case Wildness.Wild =>
-              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), Some(Pattern.Wild(None, ident.loc)), tree.loc)
+              Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), Some(Pattern.Wild(None, ident.loc)), tree.loc)
 
             case Wildness.LabelledWild(_) =>
-              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), Some(Pattern.Wild(Some(ident), ident.loc)), tree.loc)
+              Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), Some(Pattern.Wild(Some(ident), ident.loc)), tree.loc)
           }
         case pat =>
-          Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), pat, tree.loc)
+          Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), pat, tree.loc)
       }
     }
 
@@ -3251,7 +3252,7 @@ object Weeder2 {
     private def visitRecordField(tree: Tree)(implicit sctx: SharedContext): (Name.Label, Type) = {
       expect(tree, TreeKind.Type.RecordFieldFragment)
       val ident = pickNameIdent(tree)
-      (Name.mkLabel(ident), pickType(tree))
+      (mkFieldLabel(ident), pickType(tree))
     }
 
     private def visitSchemaType(tree: Tree)(implicit sctx: SharedContext): Type = {
@@ -3601,6 +3602,27 @@ object Weeder2 {
       val nname = Name.NName(idents.dropRight(1), loc)
       Name.QName(nname, last, loc)
     }
+  }
+
+  /**
+    * Returns the record label or the struct field with the name of `ident`.
+    *
+    * Reports an [[IllegalWildcardLabel]] error if the name starts with an underscore.
+    */
+  private def mkFieldLabel(ident: Name.Ident)(implicit sctx: SharedContext): Name.Label = {
+    Wildness.mk(ident.name) match {
+      case Wildness.NotWild =>
+        ()
+
+      case Wildness.Wild =>
+        val error = IllegalWildcardLabel(ident.name, ident.loc)
+        sctx.errors.add(error)
+
+      case Wildness.LabelledWild(_) =>
+        val error = IllegalWildcardLabel(ident.name, ident.loc)
+        sctx.errors.add(error)
+    }
+    Name.mkLabel(ident)
   }
 
   private def pickNameIdent(tree: Tree)(implicit sctx: SharedContext): Name.Ident = {
