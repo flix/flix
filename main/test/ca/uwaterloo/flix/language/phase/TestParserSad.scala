@@ -1005,4 +1005,216 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.UnexpectedToken](result)
   }
+
+  test("ParseError.LeadingUnderscore.AssocType.01") {
+    val input =
+      """
+        |trait T[a] {
+        |    type _E: Type
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Case.01") {
+    val input =
+      """
+        |enum Color {
+        |    case _Red
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Def.01") {
+    val input =
+      """
+        |def _f(): Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Eff.01") {
+    val input =
+      """
+        |eff _E {
+        |    def op(): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Enum.01") {
+    val input =
+      """
+        |enum _Color {
+        |    case Red
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.ImportAlias.01") {
+    val input =
+      """
+        |import java.lang.{Object => _Object}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Mod.01") {
+    val input =
+      """
+        |mod _M {
+        |    pub def f(): Int32 = 123
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Op.01") {
+    val input =
+      """
+        |eff E {
+        |    def _op(): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Record.01") {
+    val input =
+      """
+        |def f(): Int32 =
+        |    let r = { _x = 123 };
+        |    456
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.RecordSelect.01") {
+    val input =
+      """
+        |def f(r: { x = Int32 }): Int32 = r#_x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.RecordType.01") {
+    val input =
+      """
+        |def f(r: { _x = Int32 }): Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.RestrictableEnum.01") {
+    val input =
+      """
+        |restrictable enum _Color[s] {
+        |    case Red
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Sig.01") {
+    val input =
+      """
+        |trait T[a] {
+        |    pub def _f(x: a): a
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Struct.01") {
+    val input =
+      """
+        |struct _S[r] { }
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.StructField.01") {
+    val input =
+      """
+        |struct S[r] {
+        |    _f: Int32
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.StructGet.01") {
+    val input =
+      """
+        |struct S[r] {
+        |    f: Int32
+        |}
+        |
+        |mod S {
+        |    pub def g(s: S[r]): Int32 \ r = s->_f
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Trait.01") {
+    val input =
+      """
+        |trait _T[a] {
+        |    pub def f(x: a): a
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.TypeAlias.01") {
+    val input =
+      """
+        |type alias _T = Int32
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.UseAlias.01") {
+    val input =
+      """
+        |use M.{f => _g}
+        |
+        |mod M {
+        |    pub def f(): Int32 = 123
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Val.01") {
+    val input =
+      """
+        |val _v: Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
 }

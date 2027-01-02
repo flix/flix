@@ -482,6 +482,17 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.IllegalArgumentLabel](result)
   }
 
+  test("IllegalArgumentLabel.05") {
+    val input =
+      """
+        |def f(r: { x = Int32 }): Int32 = r#x
+        |
+        |def g(): Int32 = f(_x = 123)
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalArgumentLabel](result)
+  }
+
   test("IllegalEnum.01") {
     val input =
       """
@@ -2508,229 +2519,6 @@ class TestWeeder extends AnyFunSuite with TestUtils {
        """.stripMargin
     val result = check(input, Options.TestWithLibMin)
     expectError[WeederError.IllegalWildcardExpr](result)
-  }
-
-  test("IllegalLeadingUnderscore.AssocType.01") {
-    val input =
-      """
-        |trait T[a] {
-        |    type _E: Type
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Case.01") {
-    val input =
-      """
-        |enum Color {
-        |    case _Red
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Def.01") {
-    val input =
-      """
-        |def _f(): Int32 = 123
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Eff.01") {
-    val input =
-      """
-        |eff _E {
-        |    def op(): Unit
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Enum.01") {
-    val input =
-      """
-        |enum _Color {
-        |    case Red
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.ImportAlias.01") {
-    val input =
-      """
-        |import java.lang.{Object => _Object}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Mod.01") {
-    val input =
-      """
-        |mod _M {
-        |    pub def f(): Int32 = 123
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.NamedArgument.01") {
-    val input =
-      """
-        |def f(r: { x = Int32 }): Int32 = r#x
-        |
-        |def g(): Int32 = f(_x = 123)
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Op.01") {
-    val input =
-      """
-        |eff E {
-        |    def _op(): Unit
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Record.01") {
-    val input =
-      """
-        |def f(): Int32 =
-        |    let r = { _x = 123 };
-        |    456
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.RecordSelect.01") {
-    val input =
-      """
-        |def f(r: { x = Int32 }): Int32 = r#_x
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.RecordType.01") {
-    val input =
-      """
-        |def f(r: { _x = Int32 }): Int32 = 123
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.RestrictableEnum.01") {
-    val input =
-      """
-        |restrictable enum _Color[s] {
-        |    case Red
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Sig.01") {
-    val input =
-      """
-        |trait T[a] {
-        |    pub def _f(x: a): a
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Struct.01") {
-    val input =
-      """
-        |struct _S[r] { }
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.StructField.01") {
-    val input =
-      """
-        |struct S[r] {
-        |    _f: Int32
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.StructGet.01") {
-    val input =
-      """
-        |struct S[r] {
-        |    f: Int32
-        |}
-        |
-        |mod S {
-        |    pub def g(s: S[r]): Int32 \ r = s->_f
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Trait.01") {
-    val input =
-      """
-        |trait _T[a] {
-        |    pub def f(x: a): a
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.TypeAlias.01") {
-    val input =
-      """
-        |type alias _T = Int32
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.UseAlias.01") {
-    val input =
-      """
-        |use M.{f => _g}
-        |
-        |mod M {
-        |    pub def f(): Int32 = 123
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
-  }
-
-  test("IllegalLeadingUnderscore.Val.01") {
-    val input =
-      """
-        |val _v: Int32 = 123
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalLeadingUnderscore](result)
   }
 
 }

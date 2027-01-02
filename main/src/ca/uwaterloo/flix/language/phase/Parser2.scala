@@ -871,19 +871,21 @@ object Parser2 {
     *
     * Use these together with [[nameUnqualified]] and [[nameAllowQualified]].
     */
-  private val NAME_LIKE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator, TokenKind.Underscore)
+  private val NAME_LIKE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator, TokenKind.Underscore, TokenKind.NameUnderscore)
   private val NAME_DEFINITION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
   private val NAME_FUNCTION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
-  private val NAME_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore)
-  private val NAME_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore)
-  private val NAME_JAVA: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
+  private val NAME_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore, TokenKind.NameUnderscore)
+  private val NAME_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore, TokenKind.NameUnderscore)
+  private val NAME_JAVA: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameUnderscore)
+  private val NAME_JAVA_ALIAS: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_QNAME: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_USE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
   private val NAME_PACKAGE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_FIELD: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
+  private val NAME_JAVA_MEMBER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUnderscore)
   private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase)
-  private val NAME_TYPE_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.Underscore)
+  private val NAME_TYPE_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.Underscore, TokenKind.NameUnderscore)
   private val NAME_TRAIT: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_KIND: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_EFFECT: Set[TokenKind] = Set(TokenKind.NameUppercase)
@@ -1095,7 +1097,7 @@ object Parser2 {
     val mark = open()
     zeroOrMore(
       namedTokenSet = NamedTokenSet.Name,
-      getItem = () => aliasedName(NAME_USE),
+      getItem = () => aliasedName(NAME_USE, NAME_USE),
       checkForItem = NAME_USE.contains,
       breakWhen = _.isRecoverInUseOrImport,
       delimiterL = TokenKind.CurlyL,
@@ -1116,7 +1118,7 @@ object Parser2 {
         val mark = open()
         zeroOrMore(
           namedTokenSet = NamedTokenSet.Name,
-          getItem = () => aliasedName(NAME_JAVA),
+          getItem = () => aliasedName(NAME_JAVA, NAME_JAVA_ALIAS),
           checkForItem = NAME_JAVA.contains,
           breakWhen = _.isRecoverInUseOrImport,
           delimiterL = TokenKind.CurlyL,
@@ -1130,10 +1132,15 @@ object Parser2 {
     close(mark, TreeKind.UsesOrImports.Import)
   }
 
-  private def aliasedName(names: Set[TokenKind])(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
+  /**
+    * Consumes a name of a kind in `names`, and an alias of a kind in `aliases` if one follows.
+    *
+    * An alias is a new name, so `aliases` never holds [[TokenKind.NameUnderscore]].
+    */
+  private def aliasedName(names: Set[TokenKind], aliases: Set[TokenKind])(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
     var lhs = nameUnqualified(names)
     if (eat(TokenKind.ArrowThickR)) {
-      nameUnqualified(names)
+      nameUnqualified(aliases)
       lhs = close(openBefore(lhs), TreeKind.UsesOrImports.Alias)
     }
     lhs
@@ -1745,10 +1752,10 @@ object Parser2 {
             arguments()
             lhs = close(mark, TreeKind.Expr.Apply)
             lhs = close(openBefore(lhs), TreeKind.Expr.Expr)
-          case TokenKind.Dot if nth(1) == TokenKind.NameLowercase => // Invoke method.
+          case TokenKind.Dot if NAME_JAVA_MEMBER.contains(nth(1)) => // Invoke method.
             val mark = openBefore(lhs)
             eat(TokenKind.Dot)
-            nameUnqualified(NAME_LOWERCASE)
+            nameUnqualified(NAME_JAVA_MEMBER)
             // `exp.f` is a Java field lookup and `exp.f(..)` is a Java method invocation.
             if (at(TokenKind.ParenL)) {
               arguments()
@@ -2099,6 +2106,7 @@ object Parser2 {
              | TokenKind.LiteralRegex => literalExpr()
         case TokenKind.ParenL => parenOrTupleOrLambdaExpr()
         case TokenKind.Underscore => if (nth(1) == TokenKind.ArrowThinRWhitespace) unaryLambdaExpr() else nameUnqualified(NAME_VARIABLE)
+        case TokenKind.NameUnderscore => if (nth(1) == TokenKind.ArrowThinRWhitespace) unaryLambdaExpr() else nameUnqualified(NAME_VARIABLE)
         case TokenKind.NameLowercase if nth(1) == TokenKind.ArrowThinRWhitespace => unaryLambdaExpr()
         case TokenKind.NameLowercase => nameAllowQualified(NAME_FIELD)
         case TokenKind.NameUppercase
@@ -3487,6 +3495,7 @@ object Parser2 {
         case TokenKind.NameLowercase
              | TokenKind.MathSymbol
              | TokenKind.Underscore
+             | TokenKind.NameUnderscore
              | TokenKind.KeywordQuery => variablePat()
         case TokenKind.LiteralString
              | TokenKind.LiteralChar
@@ -3817,6 +3826,7 @@ object Parser2 {
         case TokenKind.Underscore => nameUnqualified(NAME_TYPE_VARIABLE)
         case TokenKind.MathSymbol => advanceWithError(mathSymbolInType(NamedTokenSet.Type))
         case TokenKind.NameLowercase => variableType()
+        case TokenKind.NameUnderscore => variableType()
         case TokenKind.KeywordUniv
              | TokenKind.KeywordFalse
              | TokenKind.KeywordTrue => constantType()
@@ -4182,7 +4192,8 @@ object Parser2 {
         )
         case TokenKind.NameLowercase
              | TokenKind.MathSymbol
-             | TokenKind.Underscore => nameUnqualified(NAME_VARIABLE)
+             | TokenKind.Underscore
+             | TokenKind.NameUnderscore => nameUnqualified(NAME_VARIABLE)
         case at =>
           val error = UnexpectedToken(
             expected = NamedTokenSet.FromKinds(Set(TokenKind.ParenL, TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore)),
