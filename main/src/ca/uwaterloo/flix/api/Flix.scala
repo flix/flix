@@ -9,7 +9,6 @@ package ca.uwaterloo.flix.api
 
 import ca.uwaterloo.flix.language.ast.*
 import ca.uwaterloo.flix.language.ast.shared.{AvailableClasses, Mountpoint, Origin, PackageId, SecurityContext, Source, SourceName}
-import ca.uwaterloo.flix.language.dbg.AstPrinter
 import ca.uwaterloo.flix.language.jvm.{ByteBuddyJavaTypeProvider, DependencyClassPath, ExternalJarLoader, JavaTypeProvider}
 import ca.uwaterloo.flix.language.phase.*
 import ca.uwaterloo.flix.language.phase.jvm.CodeGen
@@ -22,7 +21,6 @@ import ca.uwaterloo.flix.runtime.CompilationResult
 import ca.uwaterloo.flix.tools.compilertop.{CompilerTop, Profiler}
 import ca.uwaterloo.flix.util.*
 import ca.uwaterloo.flix.util.Formatter.NoFormatter
-import ca.uwaterloo.flix.util.tc.Debug
 
 import java.net.URI
 import java.nio.charset.Charset
@@ -38,21 +36,6 @@ object Flix {
     * The reserved Flix delimiter.
     */
   val Delimiter: String = "$"
-
-  /**
-    * The file extension for intermediate representation files.
-    */
-  val IrFileExtension = "flixir"
-
-  /**
-    * The maximum width of the intermediate representation files.
-    */
-  val IrFileWidth = 80
-
-  /**
-    * The number of spaces per indentation in the intermediate representation files.
-    */
-  val IrFileIndentation = 4
 }
 
 /**
@@ -462,11 +445,6 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
     phaseTimers = ArrayBuffer.empty
     currentPhase = None
 
-    // Reset the phase list file if relevant
-    if (this.options.xprintphases) {
-      AstPrinter.resetPhaseFile()
-    }
-
     // We mark all sources that contain compilation errors as dirty.
     // Hence if a file contains an error it will be recompiled -- giving it a chance to disappear.
     for (e <- cachedErrors) {
@@ -730,11 +708,9 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
   /**
     * Enters the phase with the given name.
     *
-    * Runs `f`, records its execution time, and, if `--Xprint-phases` is enabled,
-    * hands the result to `d`. Phases returning a `(root, errors)` pair get their
-    * [[Debug]] instance from [[Debug.debugPair]], which debugs only the root.
+    * Runs `f` and records its execution time.
     */
-  def phase[A](phase: String)(f: => A)(implicit d: Debug[A]): A = {
+  def phase[A](phase: String)(f: => A): A = {
     // Initialize the phase time object.
     currentPhase = Some(PhaseTime(phase, 0))
 
@@ -749,10 +725,6 @@ class Flix(pkgs: List[InstalledPackage] = Nil, jars: List[Path] = Nil, mounts: M
     val finished = PhaseTime(phase, e)
     currentPhase = Some(finished)
     phaseTimers += finished
-
-    if (this.options.xprintphases) {
-      d.output(phase, r)(this)
-    }
 
     // Return the result computed by the phase.
     r

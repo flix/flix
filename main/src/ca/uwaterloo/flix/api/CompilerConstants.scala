@@ -14,11 +14,6 @@ import java.nio.file.Path
 object CompilerConstants {
 
   /**
-    * The directory where the pretty printed ASTs are written (see `--Xprint-phases`).
-    */
-  val AstDirectory: Path = Path.of("./build/asts/")
-
-  /**
     * The number of backend phases, i.e. the number of `phase` calls made by [[Flix.codeGen]].
     *
     * Must be updated when a phase is added to or removed from `codeGen`.

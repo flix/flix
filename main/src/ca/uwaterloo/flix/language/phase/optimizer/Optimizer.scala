@@ -8,7 +8,6 @@ package ca.uwaterloo.flix.language.phase.optimizer
 
 import ca.uwaterloo.flix.api.{CompilerConstants, Flix}
 import ca.uwaterloo.flix.language.ast.MonoAst
-import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugMonoAst
 
 object Optimizer {
 

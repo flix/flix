@@ -201,7 +201,6 @@ class VSCodeLspServer(port: Int, o: Options) extends WebSocketServer(new InetSoc
       case JString("lsp/semanticTokens") => Request.parseSemanticTokens(json)
       case JString("lsp/signature") => Request.parseSignature(json)
       case JString("lsp/inlayHints") => Request.parseInlayHint(json)
-      case JString("lsp/showAst") => Request.parseShowAst(json)
       case JString("lsp/codeAction") => Request.parseCodeAction(json)
       case JString("lsp/formatting") => Request.parseFormatting(json)
       case JString("lsp/foldingRange") => Request.parseFoldingRange(json)
@@ -308,9 +307,6 @@ class VSCodeLspServer(port: Int, o: Options) extends WebSocketServer(new InetSoc
 
     case Request.InlayHint(id, name, range) =>
       ("id" -> id) ~ ("status" -> ResponseStatus.Success) ~ ("result" -> InlayHintProvider.getInlayHints(name, range, currentErrors).map(_.toJSON))
-
-    case Request.ShowAst(id) =>
-      ("id" -> id) ~ ("status" -> ResponseStatus.Success) ~ ("result" -> ("path" -> ShowAstProvider.showAst()(project.compiler).toAbsolutePath.toString))
 
     case Request.CodeAction(id, name, range, _) =>
       ("id" -> id) ~ ("status" -> ResponseStatus.Success) ~ ("result" -> CodeActionProvider.getCodeActions(name, range, currentErrors)(root, project.compiler).map(_.toJSON))

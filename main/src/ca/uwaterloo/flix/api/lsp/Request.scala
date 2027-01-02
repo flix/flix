@@ -140,12 +140,6 @@ object Request {
   case class InlayHint(requestId: String, name: SourceName, range: Range) extends Request
 
   /**
-    * A request to print the ASTs following each phase.
-    * Returns the folder path that holds the ASTs.
-    */
-  case class ShowAst(requestId: String) extends Request
-
-  /**
     * A request to view available code actions.
     */
   case class CodeAction(requestId: String, name: SourceName, range: Range, context: CodeActionContext) extends Request
@@ -390,15 +384,6 @@ object Request {
       name <- parseSourceName(json)
       range <- Range.parse(json \ "range")
     } yield Request.InlayHint(id, name, range)
-  }
-
-  /**
-    * Tries to parse the given `json` value as a [[ShowAst]] request.
-    */
-  def parseShowAst(json: json4s.JValue): Result[Request, String] = {
-    for {
-      id <- parseId(json)
-    } yield Request.ShowAst(id)
   }
 
   /**

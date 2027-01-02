@@ -41,18 +41,6 @@ object ListOps {
     loop(list1, list2, 0, Nil)
   }
 
-  /** An alternative to [[List.zip]] that crashed for different length lists. */
-  def zipOption[T1, T2](list1: List[T1], list2: List[T2]): Option[List[(T1, T2)]] = {
-    @tailrec
-    def loop(l1: List[T1], l2: List[T2], acc: List[(T1, T2)]): Option[List[(T1, T2)]] = (l1, l2) match {
-      case (x :: xs, y :: ys) => loop(xs, ys, (x, y) :: acc)
-      case (Nil, Nil) => Some(acc.reverse)
-      case _ => None
-    }
-
-    loop(list1, list2, Nil)
-  }
-
   /**
     * Zips the given lists, truncating the longer one so that the lengths match.
     *

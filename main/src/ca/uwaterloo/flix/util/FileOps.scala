@@ -80,10 +80,8 @@ object FileOps {
     * Writes the given string `s` to the given file path `p`.
     *
     * Creates the parent directory of `p` if needed.
-    *
-    * @param append if set to true, the content will be appended to the file
     */
-  def writeString(p: Path, s: String, append: Boolean = false): Unit = {
+  def writeString(p: Path, s: String): Unit = {
     Files.createDirectories(p.getParent)
 
     // Check if the file already exists.
@@ -99,11 +97,7 @@ object FileOps {
       }
     }
 
-    if (append) {
-      Files.write(p, s.getBytes, StandardOpenOption.APPEND)
-    } else {
-      Files.write(p, s.getBytes)
-    }
+    Files.write(p, s.getBytes)
   }
 
   /**

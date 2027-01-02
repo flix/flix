@@ -86,7 +86,6 @@ object Main {
       threads = cmdOpts.threads.getOrElse(Options.Default.threads),
       compilerTop = cmdOpts.top,
       assumeYes = cmdOpts.assumeYes,
-      xprintphases = cmdOpts.xprintphases,
       xnodeprecated = cmdOpts.xnodeprecated,
       xnewmono = cmdOpts.xnewmono,
       XPerfFrontend = cmdOpts.XPerfFrontend,
@@ -513,7 +512,6 @@ object Main {
     assumeYes: Boolean = false,
     xnodeprecated: Boolean = false,
     xlib: LibLevel = LibLevel.All,
-    xprintphases: Boolean = false,
     xsve: SveMode = SveMode.PerEquation,
     xverify: Boolean = false,
     xnewmono: Boolean = false,
@@ -814,10 +812,6 @@ object Main {
       // Xno-deprecated
       opt[Unit]("Xno-deprecated").action((_, c) => c.copy(xnodeprecated = true)).
         text("[experimental] disables deprecated features.")
-
-      // Xprint-phase
-      opt[Unit]("Xprint-phases").action((_, c) => c.copy(xprintphases = true)).
-        text("[experimental] writes the ASTs after each phase to './build/asts/'.")
 
       // Xsve
       opt[SveMode]("Xsve").action((mode, c) => c.copy(xsve = mode)).
