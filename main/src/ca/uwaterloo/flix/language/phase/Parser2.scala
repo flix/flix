@@ -1940,21 +1940,21 @@ object Parser2 {
 
       /** Precedence for operators, a higher number binds tighter. */
       private def precedence: Int = this match {
-        case BinaryOp.InstanceOf => 0
         case BinaryOp.Or => 1
         case BinaryOp.And => 2
         case BinaryOp.EqualEqual | BinaryOp.AngledEqual | BinaryOp.BangEqual => 3
         case BinaryOp.AngleL | BinaryOp.AngleR | BinaryOp.AngleLEqual | BinaryOp.AngleREqual => 4
-        case BinaryOp.ColonColon | BinaryOp.TripleColon => 5
-        case BinaryOp.Plus | BinaryOp.Minus => 6
-        case BinaryOp.Star | BinaryOp.Slash => 7
-        case BinaryOp.AngledPlus => 8
-        case UnaryOp.Discard => 9
+        case BinaryOp.InstanceOf => 5
+        case BinaryOp.ColonColon | BinaryOp.TripleColon => 6
+        case BinaryOp.Plus | BinaryOp.Minus => 7
+        case BinaryOp.Star | BinaryOp.Slash => 8
+        case BinaryOp.AngledPlus => 9
+        case UnaryOp.Discard => 10
         // A backticked name, an ASCII operator, and a math symbol have the same precedence.
-        case BinaryOp.UserOp => 10
-        case UnaryOp.Lazy | UnaryOp.Force => 11
-        case UnaryOp.Plus | UnaryOp.Minus => 12
-        case UnaryOp.Not => 13
+        case BinaryOp.UserOp => 11
+        case UnaryOp.Lazy | UnaryOp.Force => 12
+        case UnaryOp.Plus | UnaryOp.Minus => 13
+        case UnaryOp.Not => 14
       }
 
       /**
