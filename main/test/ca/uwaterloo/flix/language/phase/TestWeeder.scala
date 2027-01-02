@@ -1790,6 +1790,16 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.MixedOperators](result)
   }
 
+  test("MixedOperators.07") {
+    val input =
+      """
+        |def f(): Int32 = 1 `add` 2 + 3
+        |def add(x: Int32, y: Int32): Int32 = x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.MixedOperators](result)
+  }
+
   test("NonLinearPattern.01") {
     val input =
       """def f(): Bool = match (21, 42) {
