@@ -290,7 +290,7 @@ object Redundancy {
     val traitParamName = traitParam.name.name
     val env = Env.empty + (traitParamName, traitParam.loc)
     traitt.sigs.flatMap(_.spec.tparams).foldLeft(Used.empty)({
-      case (acc, tparam) => acc ++ shadowing(tparam.name.name, tparam.sym.isWild, tparam.name.loc, env)
+      case (acc, tparam) => acc ++ shadowing(tparam.name.name, isWild = false, tparam.name.loc, env)
     })
   }
 

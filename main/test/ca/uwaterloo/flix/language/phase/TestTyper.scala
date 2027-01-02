@@ -258,30 +258,6 @@ class TestTyper extends AnyFunSuite with TestUtils {
     expectError[TypeError](result)
   }
 
-  test("TestLeq.Wildcard.01") {
-    val input = "def foo(a: _): _ = a"
-    val result = check(input, Options.TestWithLibNix)
-    expectError[TypeError](result)
-  }
-
-  test("TestLeq.Wildcard.02") {
-    val input = "def foo(a: Int32): _ = a"
-    val result = check(input, Options.TestWithLibNix)
-    expectError[TypeError](result)
-  }
-
-  test("TestLeq.Wildcard.03") {
-    val input = raw"def foo(a: Int32): Int32 \ _ = a"
-    val result = check(input, Options.TestWithLibNix)
-    expectError[TypeError](result)
-  }
-
-  test("TestLeq.Wildcard.04") {
-    val input = raw"def foo(g: Int32 -> Int32 \ _): Int32 \ _ = g(1)"
-    val result = check(input, Options.TestWithLibNix)
-    expectError[TypeError](result)
-  }
-
   test("NoMatchingInstance.01") {
     val input =
       """

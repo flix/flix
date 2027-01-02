@@ -233,9 +233,8 @@ def >>=(o: Option[a], f: a -> Option[b]): Option[b] = Option.flatMap(f, o)
   underscore, such as `_x`, is a wildcard with a label: it matches anything, binds nothing, and
   cannot be used as an expression.]
 
-A wildcard can stand for a pattern, a formal parameter, a term in the body of a Datalog rule, a
-type, or a type parameter. The label says what is ignored, and a parameter written as a wildcard
-is not reported as unused:
+A wildcard can stand for a pattern, a formal parameter, or a term in the body of a Datalog rule.
+The label says what is ignored, and a parameter written as a wildcard is not reported as unused:
 
 #grid(
   columns: (1fr, 1fr),

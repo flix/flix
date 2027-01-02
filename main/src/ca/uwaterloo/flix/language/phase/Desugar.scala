@@ -244,8 +244,8 @@ object Desugar {
     * Desugars the given [[WeededAst.Type]] `tpe0`.
     */
   private def visitType(tpe0: WeededAst.Type): DesugaredAst.Type = tpe0 match {
-    case WeededAst.Type.Wild(label, loc) =>
-      DesugaredAst.Type.Wild(label, loc)
+    case WeededAst.Type.Wild(loc) =>
+      DesugaredAst.Type.Wild(loc)
 
     case WeededAst.Type.Var(ident, loc) =>
       DesugaredAst.Type.Var(ident, loc)

@@ -1090,6 +1090,17 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     expectError[ParseError.UnexpectedToken](result)
   }
 
+  test("ParseError.LeadingUnderscore.OpParam.01") {
+    val input =
+      """
+        |eff E {
+        |    def op(_x: Int32): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
   test("ParseError.LeadingUnderscore.Record.01") {
     val input =
       """
@@ -1187,10 +1198,41 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     expectError[ParseError.UnexpectedToken](result)
   }
 
+  test("ParseError.LeadingUnderscore.Type.01") {
+    val input =
+      """
+        |def f(x: _a): Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.Type.02") {
+    val input =
+      """
+        |def f(): Int32 =
+        |    let x: List[_a] = Nil;
+        |    123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
   test("ParseError.LeadingUnderscore.TypeAlias.01") {
     val input =
       """
         |type alias _T = Int32
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.LeadingUnderscore.TypeParam.01") {
+    val input =
+      """
+        |enum E[_a] {
+        |    case C
+        |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.UnexpectedToken](result)
@@ -1213,6 +1255,75 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     val input =
       """
         |val _v: Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.Wildcard.Case.01") {
+    val input =
+      """
+        |enum E {
+        |    case C(_)
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.Wildcard.Lambda.01") {
+    val input =
+      """
+        |def f(): Int32 -> Int32 = (x: _) -> x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.Wildcard.OpParam.01") {
+    val input =
+      """
+        |eff E {
+        |    def op(_: Int32): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.Wildcard.Signature.01") {
+    val input =
+      """
+        |def f(x: List[_]): Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.Wildcard.Signature.02") {
+    val input =
+      """
+        |def f(x: Int32): _ = x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.Wildcard.TypeAlias.01") {
+    val input =
+      """
+        |type alias T = _
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ParseError.UnexpectedToken](result)
+  }
+
+  test("ParseError.Wildcard.TypeParam.01") {
+    val input =
+      """
+        |enum E[_] {
+        |    case C
+        |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.UnexpectedToken](result)
