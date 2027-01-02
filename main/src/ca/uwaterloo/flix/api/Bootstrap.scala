@@ -638,7 +638,6 @@ object Bootstrap {
     val buildDir = getBuildDirectory(p)
     val classDir = getClassDirectory(p)
     val docDir = getDocumentationDirectory(p)
-    val astDir = getAstDirectory(p)
     val artifactDir = getArtifactDirectory(p)
 
     // Ensure `buildDir` is not dangerous
@@ -653,7 +652,7 @@ object Bootstrap {
       case Ok(()) => ()
     }
 
-    // Ensure all files in `buildDir` are valid class files, documentation files, or AST files.
+    // Ensure all files in `buildDir` are valid class files or documentation files.
     val buildFiles = FileOps.getFilesIn(buildDir, Int.MaxValue).map(_.normalize())
     for (file <- buildFiles) {
       if (file.startsWith(classDir)) {
@@ -663,11 +662,6 @@ object Bootstrap {
         }
       } else if (file.startsWith(docDir)) {
         isValidDocumentFile(file, p) match {
-          case Err(e) => return Err(e)
-          case Ok(()) => ()
-        }
-      } else if (file.startsWith(astDir)) {
-        isValidAstFile(file, p) match {
           case Err(e) => return Err(e)
           case Ok(()) => ()
         }
@@ -859,19 +853,6 @@ object Bootstrap {
     Err(BootstrapError.FileError(s"Unexpected file '${p.relativize(path)}'. Refusing to run 'clean'."))
   }
 
-  /** Returns `Err` if `path` is not a file that could be produced by `AstPrinter` in the project at `p`. */
-  private def isValidAstFile(path: Path, p: Path): Result[Unit, BootstrapError] = {
-    val inAstDir = path.getParent == getAstDirectory(p)
-    if (inAstDir && path.getFileName.toString == "0phases.txt") {
-      return Ok(())
-    }
-    if (inAstDir && FileOps.checkExt(path, Flix.IrFileExtension)) {
-      return Ok(())
-    }
-
-    Err(BootstrapError.FileError(s"Unexpected file '${p.relativize(path)}'. Refusing to run 'clean'."))
-  }
-
   /**
     * Returns `Err` if `path` is not a file that could be produced by `build-jar`, `build-fatjar`, or
     * `build-pkg` in the project at `p`.
@@ -998,11 +979,6 @@ object Bootstrap {
     * Returns the directory of the generated documentation files relative to the given path `p`.
     */
   def getDocumentationDirectory(p: Path): Path = getBuildDirectory(p).resolve("./doc/").normalize()
-
-  /**
-    * Returns the directory of the pretty printed ASTs (see `--Xprint-phases`) relative to the given path `p`.
-    */
-  private def getAstDirectory(p: Path): Path = p.resolve(CompilerConstants.AstDirectory).normalize()
 
   /**
     * Returns the path to the artifact directory relative to the given path `p`.

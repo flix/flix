@@ -9,7 +9,6 @@ package ca.uwaterloo.flix.language.phase.monomorph2
 
 import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.{MonoAst, Type, TypedAst}
-import ca.uwaterloo.flix.language.dbg.AstPrinter.DebugMonoAst
 
 /**
   * Entry point for constraint-based monomorphization, following the approach of "The Simple
