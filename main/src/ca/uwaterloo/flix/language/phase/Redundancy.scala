@@ -77,12 +77,8 @@ object Redundancy {
       checkUnusedDefs()(sctx, root) ++
       checkUnusedVals()(sctx, root) ++
       checkUnusedEffects()(sctx, root) ++
-      checkUnusedTypeParamsEffects()(root) ++
       checkUnusedEnumsAndTags()(sctx, root) ++
-      checkUnusedTypeParamsEnums()(root) ++
       checkUnusedStructsAndFields()(sctx, root) ++
-      checkUnusedTypeParamsStructs()(root) ++
-      checkUnusedTypeParamsTypeAliases()(root) ++
       checkRedundantTraitConstraints()(root, flix)
 
     (root, errors)
@@ -140,37 +136,6 @@ object Redundancy {
   }
 
   /**
-    * Checks for unused type parameters in effects.
-    *
-    * A type parameter is used if it occurs in the parameters, result type, or constraints of some operation.
-    * The effect of an operation is not consulted: the Kinder adds the effect itself (applied to all its
-    * type parameters) to every operation, so every type parameter would otherwise count as used.
-    */
-  private def checkUnusedTypeParamsEffects()(implicit root: Root): List[RedundancyError] = {
-    val result = new ArrayBuffer[RedundancyError]
-    // A heap effect, i.e. `Read` or `Write`, has no operations: its region parameter is used by the type checker.
-    for (decl <- root.effects.values if !Symbol.isHeapEff(decl.sym)) {
-      val usedTypeVars = Set.newBuilder[Symbol.KindedTypeVarSym]
-      def addTypeVars(tpe: Type): Unit = tpe.typeVars.foreach(tvar => usedTypeVars += tvar.sym)
-      for (op <- decl.ops) {
-        val spec = op.spec
-        spec.fparams.foreach(fparam => addTypeVars(fparam.tpe))
-        addTypeVars(spec.retTpe)
-        spec.tconstrs.foreach(tconstr => addTypeVars(tconstr.arg))
-        spec.econstrs.foreach { econstr =>
-          addTypeVars(econstr.tpe1)
-          addTypeVars(econstr.tpe2)
-        }
-      }
-      val used = usedTypeVars.result()
-      result ++= decl.tparams.collect {
-        case tparam if deadTypeVar(tparam.sym, used) => UnusedTypeParam(tparam.name, tparam.loc)
-      }
-    }
-    result.toList
-  }
-
-  /**
     * Checks for unused enum symbols and tags.
     */
   private def checkUnusedEnumsAndTags()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
@@ -195,42 +160,6 @@ object Redundancy {
   }
 
   /**
-    * Checks for unused type parameters in enums.
-    */
-  private def checkUnusedTypeParamsEnums()(implicit root: Root): List[RedundancyError] = {
-    val result = new ArrayBuffer[RedundancyError]
-    for (decl <- root.enums.values) {
-      val usedTypeVars = decl.cases.foldLeft(Set.empty[Symbol.KindedTypeVarSym]) {
-        case (sacc, (_, Case(_, _, tpes, _, _))) => sacc ++ tpes.flatMap(_.typeVars.map(_.sym))
-      }
-      val unusedTypeParams = decl.tparams.filter {
-        tparam =>
-          !usedTypeVars.contains(tparam.sym) &&
-            !tparam.sym.isWild
-      }
-      result ++= unusedTypeParams.map(tparam => UnusedTypeParam(tparam.name, tparam.loc))
-    }
-    result.toList
-  }
-
-  /**
-    * Checks for unused type parameters in enums.
-    */
-  private def checkUnusedTypeParamsTypeAliases()(implicit root: Root): List[RedundancyError] = {
-    val result = new ArrayBuffer[RedundancyError]
-    for (decl <- root.typeAliases.values) {
-      val usedTypeVars = decl.tpe.typeVars.map(_.sym)
-      val unusedTypeParams = decl.tparams.filter {
-        tparam =>
-          !usedTypeVars.contains(tparam.sym) &&
-            !tparam.sym.isWild
-      }
-      result ++= unusedTypeParams.map(tparam => UnusedTypeParam(tparam.name, tparam.loc))
-    }
-    result.toList
-  }
-
-  /**
     * Checks for unused struct symbols and tags.
     */
   private def checkUnusedStructsAndFields()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
@@ -245,33 +174,6 @@ object Redundancy {
       }
     }
 
-    result.toList
-  }
-
-  /**
-    * Checks for unused type parameters in structs.
-    */
-  private def checkUnusedTypeParamsStructs()(implicit root: Root): List[RedundancyError] = {
-    val result = new ArrayBuffer[RedundancyError]
-    for (decl <- root.structs.values) {
-      val usedTypeVars = decl.fields.foldLeft(Set.empty[Symbol.KindedTypeVarSym]) {
-        case (acc, (_, field)) =>
-          acc ++ field.tpe.typeVars.map(_.sym)
-      }
-      val mustBeUsed = if (decl.tparams.nonEmpty && decl.mod.isMutable) {
-        // The struct is mutable: All type parameters except the region parameter must be used.
-        decl.tparams.init
-      } else {
-        // The struct is immutable (or have 0 type parameters): All type parameters must be used.
-        decl.tparams
-      }
-      val unusedTypeParams = mustBeUsed.filter { // the last tparam is implicitly used for the region
-        tparam =>
-          !usedTypeVars.contains(tparam.sym) &&
-            !tparam.sym.isWild
-      }
-      result ++= unusedTypeParams.map(tparam => UnusedTypeParam(tparam.name, tparam.loc))
-    }
     result.toList
   }
 
@@ -310,12 +212,9 @@ object Redundancy {
     val usedExp = visitExp(defn.exp, Env.empty ++ defn.spec.fparams.map(_.bnd.sym), RecursionContext.ofDef(defn.sym))
 
     val unusedFormalParams = findUnusedFormalParameters(defn.spec.fparams, usedExp)
-    val unusedTypeParams = findUnusedTypeParameters(defn.spec)
 
     // Check for unused parameters and remove all variable symbols.
-    val usedAll = (usedExp ++
-      unusedFormalParams ++
-      unusedTypeParams).copy(varSyms = Set.empty)
+    val usedAll = (usedExp ++ unusedFormalParams).copy(varSyms = Set.empty)
 
     // If the expression has no holes nor errors then we return usedAll.
     // Otherwise, we discard all unused variable errors.
@@ -341,11 +240,8 @@ object Redundancy {
 
     // Check for unused parameters and remove all variable symbols.
     val unusedFormalParams = sig.exp.toList.flatMap(_ => findUnusedFormalParameters(sig.spec.fparams, usedExp))
-    val unusedTypeParams = findUnusedTypeParameters(sig.spec)
 
-    val usedAll = (usedExp ++
-      unusedFormalParams ++
-      unusedTypeParams).copy(varSyms = Set.empty)
+    val usedAll = (usedExp ++ unusedFormalParams).copy(varSyms = Set.empty)
 
     // If the expression has no holes nor errors then we return usedAll.
     // Otherwise, we discard all unused variable errors.
@@ -384,18 +280,6 @@ object Redundancy {
     fparams.collect {
       case fparam if deadVarSym(fparam.bnd.sym, used) => UnusedFormalParam(fparam.bnd.sym)
     }
-  }
-
-  /**
-    * Finds unused type parameters.
-    */
-  private def findUnusedTypeParameters(spec: Spec): List[UnusedTypeParamSignature] = spec match {
-    case Spec(_, _, _, tparams, fparams, _, tpe, eff, tconstrs, econstrs) =>
-      val tpes = fparams.toList.map(_.tpe) ::: tpe :: eff :: tconstrs.map(_.arg) ::: econstrs.map(_.tpe1) ::: econstrs.map(_.tpe2)
-      val used = tpes.flatMap { t => t.typeVars.map(_.sym) }.toSet
-      tparams.collect {
-        case tparam if deadTypeVar(tparam.sym, used) => UnusedTypeParamSignature(tparam.name, tparam.loc)
-      }
   }
 
   /**
@@ -1301,14 +1185,6 @@ object Redundancy {
       !enm.mod.isPublic &&
       !tag.name.startsWith("_") &&
       !ctx.caseSyms.containsKey(tag)
-
-  /**
-    * Returns `true` if the type variable `tvar` is unused according to the argument `used`.
-    */
-  private def deadTypeVar(tvar: Symbol.KindedTypeVarSym, used: Set[Symbol.KindedTypeVarSym]): Boolean = {
-    !tvar.isWild &&
-      !used.contains(tvar)
-  }
 
   /**
     * Returns `true` if the local variable `tvar` is unused according to the argument `used`.

@@ -1,6 +1,6 @@
 mod Test.Type.Bool {
 
-    enum B[_: Bool] with Eq {
+    enum B[b: Bool] with Eq {
         case B
     }
 
@@ -164,7 +164,7 @@ mod Test.Type.Bool {
     ///
     /// A type-level representation for 2-bit integers.
     ///
-    enum I2[_: Bool, _: Bool] with Eq {
+    enum I2[a: Bool, b: Bool] with Eq {
       case I2
     }
 
@@ -426,7 +426,7 @@ mod Test.Type.Bool {
     @CompileTest
     def test2Mul20(): Bool = isTwo2(mul2(mul2(mkTwo2(), mul2(mkOne2(), mkThree2())), mul2(mkThree2(), mkOne2())))
 
-    enum I4[_: Bool, _: Bool, _: Bool, _: Bool] with Eq {
+    enum I4[a: Bool, b: Bool, c: Bool, d: Bool] with Eq {
       case I4
     }
 

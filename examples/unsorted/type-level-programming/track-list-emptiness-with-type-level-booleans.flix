@@ -1,5 +1,5 @@
 /// We can use type-level booleans to track whether a list can be empty.
-enum ENList[a: Type, _e: Bool] {
+enum ENList[a: Type, e: Bool] {
     case Nil
     case Cons(a, ENList[a, true])
 }

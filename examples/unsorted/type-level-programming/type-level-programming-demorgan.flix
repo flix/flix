@@ -3,7 +3,7 @@
 ///
 /// We define a new type indexed by a type-level Boolean:
 ///
-enum B[_: Bool] with Eq {
+enum B[b: Bool] with Eq {
     case B
 }
 

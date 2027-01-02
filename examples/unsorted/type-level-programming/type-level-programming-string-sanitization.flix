@@ -1,6 +1,6 @@
 /// We can use a type-level Booleand to express a type-safe API
 /// for working with santizied and unsatized inputs.
-enum Input[_sanitized: Bool] {
+enum Input[sanitized: Bool] {
     case Input(String)
 }
 

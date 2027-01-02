@@ -30,7 +30,7 @@ mod Test.Kind.Trait {
             }
 
             mod Enum {
-                pub enum EStar[_a: Type]
+                pub enum EStar[a: Type]
 
                 trait CStar1[a] {
                     pub def star(x: EStar[a]): Int32 = ???
@@ -102,8 +102,8 @@ mod Test.Kind.Trait {
             }
 
             mod Enum {
-                pub enum EStar[_a: Type]
-                pub enum EStarToStar[_a: Type -> Type]
+                pub enum EStar[a: Type]
+                pub enum EStarToStar[a: Type -> Type]
 
                 trait CStar1[a: Type] {
                     pub def star(x: EStar[a]): Int32 = ???

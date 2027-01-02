@@ -166,7 +166,7 @@ mod Test.Dec.TypeAlias {
     ///
     /// Type alias with phantom type.
     ///
-    type alias P[_: Bool] = String
+    type alias P[b: Bool] = String
 
     @CompileTest
     def testTypeAlias28(): P[If[true, true, false]] = ("xyz": P[true])

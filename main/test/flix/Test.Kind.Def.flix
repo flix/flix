@@ -28,10 +28,10 @@ mod Test.Kind.Def {
         }
 
         mod Enum {
-            pub enum EStar[_a: Type]
-            pub enum EBool[_a: Eff]
-            pub enum ERecordRow[_a: RecordRow]
-            pub enum ESchemaRow[_a: SchemaRow]
+            pub enum EStar[a: Type]
+            pub enum EBool[a: Eff]
+            pub enum ERecordRow[a: RecordRow]
+            pub enum ESchemaRow[a: SchemaRow]
 
             pub def star(x: EStar[a]): Int32 = ???
 
@@ -45,7 +45,7 @@ mod Test.Kind.Def {
         }
 
         mod Effect {
-            pub enum EBool[_a: Eff]
+            pub enum EBool[a: Eff]
 
             pub def bool(): Int32 \ ef = ???()
 
@@ -91,10 +91,10 @@ mod Test.Kind.Def {
         }
 
         mod Enum {
-            pub enum EStar[_a: Type]
-            pub enum EBool[_a: Eff]
-            pub enum ERecordRow[_a: RecordRow]
-            pub enum ESchemaRow[_a: SchemaRow]
+            pub enum EStar[a: Type]
+            pub enum EBool[a: Eff]
+            pub enum ERecordRow[a: RecordRow]
+            pub enum ESchemaRow[a: SchemaRow]
 
             pub def star[a: Type](x: EStar[a]): Int32 = ???
 
@@ -108,7 +108,7 @@ mod Test.Kind.Def {
         }
 
         mod Effect {
-            pub enum EBool[_a: Eff]
+            pub enum EBool[a: Eff]
 
             pub def bool[ef: Eff](): Int32 \ ef = ???()
 
@@ -134,7 +134,7 @@ mod Test.Kind.Def {
             pub def project3(p: PredSym, ts: f[(t1, t2, t3)]): Datalog[v] with Order[t1], Order[t2], Order[t3], Foldable[f] = ???
 
             pub enum PredSym
-            pub enum Datalog[_a]
+            pub enum Datalog[a]
             pub trait Foldable[a: Type -> Type]
         }
     }

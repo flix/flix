@@ -17,7 +17,7 @@ pub mod StringBuilder {
     ///
     /// Type of mutable string builders.
     ///
-    pub enum StringBuilder[_: Region](JStringBuilder)
+    pub enum StringBuilder[r: Region](JStringBuilder)
 
     instance Writable[StringBuilder[r1]] {
 
