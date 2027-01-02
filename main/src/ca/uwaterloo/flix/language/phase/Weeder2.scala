@@ -3147,11 +3147,7 @@ object Weeder2 {
 
     def tryPickTypeNoWild(tree: Tree)(implicit sctx: SharedContext): Option[Type] = {
       tryPickType(tree) match {
-        case Some(tpe@Type.Var(ident, _)) => Wildness.mk(ident.name) match {
-          case Wildness.Wild => None
-          case Wildness.LabelledWild(_) => None
-          case Wildness.NotWild => Some(tpe)
-        }
+        case Some(Type.Wild(_, _)) => None
         case t => t
       }
     }
@@ -3218,9 +3214,9 @@ object Weeder2 {
     private def visitIdentType(tree: Tree)(implicit sctx: SharedContext): Type = {
       val ident = tokenToIdent(tree)
       Wildness.mk(ident.name) match {
-        case Wildness.Wild => Type.Var(ident, tree.loc)
-        case Wildness.LabelledWild(_) => Type.Var(ident, tree.loc)
         case Wildness.NotWild => Type.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
+        case Wildness.Wild => Type.Wild(None, tree.loc)
+        case Wildness.LabelledWild(_) => Type.Wild(Some(ident), tree.loc)
       }
     }
 
@@ -3415,10 +3411,14 @@ object Weeder2 {
       Type.Ascribe(pickType(tree), kind, tree.loc)
     }
 
-    private def visitVariableType(tree: Tree)(implicit sctx: SharedContext): Type.Var = {
+    private def visitVariableType(tree: Tree)(implicit sctx: SharedContext): Type = {
       expect(tree, TreeKind.Type.Variable)
       val ident = tokenToIdent(tree)
-      Type.Var(ident, tree.loc)
+      Wildness.mk(ident.name) match {
+        case Wildness.NotWild => Type.Var(ident, tree.loc)
+        case Wildness.Wild => Type.Wild(None, tree.loc)
+        case Wildness.LabelledWild(_) => Type.Wild(Some(ident), tree.loc)
+      }
     }
 
     def pickArguments(tree: Tree)(implicit sctx: SharedContext): List[Type] = {
@@ -3532,6 +3532,7 @@ object Weeder2 {
         val errorLocations = mutable.ArrayBuffer.empty[SourceLocation]
 
         def replace(tpe0: Type): Type = tpe0 match {
+          case Type.Wild(label, loc) => Type.Wild(label, loc)
           case Type.Var(ident, loc) => Type.Var(ident, loc)
           case Type.Apply(t1, t2, loc) => Type.Apply(replace(t1), replace(t2), loc)
           case t =>
