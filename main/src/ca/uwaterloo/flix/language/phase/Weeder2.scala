@@ -1393,19 +1393,17 @@ object Weeder2 {
     }
 
     /**
-      * Returns `true` if the operator `op1` must not be followed by the operator `op2` without parentheses.
+      * Returns `true` if the operators `op1` and `op2` must not be mixed without parentheses.
       *
       * Every user-defined operator is on one precedence level that binds tighter than `*` and associates to
       * the left, whatever its name suggests (e.g. `⊗` over `⊕`). Hence we require parentheses when:
       *
       *   - a math symbol or a letter name meets a different user-defined operator. It can only be chained
       *     with itself. Backticks make no difference, but a module path makes a different name.
-      *   - a math symbol meets one of `+`, `-`, `*` and `/`.
-      *   - a user-defined operator follows one of `+`, `-`, `*` and `/`. For example, `x * y |> f` is
+      *   - a user-defined operator meets one of `+`, `-`, `*` and `/`. For example, `x * y |> f` is
       *     `x * (y |> f)`, which is not grouped from left to right.
       *
-      * Two ASCII operators can be mixed, e.g. `f <$> x <*> y`. An ASCII operator or a letter name can be
-      * followed by one of `+`, `-`, `*` and `/`, e.g. `x |> f + y` is `(x |> f) + y`.
+      * Two ASCII operators can be mixed, e.g. `f <$> x <*> y`.
       */
     private def isMixed(op1: BinaryOperator, op2: BinaryOperator): Boolean = {
       if (isUserDefinedOperator(op1.kind) && isUserDefinedOperator(op2.kind)) {
@@ -1414,7 +1412,7 @@ object Weeder2 {
       } else if (isArithmeticOperator(op1.kind)) {
         isUserDefinedOperator(op2.kind)
       } else if (isArithmeticOperator(op2.kind)) {
-        op1.kind == TokenKind.MathSymbol
+        isUserDefinedOperator(op1.kind)
       } else {
         false
       }
