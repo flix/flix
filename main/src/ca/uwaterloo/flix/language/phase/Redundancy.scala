@@ -11,7 +11,7 @@ import ca.uwaterloo.flix.language.ast.TypedAst.*
 import ca.uwaterloo.flix.language.ast.TypedAst.Predicate.{Body, Head}
 import ca.uwaterloo.flix.language.ast.ops.TypedAstOps
 import ca.uwaterloo.flix.language.ast.shared.SymUse.{CaseSymUse, DefSymUse, LocalDefSymUse, SigSymUse}
-import ca.uwaterloo.flix.language.ast.shared.{Annotation, Annotations, CheckedCastType, TraitConstraint}
+import ca.uwaterloo.flix.language.ast.shared.{Annotation, Annotations, CheckedCastType, TraitConstraint, Wildness}
 import ca.uwaterloo.flix.language.ast.{Name, SourceLocation, Symbol, Type, TypeConstructor}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.RedundancyError
@@ -406,7 +406,7 @@ object Redundancy {
     val traitParamName = traitParam.name.name
     val env = Env.empty + (traitParamName, traitParam.loc)
     traitt.sigs.flatMap(_.spec.tparams).foldLeft(Used.empty)({
-      case (acc, tparam) => acc ++ shadowing(tparam.name.name, tparam.name.loc, env)
+      case (acc, tparam) => acc ++ shadowing(tparam.name.name, tparam.sym.isWild, tparam.name.loc, env)
     })
   }
 
@@ -440,7 +440,12 @@ object Redundancy {
 
     case Expr.Use(_, alias, exp, _) =>
       // Check if the alias is shadowing
-      val shadowedName = shadowing(alias.name, alias.loc, env0)
+      val isWild = Wildness.mk(alias.name) match {
+        case Wildness.NotWild => false
+        case Wildness.Wild => true
+        case Wildness.LabelledWild(_) => true
+      }
+      val shadowedName = shadowing(alias.name, isWild, alias.loc, env0)
 
       // Add the name to the environment
       val env = env0 + (alias.name -> alias.loc)
@@ -459,7 +464,7 @@ object Redundancy {
       val innerUsed = visitExp(exp, env1, rc)
 
       // Check if the formal parameter is shadowing.
-      val shadowedVar = shadowing(fparam.bnd.sym.text, fparam.bnd.sym.loc, env0)
+      val shadowedVar = shadowing(fparam.bnd.sym.text, fparam.bnd.sym.isWild, fparam.bnd.sym.loc, env0)
 
       // Check if the lambda parameter symbol is dead.
       if (deadVarSym(fparam.bnd.sym, innerUsed))
@@ -486,7 +491,7 @@ object Redundancy {
       val innerUsed2 = visitExp(exp2, env1, rc)
 
       // Check for shadowing.
-      val shadowedVar = shadowing(sym.text, sym.loc, env0)
+      val shadowedVar = shadowing(sym.text, sym.isWild, sym.loc, env0)
 
       // Check if the let-bound variable symbol is dead in exp2.
       if (deadVarSym(sym, innerUsed2))
@@ -507,7 +512,7 @@ object Redundancy {
 
       // Check for shadowing.
       // Check if the LocalDef variable symbol is dead in exp1 + exp2.
-      val shadowedVar = shadowing(sym.text, sym.loc, env0)
+      val shadowedVar = shadowing(sym.text, sym.isWild, sym.loc, env0)
       val res1 = if (deadVarSym(sym, used))
         (used ++ shadowedVar) - sym + UnusedVarSym(sym)
       else
@@ -515,7 +520,7 @@ object Redundancy {
 
       // Check if the fparams are dead in exp1
       val fparamVars = fparams.toList.map(_.bnd.sym)
-      val shadowedFparamVars = fparamVars.map(s => shadowing(s.text, s.loc, env0))
+      val shadowedFparamVars = fparamVars.map(s => shadowing(s.text, s.isWild, s.loc, env0))
 
       ListOps.zip(fparamVars, shadowedFparamVars).foldLeft(res1) {
         case (acc, (s, shadow)) if deadVarSym(s, innerUsed1) => (acc ++ shadow) - s + UnusedVarSym(s)
@@ -530,7 +535,7 @@ object Redundancy {
       val innerUsed = visitExp(exp, env1, rc)
 
       // Check for shadowing.
-      val shadowedVar = shadowing(sym.text, sym.loc, env0)
+      val shadowedVar = shadowing(sym.text, sym.isWild, sym.loc, env0)
 
       // Check if the let-bound variable symbol is dead in exp.
       if (deadVarSym(sym, innerUsed))
@@ -734,7 +739,7 @@ object Redundancy {
       rules.foldLeft(Used.empty) {
         case (acc, HandlerRule(_, fparams, body, _)) =>
           val syms = fparams.toList.map(_.bnd.sym)
-          val shadowedFparamVars = syms.map(s => shadowing(s.text, s.loc, env0))
+          val shadowedFparamVars = syms.map(s => shadowing(s.text, s.isWild, s.loc, env0))
           val env1 = env0 ++ syms
           val usedBody = visitExp(body, env1, rc)
           ListOps.zip(syms, shadowedFparamVars).foldLeft(acc ++ usedBody) {
@@ -952,7 +957,7 @@ object Redundancy {
           val env1 = env0 + sym
 
           // Check for shadowing.
-          val shadowedVar = shadowing(sym.text, sym.loc, env0)
+          val shadowedVar = shadowing(sym.text, sym.isWild, sym.loc, env0)
 
           // Visit the channel and body expressions.
           val chanUsed = visitExp(chan, env1, rc)
@@ -1055,7 +1060,7 @@ object Redundancy {
     * Returns the symbols that the free variables shadow in env0.
     */
   private def findShadowedVarSyms(freeVars: Set[Symbol.VarSym], env0: Env): Used = {
-    freeVars.map(sym => shadowing(sym.text, sym.loc, env0)).foldLeft(Used.empty)(_ ++ _)
+    freeVars.map(sym => shadowing(sym.text, sym.isWild, sym.loc, env0)).foldLeft(Used.empty)(_ ++ _)
   }
 
   /**
@@ -1219,14 +1224,16 @@ object Redundancy {
   }
 
   /**
-    * Checks whether the variable symbol `sym` shadows another variable in the environment `env`.
+    * Checks whether the given `name` shadows another name in the environment `env`.
+    *
+    * A wildcard shadows nothing.
     */
-  private def shadowing(name: String, loc: SourceLocation, env: Env): Used =
+  private def shadowing(name: String, isWild: Boolean, loc: SourceLocation, env: Env): Used =
     env.names.get(name) match {
       case None =>
         Used.empty
       case Some(shadowed) =>
-        if (Name.isWild(name))
+        if (isWild)
           Used.empty
         else
           Used.empty +
@@ -1313,7 +1320,7 @@ object Redundancy {
     * Returns `true` if the local variable `tvar` is unused according to the argument `used`.
     */
   private def deadVarSym(sym: Symbol.VarSym, used: Used): Boolean =
-    !sym.text.startsWith("_") &&
+    !sym.isWild &&
       !used.varSyms.contains(sym)
 
   /**
