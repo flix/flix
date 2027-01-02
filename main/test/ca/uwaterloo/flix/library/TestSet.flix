@@ -621,19 +621,19 @@ mod TestSet {
 
     @Test
     def foldLeft01(): Unit \ Assert =
-        assertEq(expected = 100, Set.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, Set#{}))
+        assertEq(expected = 100, Set.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, Set#{}))
 
     @Test
     def foldLeft02(): Unit \ Assert =
-        assertEq(expected = 198, Set.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, Set#{1}))
+        assertEq(expected = 198, Set.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, Set#{1}))
 
     @Test
     def foldLeft03(): Unit \ Assert =
-        assertEq(expected = 196, Set.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, Set#{2, 1}))
+        assertEq(expected = 196, Set.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, Set#{2, 1}))
 
     @Test
     def foldLeft04(): Unit \ Assert =
-        assertEq(expected = 386, Set.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, Set#{3, 2, 1}))
+        assertEq(expected = 386, Set.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, Set#{3, 2, 1}))
 
     /////////////////////////////////////////////////////////////////////////////
     // foldRight                                                               //
@@ -641,19 +641,19 @@ mod TestSet {
 
     @Test
     def foldRight01(): Unit \ Assert =
-        assertEq(expected = 100, Set.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, Set#{}))
+        assertEq(expected = 100, Set.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, Set#{}))
 
     @Test
     def foldRight02(): Unit \ Assert =
-        assertEq(expected = 198, Set.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, Set#{1}))
+        assertEq(expected = 198, Set.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, Set#{1}))
 
     @Test
     def foldRight03(): Unit \ Assert =
-        assertEq(expected = 194, Set.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, Set#{2, 1}))
+        assertEq(expected = 194, Set.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, Set#{2, 1}))
 
     @Test
     def foldRight04(): Unit \ Assert =
-        assertEq(expected = 382, Set.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, Set#{3, 2, 1}))
+        assertEq(expected = 382, Set.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, Set#{3, 2, 1}))
 
     /////////////////////////////////////////////////////////////////////////////
     // foldMap                                                                 //
