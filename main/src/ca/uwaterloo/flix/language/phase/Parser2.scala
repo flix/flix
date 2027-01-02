@@ -883,8 +883,6 @@ object Parser2 {
   private val NAME_PACKAGE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_FIELD: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
-
-  /** The kinds of names of Java fields and methods. Such a name may start with an underscore. */
   private val NAME_JAVA_MEMBER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUnderscore)
   private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_TYPE_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.Underscore, TokenKind.NameUnderscore)
