@@ -122,21 +122,25 @@ object Symbol {
     * Returns a fresh variable symbol based on the given symbol.
     */
   def freshVarSym(sym: VarSym)(implicit flix: Flix): VarSym = {
-    new VarSym(flix.genSym.freshId(), sym.text, sym.tvar, sym.boundBy, sym.loc)
+    new VarSym(flix.genSym.freshId(), sym.isWild, sym.text, sym.tvar, sym.boundBy, sym.loc)
   }
 
   /**
     * Returns a fresh variable symbol for the given identifier.
+    *
+    * The symbol is a wildcard if `isWild` is `true`.
     */
-  def freshVarSym(ident: Name.Ident, boundBy: BoundBy)(implicit scope: RegionScope, flix: Flix): VarSym = {
-    new VarSym(flix.genSym.freshId(), ident.name, Type.freshVar(Kind.Star, ident.loc), boundBy, ident.loc)
+  def freshVarSym(isWild: Boolean, ident: Name.Ident, boundBy: BoundBy)(implicit scope: RegionScope, flix: Flix): VarSym = {
+    new VarSym(flix.genSym.freshId(), isWild, ident.name, Type.freshVar(Kind.Star, ident.loc), boundBy, ident.loc)
   }
 
   /**
     * Returns a fresh variable symbol with the given text.
+    *
+    * The symbol is a wildcard if `isWild` is `true`.
     */
-  def freshVarSym(text: String, boundBy: BoundBy, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): VarSym = {
-    new VarSym(flix.genSym.freshId(), text, Type.freshVar(Kind.Star, loc), boundBy, loc)
+  def freshVarSym(isWild: Boolean, text: String, boundBy: BoundBy, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): VarSym = {
+    new VarSym(flix.genSym.freshId(), isWild, text, Type.freshVar(Kind.Star, loc), boundBy, loc)
   }
 
   /**
@@ -359,12 +363,7 @@ object Symbol {
     * @param boundBy the way the variable is bound.
     * @param loc     the source location associated with the symbol.
     */
-  final class VarSym(val id: Int, val text: String, val tvar: Type.Var, val boundBy: BoundBy, val loc: SourceLocation) extends Ordered[VarSym] with Symbol {
-
-    /**
-      * Returns `true` if `this` symbol is a wildcard.
-      */
-    def isWild: Boolean = text.startsWith("_")
+  final class VarSym(val id: Int, val isWild: Boolean, val text: String, val tvar: Type.Var, val boundBy: BoundBy, val loc: SourceLocation) extends Ordered[VarSym] with Symbol {
 
     /**
       * Returns `true` if this symbol is equal to `that` symbol.

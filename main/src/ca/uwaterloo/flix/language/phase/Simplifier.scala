@@ -202,7 +202,7 @@ object Simplifier {
           // Wrap the expression in a closure: () -> tpe \ ef
           val List(e1, e2) = es
           val lambdaTyp = SimpleType.mkArrow(List(SimpleType.Unit), e1.tpe)
-          val fp = SimplifiedAst.FormalParam(Symbol.freshVarSym("_spawn", BoundBy.FormalParam, loc), SimpleType.Unit, loc)
+          val fp = SimplifiedAst.FormalParam(Symbol.freshVarSym(isWild = true, "_spawn", BoundBy.FormalParam, loc), SimpleType.Unit, loc)
           val lambdaExp = SimplifiedAst.Expr.Lambda(List(fp), e1, lambdaTyp, loc)
           val t = visitType(tpe)
           // Here `e1` is the spawned expression and `e2` is the region (i.e. `spawn e1 @ e2`).
@@ -211,7 +211,7 @@ object Simplifier {
           // argument). We let-bind the closure so that it is created first; the region stays the
           // second argument so codegen can still recognize the `Global` region.
           // See: https://github.com/flix/flix/issues/10707
-          val closureSym = Symbol.freshVarSym("spawnClosure" + Flix.Delimiter, BoundBy.Let, loc)
+          val closureSym = Symbol.freshVarSym(isWild = false, "spawnClosure" + Flix.Delimiter, BoundBy.Let, loc)
           val closureVar = SimplifiedAst.Expr.Var(closureSym, lambdaTyp, loc)
           val spawnExp = SimplifiedAst.Expr.ApplyAtomic(AtomicOp.Spawn, List(closureVar, e2), t, Purity.Impure, loc)
           SimplifiedAst.Expr.Let(closureSym, lambdaExp, spawnExp, t, Purity.Impure, loc)
@@ -220,7 +220,7 @@ object Simplifier {
           // Wrap the expression in a closure: () -> tpe \ {}
           val e = es.head
           val lambdaTyp = SimpleType.mkArrow(List(SimpleType.Unit), e.tpe)
-          val fp = SimplifiedAst.FormalParam(Symbol.freshVarSym("_lazy", BoundBy.FormalParam, loc), SimpleType.Unit, loc)
+          val fp = SimplifiedAst.FormalParam(Symbol.freshVarSym(isWild = true, "_lazy", BoundBy.FormalParam, loc), SimpleType.Unit, loc)
           val lambdaExp = SimplifiedAst.Expr.Lambda(List(fp), e, lambdaTyp, loc)
           val t = visitType(tpe)
           SimplifiedAst.Expr.ApplyAtomic(AtomicOp.Lazy, List(lambdaExp), t, Purity.Pure, loc)
@@ -251,7 +251,7 @@ object Simplifier {
       SimplifiedAst.Expr.Stm(exps.map(visitExp), visitExp(exp), t, simplifyEffect(eff), loc)
 
     case d@MonoAst.Expr.Discard(exp, eff, loc) =>
-      val sym = Symbol.freshVarSym("_", BoundBy.Let, loc)
+      val sym = Symbol.freshVarSym(isWild = true, "_", BoundBy.Let, loc)
       val t = visitType(d.tpe)
       SimplifiedAst.Expr.Let(sym, visitExp(exp), SimplifiedAst.Expr.Cst(Constant.Unit, SimpleType.Unit, loc), t, simplifyEffect(eff), loc)
 
@@ -716,7 +716,7 @@ object Simplifier {
           val erasedParam = SimplifiedAst.FormalParam(erasedSym, erasedArrow, continuation.loc)
           val erasedVar = SimplifiedAst.Expr.Var(erasedSym, erasedArrow, continuation.loc.asSynthetic)
 
-          val resumeArgSym = Symbol.freshVarSym("resumeArg", BoundBy.FormalParam, continuation.loc.asSynthetic)
+          val resumeArgSym = Symbol.freshVarSym(isWild = false, "resumeArg", BoundBy.FormalParam, continuation.loc.asSynthetic)
           val resumeArgParam = SimplifiedAst.FormalParam(resumeArgSym, actualArg, continuation.loc.asSynthetic)
           val resumeArg = SimplifiedAst.Expr.Var(resumeArgSym, actualArg, continuation.loc.asSynthetic)
           val boxedArg = SimplifiedAst.Expr.ApplyAtomic(AtomicOp.Box, resumeArg :: Nil, SimpleType.Object, Purity.Pure, continuation.loc.asSynthetic)
@@ -871,7 +871,7 @@ object Simplifier {
     //
 
     // Generate a fresh variable to hold the result of the match expression.
-    val matchVar = Symbol.freshVarSym("matchVar" + Flix.Delimiter, BoundBy.Let, loc)
+    val matchVar = Symbol.freshVarSym(isWild = false, "matchVar" + Flix.Delimiter, BoundBy.Let, loc)
 
     // Translate the match expression.
     val matchExp = visitExp(exp0)
@@ -1005,7 +1005,7 @@ object Simplifier {
     * }}}
     */
   private def generateSwitch(exp0: MonoAst.Expr, rules: List[MonoAst.MatchRule], tpe: Type, loc: SourceLocation)(implicit universe: Set[Symbol.EffSym], root: MonoAst.Root, flix: Flix): SimplifiedAst.Expr = {
-    val matchVar = Symbol.freshVarSym("matchVar" + Flix.Delimiter, BoundBy.Let, loc)
+    val matchVar = Symbol.freshVarSym(isWild = false, "matchVar" + Flix.Delimiter, BoundBy.Let, loc)
     val matchExp = visitExp(exp0)
     val t = visitType(tpe)
 
@@ -1114,7 +1114,7 @@ object Simplifier {
     */
   private def flattenTupleMatch(elms: List[MonoAst.Expr], rules: List[MonoAst.MatchRule], tpe: Type, loc: SourceLocation)(implicit universe: Set[Symbol.EffSym], root: MonoAst.Root, flix: Flix): SimplifiedAst.Expr = {
     // Create a match variable for each tuple element.
-    val matchVars = elms.map(_ => Symbol.freshVarSym("matchVar" + Flix.Delimiter, BoundBy.Let, loc))
+    val matchVars = elms.map(_ => Symbol.freshVarSym(isWild = false, "matchVar" + Flix.Delimiter, BoundBy.Let, loc))
     val matchExps = elms.map(visitExp)
 
     val t = visitType(tpe)
@@ -1238,7 +1238,7 @@ object Simplifier {
     */
   private def flattenTupleMatchWithSwitch(elms: List[MonoAst.Expr], rules: List[MonoAst.MatchRule], switchCol: Int, tpe: Type, loc: SourceLocation)(implicit universe: Set[Symbol.EffSym], root: MonoAst.Root, flix: Flix): SimplifiedAst.Expr = {
     // Create a match variable for each tuple element.
-    val matchVars = elms.map(_ => Symbol.freshVarSym("matchVar" + Flix.Delimiter, BoundBy.Let, loc))
+    val matchVars = elms.map(_ => Symbol.freshVarSym(isWild = false, "matchVar" + Flix.Delimiter, BoundBy.Let, loc))
     val matchExps = elms.map(visitExp)
     val t = visitType(tpe)
 
@@ -1478,7 +1478,7 @@ object Simplifier {
       case (MonoAst.Pattern.Tag(CaseSymUse(sym, _), pats, tpe, loc) :: ps, v :: vs) =>
         val varExp = SimplifiedAst.Expr.Var(v, visitType(tpe), loc)
         val cond = SimplifiedAst.Expr.ApplyAtomic(AtomicOp.Is(sym), List(varExp), SimpleType.Bool, Purity.Pure, loc)
-        val freshVars = pats.map(_ => Symbol.freshVarSym("innerTag" + Flix.Delimiter, BoundBy.Let, loc))
+        val freshVars = pats.map(_ => Symbol.freshVarSym(isWild = false, "innerTag" + Flix.Delimiter, BoundBy.Let, loc))
         val zero = patternMatchList(pats ::: ps, freshVars ::: vs, guard, succ, fail)
         val consequent = ListOps.zip(pats, freshVars).zipWithIndex.foldRight(zero) {
           case (((pat, name), idx), exp) =>
@@ -1497,7 +1497,7 @@ object Simplifier {
         * variables.
         */
       case (MonoAst.Pattern.Tuple(elms, tpe, loc) :: ps, v :: vs) =>
-        val freshVars = elms.map(_ => Symbol.freshVarSym("innerElm" + Flix.Delimiter, BoundBy.Let, loc))
+        val freshVars = elms.map(_ => Symbol.freshVarSym(isWild = false, "innerElm" + Flix.Delimiter, BoundBy.Let, loc))
         val zero = patternMatchList(elms.toList ::: ps, freshVars.toList ::: vs, guard, succ, fail)
         elms.zip(freshVars).zipWithIndex.foldRight(zero) {
           case (((pat, name), idx), exp) =>
@@ -1514,7 +1514,7 @@ object Simplifier {
         * and freshly generated variables.
         */
       case (MonoAst.Pattern.Record(pats, pat, tpe, loc) :: ps, v :: vs) =>
-        val freshVars = pats.map(_ => Symbol.freshVarSym("innerLabel" + Flix.Delimiter, BoundBy.Let, loc))
+        val freshVars = pats.map(_ => Symbol.freshVarSym(isWild = false, "innerLabel" + Flix.Delimiter, BoundBy.Let, loc))
         val labelPats = pats.map(_.pat)
         val varExp = SimplifiedAst.Expr.Var(v, visitType(tpe), loc)
         val zero = patternMatchList(labelPats ::: ps, freshVars ::: vs, guard, succ, fail)
@@ -1572,7 +1572,7 @@ object Simplifier {
 
     // Build the nested if-then-else
     val tagType = exp.tpe
-    val extName = Symbol.freshVarSym("ext", BoundBy.Let, exp.loc)(RegionScope.Top, flix)
+    val extName = Symbol.freshVarSym(isWild = false, "ext", BoundBy.Let, exp.loc)(RegionScope.Top, flix)
     val extVar = SimplifiedAst.Expr.Var(extName, tagType, exp.loc)
     val errorExp = SimplifiedAst.Expr.ApplyAtomic(AtomicOp.MatchError, List.empty, tpe, Purity.Impure, loc)
     val iftes = rules.foldRight(errorExp: SimplifiedAst.Expr) {
@@ -1640,12 +1640,12 @@ object Simplifier {
 
     // Find types and new names.
     val freshFieldNames = givenFields.map {
-      fieldSym => (fieldSym, Symbol.freshVarSym(fieldSym.name, BoundBy.Let, synthLoc))
+      fieldSym => (fieldSym, Symbol.freshVarSym(isWild = false, fieldSym.name, BoundBy.Let, synthLoc))
     }.toMap
     val fieldTypes = fieldInitializations.map {
       case (fieldSym, e) => (fieldSym, e.tpe)
     }.toMap
-    val freshRegName = Symbol.freshVarSym("r", BoundBy.Let, synthLoc)
+    val freshRegName = Symbol.freshVarSym(isWild = false, "r", BoundBy.Let, synthLoc)
     val regTypeOpt = regExpOpt.map(_.tpe)
     val freshFieldInitialization = fieldInitializations.map {
       case (fieldSym, e) => (freshFieldNames(fieldSym), e)
