@@ -1225,6 +1225,7 @@ object Redundancy {
       !decl.spec.ann.isDefaultHandler &&
       !decl.spec.ann.isLoweringTargetChannel &&
       !decl.spec.ann.isLoweringTargetDatalog &&
+      !decl.spec.ann.isUnused &&
       !decl.sym.name.startsWith("_") &&
       !sctx.defSyms.containsKey(decl.sym)
 
@@ -1233,6 +1234,7 @@ object Redundancy {
     */
   private def deadVal(decl: Val)(implicit sctx: SharedContext): Boolean =
     !decl.mod.isPublic &&
+      !decl.ann.isUnused &&
       !decl.sym.name.startsWith("_") &&
       !sctx.valSyms.containsKey(decl.sym)
 
@@ -1241,6 +1243,7 @@ object Redundancy {
     */
   private def deadEffect(decl: Effect)(implicit ctx: SharedContext): Boolean =
     !decl.mod.isPublic &&
+      !decl.ann.isUnused &&
       !decl.sym.name.startsWith("_") &&
       !ctx.effSyms.containsKey(decl.sym)
 
@@ -1248,7 +1251,8 @@ object Redundancy {
     * Returns `true` if the given `enm` is unused according to `used`.
     */
   private def deadEnum(enm: Enum)(implicit sctx: SharedContext): Boolean =
-    !enm.sym.name.startsWith("_") &&
+    !enm.ann.isUnused &&
+      !enm.sym.name.startsWith("_") &&
       !enm.mod.isPublic &&
       !sctx.enumSyms.containsKey(enm.sym)
 
@@ -1256,7 +1260,8 @@ object Redundancy {
     * Returns `true` if the given `struct` is unused according to `used`.
     */
   private def deadStruct(struct: Struct)(implicit sctx: SharedContext): Boolean =
-    !struct.sym.name.startsWith("_") &&
+    !struct.ann.isUnused &&
+      !struct.sym.name.startsWith("_") &&
       !struct.mod.isPublic &&
       !sctx.structSyms.containsKey(struct.sym)
 
@@ -1264,7 +1269,8 @@ object Redundancy {
     * Returns `true` if the given `tag` of the given `enm` is unused according to `used`.
     */
   private def deadTag(enm: Enum, tag: Symbol.CaseSym)(implicit ctx: SharedContext): Boolean =
-    !enm.sym.name.startsWith("_") &&
+    !enm.ann.isUnused &&
+      !enm.sym.name.startsWith("_") &&
       !enm.mod.isPublic &&
       !tag.name.startsWith("_") &&
       !ctx.caseSyms.containsKey(tag)

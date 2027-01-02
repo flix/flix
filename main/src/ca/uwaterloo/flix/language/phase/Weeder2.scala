@@ -281,6 +281,7 @@ object Weeder2 {
       expect(tree, TreeKind.Decl.Trait)
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
+      checkNoUnused(ann)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub, TokenKind.KeywordSealed))
       val ident = pickNameIdent(tree)
       val tparamsList = pick(TreeKind.TypeParameterList, tree)
@@ -300,6 +301,7 @@ object Weeder2 {
       val allowedDefModifiers: Set[TokenKind] = Set(TokenKind.KeywordPub)
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
+      checkNoUnused(ann)
       val mod = pickModifiers(tree, allowed = Set.empty)
       val clazz = pickQName(tree)
       val tpe = Types.pickType(tree)
@@ -307,6 +309,9 @@ object Weeder2 {
       val econstrs = pickEqualityConstraints(tree)
       val assocs = pickAll(TreeKind.Decl.AssociatedTypeDef, tree).map(visitAssociatedTypeDefDecl(_, tpe))
       val defs = pickAll(TreeKind.Decl.Def, tree).map(visitDefinitionDecl(_, allowedModifiers = allowedDefModifiers, mustBePublic = true))
+      for (defn <- defs) {
+        checkNoUnused(defn.ann)
+      }
       val redefs = pickAll(TreeKind.Decl.Redef, tree).map(visitRedefinitionDecl)
       Declaration.Instance(doc, ann, mod, clazz, tpe, tconstrs, econstrs, assocs, defs, redefs, tree.loc)
     }
@@ -315,6 +320,7 @@ object Weeder2 {
       expect(tree, TreeKind.Decl.Signature)
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
+      checkNoUnused(ann)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub), mustBePublic = true)
       val ident = pickNameIdent(tree)
       val tparams = Types.pickKindedParameters(tree)
@@ -349,6 +355,7 @@ object Weeder2 {
       val allowedModifiers: Set[TokenKind] = if (flix.options.xnodeprecated) Set.empty else Set(TokenKind.KeywordPub)
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
+      checkNoUnused(ann)
       val mod = pickModifiers(tree, allowed = allowedModifiers)
       val ident = pickNameIdent(tree)
       val tparams = Types.pickKindedParameters(tree)
@@ -427,6 +434,7 @@ object Weeder2 {
       expect(tree, TreeKind.Decl.RestrictableEnum)
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
+      checkNoUnused(ann)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub))
       val ident = pickNameIdent(tree)
       val restrictionParam = Types.visitParameter(pick(TreeKind.Parameter, tree))
@@ -499,6 +507,7 @@ object Weeder2 {
       expect(tree, TreeKind.Decl.TypeAlias)
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
+      checkNoUnused(ann)
       val mod = pickModifiers(tree, Set(TokenKind.KeywordPub))
       val ident = pickNameIdent(tree)
       val tparams = Types.pickParameters(tree)
@@ -564,6 +573,7 @@ object Weeder2 {
       expect(tree, TreeKind.Decl.Op)
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
+      checkNoUnused(ann)
       val mod = pickModifiers(tree, allowed = Set.empty)
       val ident = pickNameIdent(tree)
       val fparams = pickFormalParameters(tree)
@@ -618,6 +628,22 @@ object Weeder2 {
       Annotations(ann)
     }
 
+    /**
+      * Reports an [[IllegalAnnotation]] error for every `@Unused` annotation in `ann`.
+      *
+      * Called for the declarations that are never reported as unused.
+      */
+    private def checkNoUnused(ann: Annotations)(implicit sctx: SharedContext): Unit = {
+      for (a <- ann.annotations) {
+        a match {
+          case Annotation.Unused(loc) =>
+            val error = IllegalAnnotation(a.toString, loc)
+            sctx.errors.add(error)
+          case _ => ()
+        }
+      }
+    }
+
     private def checkInlineAndDontInline(annotations: List[Annotation])(implicit sctx: SharedContext): Unit = {
       val (optInline, optDontInline) = annotations.foldLeft((None: Option[SourceLocation], None: Option[SourceLocation])) {
         case ((None, right), Annotation.Inline(loc)) => (Some(loc), right)
@@ -658,6 +684,7 @@ object Weeder2 {
         case "@Tailrec" => TailRecursive(loc)
         case "@Terminates" => Terminates(loc)
         case "@Unhandleable" => Unhandleable(loc)
+        case "@Unused" => Unused(loc)
         case _ =>
           val error = UndefinedAnnotation(name, loc)
           sctx.errors.add(error)
