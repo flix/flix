@@ -2481,11 +2481,33 @@ object Resolver {
     implicit val implicitRoot: NamedAst.Root = root
     def visit(tpe0: NamedAst.Type): UnkindedType = tpe0 match {
       case NamedAst.Type.Var(ident, loc) =>
-        lookupLowerType(ident, wildPolicy, scp0) match {
+        lookupLowerType(ident, scp0) match {
           case Result.Ok(LowerType.Var(sym)) => UnkindedType.Var(sym, loc)
           case Result.Ok(LowerType.Region(sym)) => UnkindedType.Cst(TypeConstructor.Region(sym), loc)
           case Result.Err(error) =>
             // Note: We assume the default type variable has kind Star.
+            sctx.errors.add(error)
+            UnkindedType.Error(loc)
+        }
+
+      case NamedAst.Type.Wild(label, loc) =>
+        // The type variable of a wildcard without a label is named `_`.
+        val ident = label match {
+          case None => Name.Ident("_", loc)
+          case Some(id) => id
+        }
+        wildPolicy match {
+          case WildPolicy.AllowWild =>
+            val sym = Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), ident.loc)
+            UnkindedType.Var(sym, loc)
+          case WildPolicy.RecordWild(syms) =>
+            // ALERT!
+            // Here we mutate the RecordWild list because we are visiting a wildcard type!
+            val sym = Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), ident.loc)
+            syms.append(ident -> sym)
+            UnkindedType.Var(sym, loc)
+          case WildPolicy.ForbidWild =>
+            val error = ResolutionError.IllegalWildType(ident, ident.loc)
             sctx.errors.add(error)
             UnkindedType.Error(loc)
         }
@@ -2918,29 +2940,14 @@ object Resolver {
   /**
     * Looks up the type with the given lowercase name.
     */
-  private def lookupLowerType(ident: Name.Ident, wildPolicy: WildPolicy, scp0: LocalScope)(implicit scope: RegionScope, flix: Flix): Result[LowerType, ResolutionError] = {
-    if (ident.isWild) {
-      wildPolicy match {
-        case WildPolicy.AllowWild =>
-          Result.Ok(LowerType.Var(Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), ident.loc)))
-        case WildPolicy.RecordWild(syms) =>
-          // ALERT!
-          // Here we mutate the RecordWild list because we are visiting a wildcard type!
-          val sym = Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), ident.loc)
-          syms.append(ident -> sym)
-          Result.Ok(LowerType.Var(sym))
-        case WildPolicy.ForbidWild =>
-          Result.Err(ResolutionError.IllegalWildType(ident, ident.loc))
-      }
-    } else {
-      val typeVarOpt = scp0(ident.name).collectFirst {
-        case Resolution.TypeVar(sym) => LowerType.Var(sym)
-        case Resolution.Region(sym) => LowerType.Region(sym)
-      }
-      typeVarOpt match {
-        case Some(sym) => Result.Ok(sym)
-        case None => Result.Err(ResolutionError.UndefinedTypeVar(ident.name, ident.loc))
-      }
+  private def lookupLowerType(ident: Name.Ident, scp0: LocalScope): Result[LowerType, ResolutionError] = {
+    val typeVarOpt = scp0(ident.name).collectFirst {
+      case Resolution.TypeVar(sym) => LowerType.Var(sym)
+      case Resolution.Region(sym) => LowerType.Region(sym)
+    }
+    typeVarOpt match {
+      case Some(sym) => Result.Ok(sym)
+      case None => Result.Err(ResolutionError.UndefinedTypeVar(ident.name, ident.loc))
     }
   }
 

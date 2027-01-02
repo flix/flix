@@ -247,6 +247,9 @@ object Desugar {
     case WeededAst.Type.Var(ident, loc) =>
       DesugaredAst.Type.Var(ident, loc)
 
+    case WeededAst.Type.Wild(label, loc) =>
+      DesugaredAst.Type.Wild(label, loc)
+
     case WeededAst.Type.Ambiguous(qname, loc) =>
       DesugaredAst.Type.Ambiguous(qname, loc)
 
