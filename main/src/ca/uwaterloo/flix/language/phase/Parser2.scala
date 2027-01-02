@@ -1926,7 +1926,6 @@ object Parser2 {
     /** Returns the unary operator type of the current token, or `None` if the current token is not a unary operator. */
     private def peekUnaryOp(kind: TokenKind): Option[UnaryOp] = {
       kind match {
-        case TokenKind.KeywordDiscard => Some(UnaryOp.Discard)
         case TokenKind.KeywordForce => Some(UnaryOp.Force)
         case TokenKind.KeywordLazy => Some(UnaryOp.Lazy)
         case TokenKind.KeywordNot => Some(UnaryOp.Not)
@@ -1949,12 +1948,11 @@ object Parser2 {
         case BinaryOp.Plus | BinaryOp.Minus => 7
         case BinaryOp.Star | BinaryOp.Slash => 8
         case BinaryOp.AngledPlus => 9
-        case UnaryOp.Discard => 10
         // A backticked name, an ASCII operator, and a math symbol have the same precedence.
-        case BinaryOp.UserOp => 11
-        case UnaryOp.Lazy | UnaryOp.Force => 12
-        case UnaryOp.Plus | UnaryOp.Minus => 13
-        case UnaryOp.Not => 14
+        case BinaryOp.UserOp => 10
+        case UnaryOp.Lazy | UnaryOp.Force => 11
+        case UnaryOp.Plus | UnaryOp.Minus => 12
+        case UnaryOp.Not => 13
       }
 
       /**
@@ -1981,8 +1979,6 @@ object Parser2 {
     sealed trait UnaryOp extends Op
 
     private object UnaryOp {
-
-      case object Discard extends UnaryOp
 
       case object Force extends UnaryOp
 
@@ -2106,8 +2102,7 @@ object Parser2 {
              | TokenKind.KeywordNot
              | TokenKind.Plus
              | TokenKind.KeywordLazy
-             | TokenKind.KeywordForce
-             | TokenKind.KeywordDiscard => unaryExpr()
+             | TokenKind.KeywordForce => unaryExpr()
         case TokenKind.KeywordIf => ifThenElseExpr()
         case TokenKind.KeywordLet => letMatchExpr()
         case TokenKind.Annotation | TokenKind.KeywordDef => localDefExpr()
@@ -2137,6 +2132,7 @@ object Parser2 {
         case TokenKind.KeywordGlobal => globalExpr()
         case TokenKind.KeywordSelect => selectExpr()
         case TokenKind.KeywordSpawn => spawnExpr()
+        case TokenKind.KeywordDiscard => discardExpr()
         case TokenKind.KeywordPar => parYieldExpr()
         case TokenKind.KeywordPSolve => fixpointSolveExpr(isPSolve = true)
         case TokenKind.HashCurlyL => fixpointConstraintSetExpr()
@@ -2377,8 +2373,7 @@ object Parser2 {
       TokenKind.KeywordNot,
       TokenKind.Plus,
       TokenKind.KeywordLazy,
-      TokenKind.KeywordForce,
-      TokenKind.KeywordDiscard
+      TokenKind.KeywordForce
     )
 
     private def unaryExpr()(implicit s: State): Mark.Closed = {
@@ -3187,6 +3182,15 @@ object Parser2 {
       expression()
       regionName()
       close(mark, TreeKind.Expr.Spawn)
+    }
+
+    private def discardExpr()(implicit s: State): Mark.Closed = {
+      implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
+      assert(at(TokenKind.KeywordDiscard))
+      val mark = open()
+      expect(TokenKind.KeywordDiscard)
+      expression()
+      close(mark, TreeKind.Expr.Discard)
     }
 
     private def parYieldExpr()(implicit s: State): Mark.Closed = {

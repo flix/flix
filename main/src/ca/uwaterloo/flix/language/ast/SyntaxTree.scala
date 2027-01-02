@@ -220,6 +220,8 @@ object SyntaxTree {
 
       case object DebugInterpolator extends Expr
 
+      case object Discard extends Expr
+
       case object ExtMatch extends Expr
 
       case object ExtMatchRuleFragment extends Expr
