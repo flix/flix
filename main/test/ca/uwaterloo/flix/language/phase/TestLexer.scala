@@ -932,7 +932,7 @@ class TestLexer extends AnyFunSuite with TestUtils {
 
   test("Underscore.06") {
     // An underscore before a letter is part of the name.
-    assertResult(List(TokenKind.NameLowercase, TokenKind.NameLowercase, TokenKind.NameUppercase))(kindsOf("_x _\u03B1 _X"))
+    assertResult(List(TokenKind.NameUnderscore, TokenKind.NameUnderscore, TokenKind.NameUnderscore))(kindsOf("_x _\u03B1 _X"))
   }
 
   test("ByteOrderMark.01") {

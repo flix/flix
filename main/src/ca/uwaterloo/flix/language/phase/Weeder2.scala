@@ -166,7 +166,6 @@ object Weeder2 {
           val error = IllegalUse(ident.name, alias.name, tree.loc)
           sctx.errors.add(error)
         }
-        checkNoUnderscore(alias)
         val qname = Name.QName(namespace, ident, tree.loc)
         UseOrImport.Use(pkg, qname, alias, tree.loc)
 
@@ -222,7 +221,6 @@ object Weeder2 {
     val idents = pickAll(TreeKind.Ident, tree).map(tokenToIdent)
     idents match {
       case ident :: alias :: _ =>
-        checkNoUnderscore(alias)
         val jname = Name.JavaName(namespace :+ ident.name, tree.loc)
         UseOrImport.Import(jname, alias, tree.loc)
       // recover from missing alias by using ident
@@ -274,10 +272,6 @@ object Weeder2 {
       }
       val modifiers = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub))
       val qname = pickQName(tree)
-      for (ident <- qname.namespace.idents) {
-        checkNoUnderscore(ident)
-      }
-      checkNoUnderscore(qname.ident)
       val usesAndImports = pickAllUsesAndImports(tree)
       val declarations = pickAllDeclarations(tree)
       Declaration.Mod(doc, annotations, modifiers, qname, usesAndImports, declarations, tree.loc)
@@ -288,7 +282,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub, TokenKind.KeywordSealed))
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tparamsList = pick(TreeKind.TypeParameterList, tree)
       if (pickAll(TreeKind.Parameter, tparamsList).length != 1) {
         sctx.errors.add(IllegalNumberOfTraitParameters(tparamsList.loc))
@@ -322,7 +316,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub), mustBePublic = true)
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tparams = Types.pickKindedParameters(tree)
       val fparams = pickFormalParameters(tree)
       val maybeExpression = tryPick(TreeKind.Expr.Expr, tree)
@@ -339,7 +333,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = allowedModifiers, mustBePublic)
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tparams = Types.pickKindedParameters(tree)
       val fparams = pickFormalParameters(tree)
       val exp = Exprs.pickExpr(tree)
@@ -356,7 +350,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = allowedModifiers)
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tparams = Types.pickKindedParameters(tree)
       val fparams = pickFormalParameters(tree)
       val exp = Exprs.pickExpr(tree)
@@ -372,7 +366,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub))
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tpe = Types.pickType(tree)
       val eff = Types.tryPickEffect(tree)
       // An explicit `\ {}` always parses to `Type.Pure` (see `visitEffectType`). It is allowed
@@ -390,7 +384,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub))
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tparams = Types.pickParameters(tree)
       val derivations = Types.pickDerivations(tree)
       val shorthandBody = tryPick(TreeKind.CaseBody, tree)
@@ -422,7 +416,7 @@ object Weeder2 {
       expect(tree, TreeKind.Case)
       val doc = pickDocumentation(tree)
       val maybeType = tryPick(TreeKind.CaseBody, tree)
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tpes = maybeType.map(Types.visitCaseType).getOrElse(Nil)
       // Make a source location that spans the name and type, excluding 'case'.
       val loc = SourceLocation(isReal = true, ident.loc.source, ident.loc.start, tree.loc.end)
@@ -434,7 +428,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub))
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val restrictionParam = Types.visitParameter(pick(TreeKind.Parameter, tree))
       val tparams = Types.pickParameters(tree)
       val derivations = Types.pickDerivations(tree)
@@ -466,7 +460,7 @@ object Weeder2 {
     private def visitRestrictableEnumCase(tree: Tree)(implicit sctx: SharedContext): RestrictableCase = {
       expect(tree, TreeKind.Case)
       val maybeType = tryPick(TreeKind.CaseBody, tree)
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       // TODO: Doc comments on enum cases. It is not available on [[Case]] yet.
       val tpes = maybeType.map(Types.visitCaseType).getOrElse(Nil)
       RestrictableCase(ident, tpes, tree.loc)
@@ -477,7 +471,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub))
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tparams = Types.pickParameters(tree)
       val fields = pickAll(TreeKind.StructField, tree).map(visitStructField)
       // Ensure that each name is unique
@@ -498,7 +492,7 @@ object Weeder2 {
       val ttype = Types.pickType(tree)
       // Make a source location that spans the name and type
       val loc = SourceLocation(isReal = true, ident.loc.source, ident.loc.start, tree.loc.end)
-      StructField(doc, mod, mkFieldLabel(ident), ttype, loc)
+      StructField(doc, mod, Name.mkLabel(ident), ttype, loc)
     }
 
     private def visitTypeAliasDecl(tree: Tree)(implicit sctx: SharedContext): Declaration.TypeAlias = {
@@ -506,7 +500,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, Set(TokenKind.KeywordPub))
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tparams = Types.pickParameters(tree)
       val tpe = Types.pickType(tree)
       Declaration.TypeAlias(doc, ann, mod, ident, tparams, tpe, tree.loc)
@@ -516,7 +510,7 @@ object Weeder2 {
       expect(tree, TreeKind.Decl.AssociatedTypeSig)
       val doc = pickDocumentation(tree)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub))
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tparams = Types.pickParameters(tree)
       val tparam = tparams match {
         // Elided: Use class type parameter
@@ -538,7 +532,7 @@ object Weeder2 {
       expect(tree, TreeKind.Decl.AssociatedTypeDef)
       val doc = pickDocumentation(tree)
       val mod = pickModifiers(tree, Set(TokenKind.KeywordPub))
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val typeArgs = Types.pickArguments(tree)
       val typeArg = typeArgs match {
         // Use instance type if type arguments were elided
@@ -560,7 +554,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = Set(TokenKind.KeywordPub))
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val tparams = Types.pickParameters(tree)
       val ops = pickAll(TreeKind.Decl.Op, tree).map(visitOperationDecl)
       Declaration.Effect(doc, ann, mod, ident, tparams, ops, tree.loc)
@@ -571,7 +565,7 @@ object Weeder2 {
       val doc = pickDocumentation(tree)
       val ann = pickAnnotations(tree)
       val mod = pickModifiers(tree, allowed = Set.empty)
-      val ident = pickDeclIdent(tree)
+      val ident = pickNameIdent(tree)
       val fparams = pickFormalParameters(tree)
       val tpe = Types.pickType(tree)
       val tconstrs = Types.pickConstraints(tree)
@@ -1171,7 +1165,7 @@ object Weeder2 {
           // The parser reads the label as an expression. We check that it is a label.
           tryPickLabel(t1) match {
             case Some(ident) =>
-              Expr.RecordExtend(mkFieldLabel(ident), e2, Expr.Cst(Constant.RecordEmpty, tree.loc), tree.loc)
+              Expr.RecordExtend(Name.mkLabel(ident), e2, Expr.Cst(Constant.RecordEmpty, tree.loc), tree.loc)
             case None =>
               val error = IllegalArgumentLabel(t1.loc)
               sctx.errors.add(error)
@@ -1190,7 +1184,7 @@ object Weeder2 {
       * For example, `x` and `α` are labels, whereas `⊕`, `Foo`, `A.B.x`, `(+++)` and `_` are not.
       *
       * We look at the kind of the token and not at its text: a lowercase name can start with a
-      * Greek letter. It can also start with an underscore, which [[mkFieldLabel]] reports.
+      * Greek letter.
       */
     private def tryPickLabel(exprTree: Tree)(implicit sctx: SharedContext): Option[Name.Ident] = {
       val tree = unfold(exprTree)
@@ -1854,7 +1848,7 @@ object Weeder2 {
 
     private def visitLiteralRecordField(tree: Tree)(implicit sctx: SharedContext): (Name.Label, Expr, SourceLocation) = {
       val ident = pickNameIdent(tree)
-      (mkFieldLabel(ident), pickExpr(tree), tree.loc)
+      (Name.mkLabel(ident), pickExpr(tree), tree.loc)
     }
 
     private def visitRecordSelectExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -1863,7 +1857,7 @@ object Weeder2 {
       idents.foldLeft(pickExpr(tree)) {
         case (acc, ident) =>
           val loc = SourceLocation(ident.loc.isReal, tree.loc.source, tree.loc.start, ident.loc.end)
-          Expr.RecordSelect(acc, mkFieldLabel(ident), loc)
+          Expr.RecordSelect(acc, Name.mkLabel(ident), loc)
       }
     }
 
@@ -1891,13 +1885,13 @@ object Weeder2 {
         op.kind match {
           case TreeKind.Expr.RecordOpExtend =>
             val id = pickNameIdent(op)
-            Expr.RecordExtend(mkFieldLabel(id), pickExpr(op), acc, loc)
+            Expr.RecordExtend(Name.mkLabel(id), pickExpr(op), acc, loc)
           case TreeKind.Expr.RecordOpRestrict =>
             val id = pickNameIdent(op)
-            Expr.RecordRestrict(mkFieldLabel(id), acc, loc)
+            Expr.RecordRestrict(Name.mkLabel(id), acc, loc)
           case TreeKind.Expr.RecordOpUpdate =>
             val id = pickNameIdent(op)
-            val label = mkFieldLabel(id)
+            val label = Name.mkLabel(id)
             // An update is a restrict followed by an extension
             val restricted = Expr.RecordRestrict(label, acc, loc)
             Expr.RecordExtend(label, pickExpr(op), restricted, loc)
@@ -2160,7 +2154,7 @@ object Weeder2 {
     private def visitStructGetExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
       expect(tree, TreeKind.Expr.StructGet)
       val ident = pickNameIdent(tree)
-      Expr.StructGet(pickExpr(tree), mkFieldLabel(ident), tree.loc)
+      Expr.StructGet(pickExpr(tree), Name.mkLabel(ident), tree.loc)
     }
 
     private def visitStructPutExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -2168,7 +2162,7 @@ object Weeder2 {
       val struct = pickExpr(tree)
       val ident = pickNameIdent(tree)
       val rhs = pickExpr(pick(TreeKind.Expr.StructPutRHS, tree))
-      Expr.StructPut(struct, mkFieldLabel(ident), rhs, tree.loc)
+      Expr.StructPut(struct, Name.mkLabel(ident), rhs, tree.loc)
     }
 
     private def visitJvmMethod(tree: Tree)(implicit sctx: SharedContext): JvmMethod = {
@@ -2211,7 +2205,7 @@ object Weeder2 {
     private def visitNewStructField(tree: Tree)(implicit sctx: SharedContext): (Name.Label, Expr) = {
       expect(tree, TreeKind.Expr.LiteralStructFieldFragment)
       val ident = pickNameIdent(tree)
-      (mkFieldLabel(ident), pickExpr(tree))
+      (Name.mkLabel(ident), pickExpr(tree))
     }
 
     private def visitGlobalExpr(tree: Tree): Expr = {
@@ -2801,16 +2795,16 @@ object Weeder2 {
           checkLinear(ident, ident.loc, seen)
           Wildness.mk(ident.name) match {
             case Wildness.NotWild =>
-              Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), None, tree.loc)
+              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), None, tree.loc)
 
             case Wildness.Wild =>
-              Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), Some(Pattern.Wild(None, ident.loc)), tree.loc)
+              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), Some(Pattern.Wild(None, ident.loc)), tree.loc)
 
             case Wildness.LabelledWild(_) =>
-              Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), Some(Pattern.Wild(Some(ident), ident.loc)), tree.loc)
+              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), Some(Pattern.Wild(Some(ident), ident.loc)), tree.loc)
           }
         case pat =>
-          Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), pat, tree.loc)
+          Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), pat, tree.loc)
       }
     }
 
@@ -3264,7 +3258,7 @@ object Weeder2 {
     private def visitRecordField(tree: Tree)(implicit sctx: SharedContext): (Name.Label, Type) = {
       expect(tree, TreeKind.Type.RecordFieldFragment)
       val ident = pickNameIdent(tree)
-      (mkFieldLabel(ident), pickType(tree))
+      (Name.mkLabel(ident), pickType(tree))
     }
 
     private def visitSchemaType(tree: Tree)(implicit sctx: SharedContext): Type = {
@@ -3621,49 +3615,8 @@ object Weeder2 {
     }
   }
 
-  /**
-    * Returns the record label or the struct field with the name of `ident`.
-    *
-    * Reports an [[IllegalLeadingUnderscore]] error if the name starts with an underscore.
-    */
-  private def mkFieldLabel(ident: Name.Ident)(implicit sctx: SharedContext): Name.Label = {
-    checkNoUnderscore(ident)
-    Name.mkLabel(ident)
-  }
-
-  /**
-    * Reports an [[IllegalLeadingUnderscore]] error if the name of `ident` starts with an underscore.
-    *
-    * Called for a name that is not a wildcard.
-    */
-  private def checkNoUnderscore(ident: Name.Ident)(implicit sctx: SharedContext): Unit = {
-    Wildness.mk(ident.name) match {
-      case Wildness.NotWild =>
-        ()
-
-      case Wildness.Wild =>
-        val error = IllegalLeadingUnderscore(ident.name, ident.loc)
-        sctx.errors.add(error)
-
-      case Wildness.LabelledWild(_) =>
-        val error = IllegalLeadingUnderscore(ident.name, ident.loc)
-        sctx.errors.add(error)
-    }
-  }
-
   private def pickNameIdent(tree: Tree)(implicit sctx: SharedContext): Name.Ident = {
     tokenToIdent(pick(TreeKind.Ident, tree))
-  }
-
-  /**
-    * Returns the name of the declaration `tree`.
-    *
-    * Reports an [[IllegalLeadingUnderscore]] error if the name starts with an underscore.
-    */
-  private def pickDeclIdent(tree: Tree)(implicit sctx: SharedContext): Name.Ident = {
-    val ident = pickNameIdent(tree)
-    checkNoUnderscore(ident)
-    ident
   }
 
   private def tryPickNameIdent(tree: Tree)(implicit sctx: SharedContext): Option[Name.Ident] = {

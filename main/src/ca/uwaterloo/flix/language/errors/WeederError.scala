@@ -857,26 +857,6 @@ object WeederError {
   }
 
   /**
-    * An error raised to indicate that a name that is not a wildcard starts with an underscore.
-    *
-    * @param name the name, e.g. `_x`.
-    * @param loc  the location of the name.
-    */
-  case class IllegalLeadingUnderscore(name: String, loc: SourceLocation) extends WeederError {
-    def code: ErrorCode = ErrorCode.E3299
-
-    def summary: String = s"Unexpected underscore in name '$name'."
-
-    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import formatter.*
-      s""">> Unexpected underscore in name '${red(name)}'.
-         |
-         |${src(loc, "starts with an underscore")}
-         |""".stripMargin
-    }
-  }
-
-  /**
     * An error raised to indicate a function is annotated with both `@Inline` and `@DontInline`.
     *
     * @param inlineLoc     the source location of the `@Inline` annotation.

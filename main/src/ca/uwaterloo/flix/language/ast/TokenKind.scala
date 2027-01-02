@@ -169,6 +169,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
       case TokenKind.Minus => "'-'"
       case TokenKind.NameLowercase => "<name>"
       case TokenKind.NameUppercase => "<Name>"
+      case TokenKind.NameUnderscore => "<_name>"
       case TokenKind.ParenL => "'('"
       case TokenKind.ParenR => "')'"
       case TokenKind.Plus => "'+'"
@@ -361,6 +362,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.Minus => true
     case TokenKind.NameLowercase => true
     case TokenKind.NameUppercase => true
+    case TokenKind.NameUnderscore => true
     case TokenKind.ParenL => true
     case TokenKind.Plus => true
     case TokenKind.SetHash => true
@@ -404,6 +406,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.KeywordTrue                  => true
     case TokenKind.NameLowercase                => true
     case TokenKind.NameUppercase                => true
+    case TokenKind.NameUnderscore               => true
     case TokenKind.MathSymbol                   => true
     case TokenKind.LiteralInt                   => true
     case TokenKind.LiteralInt8                  => true
@@ -437,6 +440,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.MathSymbol => true
     case TokenKind.NameLowercase => true
     case TokenKind.NameUppercase => true
+    case TokenKind.NameUnderscore => true
     case TokenKind.ParenL => true
     case TokenKind.Tilde => true
     case TokenKind.Underscore => true
@@ -467,6 +471,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
     case TokenKind.Minus => true
     case TokenKind.NameLowercase => true
     case TokenKind.NameUppercase => true
+    case TokenKind.NameUnderscore => true
     case TokenKind.ParenL => true
     case TokenKind.Underscore => true
     case _ => false
@@ -476,6 +481,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
   def isFirstInRecordOp: Boolean = this match {
     case TokenKind.Minus => true
     case TokenKind.NameLowercase => true
+    case TokenKind.NameUnderscore => true
     case TokenKind.Plus => true
     case _ => false
   }
@@ -890,6 +896,9 @@ object TokenKind {
   case object NameLowercase extends TokenKind
 
   case object NameUppercase extends TokenKind
+
+  /** A name with a leading underscore, e.g. `_x`. The parser decides where it may stand. */
+  case object NameUnderscore extends TokenKind
 
   case object ParenL extends TokenKind
 

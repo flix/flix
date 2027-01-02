@@ -505,7 +505,11 @@ object Lexer {
           val p = s.sc.peek
           if (CharClass.isFirstNameChar(p)) {
             s.sc.advance()
-            acceptName(p.isUpper)
+            // A name with a leading underscore has a token kind of its own. A hole keeps its kind.
+            acceptName(p.isUpper) match {
+              case TokenKind.HoleVariable => TokenKind.HoleVariable
+              case _ => TokenKind.NameUnderscore
+            }
           } else TokenKind.Underscore
         } else TokenKind.Underscore
       case c if CharClass.isDigit(c) =>
