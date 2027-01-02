@@ -334,7 +334,7 @@ object UnkindedType {
     * Returns a fresh type variable of the given kind `k` and rigidity `r`.
     */
   def freshVar(loc: SourceLocation, text: VarText = VarText.Absent)(implicit scope: RegionScope, flix: Flix): UnkindedType.Var = {
-    val sym = Symbol.freshUnkindedTypeVarSym(text, loc)
+    val sym = Symbol.freshUnkindedTypeVarSym(text, isWild = false, loc)
     UnkindedType.Var(sym, loc)
   }
 

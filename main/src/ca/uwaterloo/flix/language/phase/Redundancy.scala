@@ -189,7 +189,7 @@ object Redundancy {
       val unusedTypeParams = decl.tparams.filter {
         tparam =>
           !usedTypeVars.contains(tparam.sym) &&
-            !tparam.name.name.startsWith("_")
+            !tparam.sym.isWild
       }
       result ++= unusedTypeParams.map(tparam => UnusedTypeParam(tparam.name, tparam.loc))
     }
@@ -206,7 +206,7 @@ object Redundancy {
       val unusedTypeParams = decl.tparams.filter {
         tparam =>
           !usedTypeVars.contains(tparam.sym) &&
-            !tparam.name.name.startsWith("_")
+            !tparam.sym.isWild
       }
       result ++= unusedTypeParams.map(tparam => UnusedTypeParam(tparam.name, tparam.loc))
     }
@@ -247,7 +247,7 @@ object Redundancy {
       val unusedTypeParams = mustBeUsed.filter { // the last tparam is implicitly used for the region
         tparam =>
           !usedTypeVars.contains(tparam.sym) &&
-            !tparam.name.name.startsWith("_")
+            !tparam.sym.isWild
       }
       result ++= unusedTypeParams.map(tparam => UnusedTypeParam(tparam.name, tparam.loc))
     }

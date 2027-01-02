@@ -148,9 +148,11 @@ object Symbol {
 
   /**
     * Returns a fresh type variable symbol with the given text.
+    *
+    * The symbol is a wildcard if `isWild` is `true`.
     */
-  def freshUnkindedTypeVarSym(text: VarText, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): UnkindedTypeVarSym = {
-    new UnkindedTypeVarSym(flix.genSym.freshId(), text, scope, loc)
+  def freshUnkindedTypeVarSym(text: VarText, isWild: Boolean, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): UnkindedTypeVarSym = {
+    new UnkindedTypeVarSym(flix.genSym.freshId(), text, scope, loc, isWild)
   }
 
   /**
@@ -391,7 +393,7 @@ object Symbol {
   /**
     * Kinded type variable symbol.
     */
-  final class KindedTypeVarSym(val id: Int, val text: VarText, val kind: Kind, val scope: RegionScope, val loc: SourceLocation) extends Symbol with Ordered[KindedTypeVarSym] with Locatable with Sourceable {
+  final class KindedTypeVarSym(val id: Int, val text: VarText, val kind: Kind, val scope: RegionScope, val loc: SourceLocation, val isWild: Boolean = false) extends Symbol with Ordered[KindedTypeVarSym] with Locatable with Sourceable {
 
     /**
       * Returns `true` if `this` variable is non-synthetic.
@@ -401,9 +403,9 @@ object Symbol {
     /**
       * Returns the same symbol with the given kind.
       */
-    def withKind(newKind: Kind): KindedTypeVarSym = new KindedTypeVarSym(id, text, newKind, scope, loc)
+    def withKind(newKind: Kind): KindedTypeVarSym = new KindedTypeVarSym(id, text, newKind, scope, loc, isWild)
 
-    def withText(newText: VarText): KindedTypeVarSym = new KindedTypeVarSym(id, newText, kind, scope, loc)
+    def withText(newText: VarText): KindedTypeVarSym = new KindedTypeVarSym(id, newText, kind, scope, loc, isWild)
 
     override def compare(that: KindedTypeVarSym): Int = that.id - this.id
 
@@ -424,25 +426,17 @@ object Symbol {
       }
       string + Flix.Delimiter + id
     }
-
-    /**
-      * Returns true if this symbol is a wildcard.
-      */
-    def isWild: Boolean = text match {
-      case VarText.Absent => false
-      case VarText.SourceText(s) => s.startsWith("_")
-    }
   }
 
   /**
     * Unkinded type variable symbol.
     */
-  final class UnkindedTypeVarSym(val id: Int, val text: VarText, val scope: RegionScope, val loc: SourceLocation) extends Symbol with Ordered[UnkindedTypeVarSym] with Locatable with Sourceable {
+  final class UnkindedTypeVarSym(val id: Int, val text: VarText, val scope: RegionScope, val loc: SourceLocation, val isWild: Boolean = false) extends Symbol with Ordered[UnkindedTypeVarSym] with Locatable with Sourceable {
 
     /**
       * Ascribes this UnkindedTypeVarSym with the given kind.
       */
-    def withKind(k: Kind): KindedTypeVarSym = new KindedTypeVarSym(id, text, k, scope, loc)
+    def withKind(k: Kind): KindedTypeVarSym = new KindedTypeVarSym(id, text, k, scope, loc, isWild)
 
     override def compare(that: UnkindedTypeVarSym): Int = that.id - this.id
 

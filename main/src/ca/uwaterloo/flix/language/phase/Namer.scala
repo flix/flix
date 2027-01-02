@@ -1861,8 +1861,13 @@ object Namer {
     * Creates a flexible unkinded type variable symbol from the given ident.
     */
   private def mkTypeVarSym(ident: Name.Ident)(implicit flix: Flix): Symbol.UnkindedTypeVarSym = {
+    val isWild = Wildness.mk(ident.name) match {
+      case Wildness.NotWild => false
+      case Wildness.Wild => true
+      case Wildness.LabelledWild(_) => true
+    }
     // We use the top scope since this function is only used for creating top-level stuff.
-    Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), ident.loc)(RegionScope.Top, flix)
+    Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), isWild, ident.loc)(RegionScope.Top, flix)
   }
 
   /**
