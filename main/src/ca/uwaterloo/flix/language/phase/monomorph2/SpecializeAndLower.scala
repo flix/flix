@@ -297,9 +297,9 @@ private[monomorph2] object SpecializeAndLower {
       MonoAst.Expr.Lambda(param, runWith, t, loc)
 
     case TypedAst.Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
-      // `run exp1 with exp2` lowers to `exp2(_runWith -> exp1)`.
+      // `run exp1 with exp2` lowers to `exp2(_ -> exp1)`.
       val e1 = visitExp(exp1, env0, subst)
-      val unitParam = MonoAst.FormalParam(Symbol.freshVarSym(isWild = true, "_runWith", BoundBy.FormalParam, loc.asSynthetic)(RegionScope.Top, flix), Type.Unit, Occur.Unknown, loc.asSynthetic)
+      val unitParam = MonoAst.FormalParam(Symbol.freshWildVarSym(BoundBy.FormalParam, loc.asSynthetic)(RegionScope.Top, flix), Type.Unit, Occur.Unknown, loc.asSynthetic)
       val thunkType = Type.mkArrowWithEffect(Type.Unit, e1.eff, e1.tpe, loc.asSynthetic)
       val thunk = MonoAst.Expr.Lambda(unitParam, e1, thunkType, loc.asSynthetic)
       val t = visitType(tpe, subst)
@@ -965,7 +965,7 @@ private[monomorph2] object SpecializeAndLower {
       val innerLambda =
         TypedAst.Expr.Lambda(
           TypedAst.FormalParam(
-            TypedAst.Binder(Symbol.freshVarSym(isWild = true, "_", BoundBy.FormalParam, expLoc)(RegionScope.Top, flix), Type.Unit),
+            TypedAst.Binder(Symbol.freshWildVarSym(BoundBy.FormalParam, expLoc)(RegionScope.Top, flix), Type.Unit),
             Type.Unit,
             TypeSource.Inferred,
             Decreasing.NonDecreasing,
@@ -2064,7 +2064,7 @@ private[monomorph2] object SpecializeAndLower {
 
     // Special case: No free variables.
     if (fvs.isEmpty) {
-      val sym = Symbol.freshVarSym(isWild = true, "_unit", BoundBy.FormalParam, loc)(RegionScope.Top, flix)
+      val sym = Symbol.freshWildVarSym(BoundBy.FormalParam, loc)(RegionScope.Top, flix)
       // Construct a lambda that takes the unit argument.
       val fparam = MonoAst.FormalParam(sym, Type.Unit, Occur.Unknown, loc)
       val tpe = Type.mkPureArrow(Type.Unit, exp.tpe, loc)

@@ -144,6 +144,15 @@ object Symbol {
   }
 
   /**
+    * Returns a fresh wildcard variable symbol: the symbol of a binder that is never referenced.
+    *
+    * The text of the symbol is `_`.
+    */
+  def freshWildVarSym(boundBy: BoundBy, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): VarSym = {
+    new VarSym(flix.genSym.freshId(), isWild = true, "_", Type.freshVar(Kind.Star, loc), boundBy, loc)
+  }
+
+  /**
     * Returns a fresh type variable symbol with the given text.
     */
   def freshKindedTypeVarSym(text: VarText, kind: Kind, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): KindedTypeVarSym = {

@@ -202,7 +202,7 @@ object Simplifier {
           // Wrap the expression in a closure: () -> tpe \ ef
           val List(e1, e2) = es
           val lambdaTyp = SimpleType.mkArrow(List(SimpleType.Unit), e1.tpe)
-          val fp = SimplifiedAst.FormalParam(Symbol.freshVarSym(isWild = true, "_spawn", BoundBy.FormalParam, loc), SimpleType.Unit, loc)
+          val fp = SimplifiedAst.FormalParam(Symbol.freshWildVarSym(BoundBy.FormalParam, loc), SimpleType.Unit, loc)
           val lambdaExp = SimplifiedAst.Expr.Lambda(List(fp), e1, lambdaTyp, loc)
           val t = visitType(tpe)
           // Here `e1` is the spawned expression and `e2` is the region (i.e. `spawn e1 @ e2`).
@@ -220,7 +220,7 @@ object Simplifier {
           // Wrap the expression in a closure: () -> tpe \ {}
           val e = es.head
           val lambdaTyp = SimpleType.mkArrow(List(SimpleType.Unit), e.tpe)
-          val fp = SimplifiedAst.FormalParam(Symbol.freshVarSym(isWild = true, "_lazy", BoundBy.FormalParam, loc), SimpleType.Unit, loc)
+          val fp = SimplifiedAst.FormalParam(Symbol.freshWildVarSym(BoundBy.FormalParam, loc), SimpleType.Unit, loc)
           val lambdaExp = SimplifiedAst.Expr.Lambda(List(fp), e, lambdaTyp, loc)
           val t = visitType(tpe)
           SimplifiedAst.Expr.ApplyAtomic(AtomicOp.Lazy, List(lambdaExp), t, Purity.Pure, loc)
@@ -251,7 +251,7 @@ object Simplifier {
       SimplifiedAst.Expr.Stm(exps.map(visitExp), visitExp(exp), t, simplifyEffect(eff), loc)
 
     case d@MonoAst.Expr.Discard(exp, eff, loc) =>
-      val sym = Symbol.freshVarSym(isWild = true, "_", BoundBy.Let, loc)
+      val sym = Symbol.freshWildVarSym(BoundBy.Let, loc)
       val t = visitType(d.tpe)
       SimplifiedAst.Expr.Let(sym, visitExp(exp), SimplifiedAst.Expr.Cst(Constant.Unit, SimpleType.Unit, loc), t, simplifyEffect(eff), loc)
 
