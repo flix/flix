@@ -149,27 +149,27 @@ mod Test.Exp.Binary.Spaceship {
 
     @Test
     def testBinarySpaceship37(): Unit \ Assert =
-        assertEq(expected = EqualTo, (Ok(123): Result[Unit, _]) <=> Ok(123))
+        assertEq(expected = EqualTo, (Ok(123): Result[Unit, Int32]) <=> Ok(123))
 
     @Test
     def testBinarySpaceship38(): Unit \ Assert =
-        assertEq(expected = LessThan, (Ok(123): Result[Unit, _]) <=> Ok(456))
+        assertEq(expected = LessThan, (Ok(123): Result[Unit, Int32]) <=> Ok(456))
 
     @Test
     def testBinarySpaceship39(): Unit \ Assert =
-        assertEq(expected = GreaterThan, (Ok(456): Result[Unit, _]) <=> Ok(123))
+        assertEq(expected = GreaterThan, (Ok(456): Result[Unit, Int32]) <=> Ok(123))
 
     @Test
     def testBinarySpaceship40(): Unit \ Assert =
-        assertEq(expected = EqualTo, (Err(123): Result[_, Unit]) <=> Err(123))
+        assertEq(expected = EqualTo, (Err(123): Result[Int32, Unit]) <=> Err(123))
 
     @Test
     def testBinarySpaceship41(): Unit \ Assert =
-        assertEq(expected = LessThan, (Err(123): Result[_, Unit]) <=> Err(456))
+        assertEq(expected = LessThan, (Err(123): Result[Int32, Unit]) <=> Err(456))
 
     @Test
     def testBinarySpaceship42(): Unit \ Assert =
-        assertEq(expected = GreaterThan, (Err(456): Result[_, Unit]) <=> Err(123))
+        assertEq(expected = GreaterThan, (Err(456): Result[Int32, Unit]) <=> Err(123))
 
     @Test
     def testBinarySpaceship43(): Unit \ Assert =
@@ -181,23 +181,23 @@ mod Test.Exp.Binary.Spaceship {
 
     @Test
     def testBinarySpaceship45(): Unit \ Assert =
-        assertEq(expected = LessThan, (None: Option[Result[Unit, _]]) <=> Some(Ok(123)))
+        assertEq(expected = LessThan, (None: Option[Result[Unit, Int32]]) <=> Some(Ok(123)))
 
     @Test
     def testBinarySpaceship46(): Unit \ Assert =
-        assertEq(expected = GreaterThan, (Some(Ok(123)): Option[Result[Unit, _]]) <=> None)
+        assertEq(expected = GreaterThan, (Some(Ok(123)): Option[Result[Unit, Int32]]) <=> None)
 
     @Test
     def testBinarySpaceship47(): Unit \ Assert =
-        assertEq(expected = EqualTo, (Some(Ok(123)): Option[Result[Unit, _]]) <=> Some(Ok(123)))
+        assertEq(expected = EqualTo, (Some(Ok(123)): Option[Result[Unit, Int32]]) <=> Some(Ok(123)))
 
     @Test
     def testBinarySpaceship48(): Unit \ Assert =
-        assertEq(expected = LessThan, (Some(Ok(123)): Option[Result[Unit, _]]) <=> Some(Ok(456)))
+        assertEq(expected = LessThan, (Some(Ok(123)): Option[Result[Unit, Int32]]) <=> Some(Ok(456)))
 
     @Test
     def testBinarySpaceship49(): Unit \ Assert =
-        assertEq(expected = GreaterThan, (Some(Ok(456)): Option[Result[Unit, _]]) <=> Some(Ok(123)))
+        assertEq(expected = GreaterThan, (Some(Ok(456)): Option[Result[Unit, Int32]]) <=> Some(Ok(123)))
 
     @Test
     def testBinarySpaceship50(): Unit \ Assert =

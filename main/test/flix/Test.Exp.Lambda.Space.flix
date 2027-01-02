@@ -25,31 +25,31 @@ mod Test.Exp.Lambda.Space {
         p-> p
 
     @CompileTest
-    def testLambdaMany01(): a -> b -> _c -> a =
+    def testLambdaMany01(): a -> b -> c -> a =
         a -> _b -> _c -> a
 
     @CompileTest
-    def testLambdaMany02(): a -> _b -> _c -> a =
+    def testLambdaMany02(): a -> b -> c -> a =
         a -> _b -> _c ->a
 
     @CompileTest
-    def testLambdaMany03(): a -> _b -> _c -> a =
+    def testLambdaMany03(): a -> b -> c -> a =
         a -> _b -> _c-> a
 
     @CompileTest
-    def testLambdaMany04(): a -> _b -> _c -> a =
+    def testLambdaMany04(): a -> b -> c -> a =
         a -> _b ->_c -> a
 
     @CompileTest
-    def testLambdaMany05(): a -> _b -> _c -> a =
+    def testLambdaMany05(): a -> b -> c -> a =
         a -> _b-> _c -> a
 
     @CompileTest
-    def testLambdaMany06(): a -> _b -> _c -> a =
+    def testLambdaMany06(): a -> b -> c -> a =
         a ->_b -> _c -> a
 
     @CompileTest
-    def testLambdaMany07(): a -> _b -> _c -> a =
+    def testLambdaMany07(): a -> b -> c -> a =
         a-> _b -> _c -> a
 
 }
