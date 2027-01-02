@@ -21,7 +21,7 @@ import ca.uwaterloo.flix.language.errors.ResolutionError
 import ca.uwaterloo.flix.language.errors.ResolutionError.*
 import ca.uwaterloo.flix.language.jvm.{ClassDescs, JavaClasses, JavaMemberResolver, JavaMetadata}
 import ca.uwaterloo.flix.util.*
-import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap, ListOps, MapOps, Nel}
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap, ListOps, MapOps, Nel, SeqOps}
 
 import java.lang.constant.ClassDesc
 import java.lang.constant.ConstantDescs.CD_Object
@@ -581,6 +581,21 @@ object Resolver {
       val optTconstrs = tconstrs0.map(resolveTraitConstraint(_, scp1, taenv, ns0, root))
       val econstrs = econstrs0.map(resolveEqualityConstraint(_, scp1, taenv, ns0, root))
       val wildTparams = wildPolicy.syms.toList.map { case (ident, sym) => ResolvedAst.TypeParam.Implicit(ident, sym, ident.loc) }
+
+      // Check that a wildcard type with a label occurs at most once in the signature.
+      val labels = wildPolicy.syms.toList.map {
+        case (ident, _) => ident
+      }.filter {
+        ident => Wildness.mk(ident.name) match {
+          case Wildness.NotWild => false
+          case Wildness.Wild => false
+          case Wildness.LabelledWild(_) => true
+        }
+      }
+      for ((label1, label2) <- SeqOps.getDuplicates(labels, (label: Name.Ident) => label.name)) {
+        sctx.errors.add(ResolutionError.DuplicateWildType(label1.name, label1.loc, label2.loc))
+      }
+
       val tparams = tparams1 ::: wildTparams
       // add the inherited type constraint to the list
       val tconstrs = (tconstr :: optTconstrs).collect { case Some(t) => t }

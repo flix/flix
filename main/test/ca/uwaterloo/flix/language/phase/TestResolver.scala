@@ -3562,4 +3562,34 @@ class TestResolver extends AnyFunSuite with TestUtils {
     val result = check(input, Options.TestWithLibNix)
     expectError[ResolutionError.UndefinedStruct](result)
   }
+
+  test("DuplicateWildType.01") {
+    val input =
+      """
+        |def f(x: _a): _a = x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.DuplicateWildType](result)
+  }
+
+  test("DuplicateWildType.02") {
+    val input =
+      """
+        |def f(x: _a, y: _a): Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.DuplicateWildType](result)
+  }
+
+  test("DuplicateWildType.03") {
+    val input =
+      """
+        |trait C[a] {
+        |    pub def f(x: a, y: _b): _b
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[ResolutionError.DuplicateWildType](result)
+  }
+
 }

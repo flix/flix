@@ -77,6 +77,37 @@ object NameError {
   }
 
   /**
+    * An error raised to indicate that the wildcard `name` occurs multiple times in the same rule.
+    *
+    * @param name the name of the wildcard, e.g. `_x`.
+    * @param loc1 the location of the first occurrence.
+    * @param loc2 the location of the second occurrence.
+    */
+  case class DuplicateWildcard(name: String, loc1: SourceLocation, loc2: SourceLocation) extends NameError {
+    def code: ErrorCode = ErrorCode.E5395
+
+    def summary: String = s"Duplicate wildcard '$name' in rule."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Duplicate wildcard '${red(name)}' in rule.
+         |
+         |${highlight(loc1, "first occurrence", fmt)}
+         |
+         |${highlight(loc2, "duplicate", fmt)}
+         |
+         |${underline("Explanation:")} A name prefixed with an underscore matches anything, so
+         |its two occurrences are not joined. To join them, remove the underscore:
+         |
+         |    P(x, y) :- Edge(x, _z), Edge(_z, y).   // not OK
+         |    P(x, y) :- Edge(x, z), Edge(z, y).     // OK
+         |""".stripMargin
+    }
+
+    def loc: SourceLocation = loc1
+  }
+
+  /**
     * An error raised to indicate that the given `name` is defined multiple times.
     *
     * @param name the name.

@@ -1076,4 +1076,36 @@ class TestNamer extends AnyFunSuite with TestUtils {
     expectOneError[NameError.OrphanModule](result)
   }
 
+  test("DuplicateWildcard.01") {
+    val input =
+      """
+        |def f(): #{ Edge(Int32, Int32), Path(Int32, Int32) } = #{
+        |    Path(x, y) :- Edge(x, _z), Edge(_z, y).
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[NameError.DuplicateWildcard](result)
+  }
+
+  test("DuplicateWildcard.02") {
+    val input =
+      """
+        |def f(): #{ Edge(Int32, Int32), Node(Int32) } = #{
+        |    Node(x) :- Edge(x, _), Edge(_z, _z).
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[NameError.DuplicateWildcard](result)
+  }
+
+  test("DuplicateWildcard.03") {
+    val input =
+      """
+        |def f(db: #{ Edge(Int32, Int32) }): Vector[Int32] =
+        |    query db select x from Edge(x, _z), Edge(_z, _)
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibMin)
+    expectError[NameError.DuplicateWildcard](result)
+  }
+
 }

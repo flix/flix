@@ -189,6 +189,7 @@ object ErrorCode {
   case object E5281 extends ErrorCode
   case object E5356 extends ErrorCode
   case object E5394 extends ErrorCode
+  case object E5395 extends ErrorCode
   case object E5407 extends ErrorCode
   case object E5410 extends ErrorCode
   case object E5467 extends ErrorCode
@@ -311,6 +312,7 @@ object ErrorCode {
   case object E9792 extends ErrorCode
   case object E9803 extends ErrorCode
   case object E9843 extends ErrorCode
+  case object E9844 extends ErrorCode
   case object E9914 extends ErrorCode
   case object E9906 extends ErrorCode
   case object E9917 extends ErrorCode

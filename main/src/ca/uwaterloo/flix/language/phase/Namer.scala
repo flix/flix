@@ -13,7 +13,7 @@ import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.{NamedAst, *}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.NameError
-import ca.uwaterloo.flix.util.collection.{ListMap, Nel}
+import ca.uwaterloo.flix.util.collection.{ListMap, Nel, SeqOps}
 import ca.uwaterloo.flix.util.{ChaosMonkey, InternalCompilerException, ParOps}
 
 import java.nio.file.Path
@@ -567,6 +567,16 @@ object Namer {
         case DesugaredAst.Predicate.Body.Functional(idents1, _, _) => idents1
         case DesugaredAst.Predicate.Body.Guard(_, _) => Nil
       }.distinct.filterNot(_.isWild)
+
+      // Check that a wildcard with a label occurs at most once in the body.
+      val labels = bs.flatMap {
+        case DesugaredAst.Predicate.Body.Atom(_, _, _, _, terms, _) => terms.flatMap(wildLabels)
+        case DesugaredAst.Predicate.Body.Functional(_, _, _) => Nil
+        case DesugaredAst.Predicate.Body.Guard(_, _) => Nil
+      }
+      for ((label1, label2) <- SeqOps.getDuplicates(labels, (label: Name.Ident) => label.name)) {
+        sctx.errors.add(NameError.DuplicateWildcard(label1.name, label1.loc, label2.loc))
+      }
 
       val cparams = idents.map {
         case i =>
@@ -1645,6 +1655,20 @@ object Namer {
     case DesugaredAst.Pattern.Tag(_, ps, _) => ps.flatMap(freeVars)
     case DesugaredAst.Pattern.Tuple(elms, _) => elms.toList.flatMap(freeVars)
     case DesugaredAst.Pattern.Record(pats, pat, _) => recordPatternFreeVars(pats) ++ freeVars(pat)
+    case DesugaredAst.Pattern.Error(_) => Nil
+  }
+
+  /**
+    * Returns the labels of the wildcards in the given pattern `pat0`, e.g. `_x` for the wildcard `_x`.
+    */
+  private def wildLabels(pat0: DesugaredAst.Pattern): List[Name.Ident] = pat0 match {
+    case DesugaredAst.Pattern.Var(_, _) => Nil
+    case DesugaredAst.Pattern.Wild(None, _) => Nil
+    case DesugaredAst.Pattern.Wild(Some(label), _) => List(label)
+    case DesugaredAst.Pattern.Cst(_, _) => Nil
+    case DesugaredAst.Pattern.Tag(_, ps, _) => ps.flatMap(wildLabels)
+    case DesugaredAst.Pattern.Tuple(elms, _) => elms.toList.flatMap(wildLabels)
+    case DesugaredAst.Pattern.Record(pats, pat, _) => pats.flatMap(_.pat.toList).flatMap(wildLabels) ++ wildLabels(pat)
     case DesugaredAst.Pattern.Error(_) => Nil
   }
 
