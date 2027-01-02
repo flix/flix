@@ -872,10 +872,6 @@ object WeederError {
       s""">> Unexpected underscore in label or field '${red(name)}'.
          |
          |${src(loc, "starts with an underscore")}
-         |
-         |${underline("Explanation:")} A record label or a struct field cannot start with an
-         |underscore. A name prefixed with an underscore is allowed to be unused, and a
-         |label or a field is never reported as unused.
          |""".stripMargin
     }
   }
