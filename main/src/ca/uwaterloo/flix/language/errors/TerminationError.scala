@@ -146,6 +146,34 @@ object TerminationError {
   }
 
   /**
+    * An error raised when a self-recursive call in a `@Tailrec` function is inside a lambda.
+    *
+    * @param sym the symbol of the function.
+    * @param loc the source location of the recursive call.
+    */
+  case class RecursiveCallInLambda(sym: Symbol.DefnSym, loc: SourceLocation) extends TerminationError {
+    def code: ErrorCode = ErrorCode.E9940
+
+    def summary: String = s"Recursive call inside a lambda in @Tailrec function '${sym.name}'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Recursive call inside a lambda in @Tailrec function '${magenta(sym.name)}'.
+         |
+         |${highlight(loc, "recursive call inside a lambda", fmt)}
+         |
+         |${underline("Explanation:")} A function annotated with @Tailrec must only call itself
+         |in its own tail position. This call is inside a lambda, so it runs when the
+         |lambda is applied, not as the last step of '${sym.name}'.
+         |
+         |@Tailrec only checks direct self-recursion. Flix eliminates every tail call,
+         |so a function written in continuation-passing style can run in constant stack
+         |without the annotation.
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised when a `@Terminates` function calls a def that is not annotated with `@Terminates`.
     *
     * @param sym       the symbol of the enclosing `@Terminates` function.
@@ -189,6 +217,34 @@ object TerminationError {
          |
          |${underline("Explanation:")} A local def annotated with @Tailrec must only call itself
          |in tail position.
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised when a self-recursive call in a `@Tailrec` local def is inside a lambda.
+    *
+    * @param sym the variable symbol of the local def.
+    * @param loc the source location of the recursive call.
+    */
+  case class RecursiveLocalCallInLambda(sym: Symbol.VarSym, loc: SourceLocation) extends TerminationError {
+    def code: ErrorCode = ErrorCode.E9929
+
+    def summary: String = s"Recursive call inside a lambda in @Tailrec local def '${sym.text}'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Recursive call inside a lambda in @Tailrec local def '${magenta(sym.text)}'.
+         |
+         |${highlight(loc, "recursive call inside a lambda", fmt)}
+         |
+         |${underline("Explanation:")} A local def annotated with @Tailrec must only call itself
+         |in its own tail position. This call is inside a lambda, so it runs when the
+         |lambda is applied, not as the last step of '${sym.text}'.
+         |
+         |@Tailrec only checks direct self-recursion. Flix eliminates every tail call,
+         |so a function written in continuation-passing style can run in constant stack
+         |without the annotation.
          |""".stripMargin
     }
   }
