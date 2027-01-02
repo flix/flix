@@ -3662,7 +3662,7 @@ object Parser2 {
       *
       * Returns `-1` if `kind` is not a type operator.
       */
-    private def precedence(kind: TokenKind): Int = kind match {
+    private def typeOpPrecedence(kind: TokenKind): Int = kind match {
       // Binary operators.
       case TokenKind.ArrowThinRWhitespace => 1
       case TokenKind.KeywordRvadd => 2
@@ -3683,12 +3683,12 @@ object Parser2 {
     }
 
     private def rightBindsTighter(left: TokenKind, right: TokenKind): Boolean = {
-      val rt = precedence(right)
+      val rt = typeOpPrecedence(right)
       if (rt == -1) {
         return false
       }
 
-      val lt = precedence(left)
+      val lt = typeOpPrecedence(left)
       if (lt == -1) {
         assert(left == TokenKind.Eof)
         return true
