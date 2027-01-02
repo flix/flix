@@ -11,7 +11,7 @@ import ca.uwaterloo.flix.language.ast.TypedAst.*
 import ca.uwaterloo.flix.language.ast.TypedAst.Predicate.{Body, Head}
 import ca.uwaterloo.flix.language.ast.ops.TypedAstOps
 import ca.uwaterloo.flix.language.ast.shared.SymUse.{CaseSymUse, DefSymUse, LocalDefSymUse}
-import ca.uwaterloo.flix.language.ast.shared.{Annotation, Annotations, CheckedCastType, TraitConstraint, Wildness}
+import ca.uwaterloo.flix.language.ast.shared.{Annotation, Annotations, CheckedCastType, TraitConstraint}
 import ca.uwaterloo.flix.language.ast.{Name, SourceLocation, Symbol, Type, TypeConstructor}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.RedundancyError
@@ -324,12 +324,7 @@ object Redundancy {
 
     case Expr.Use(_, alias, exp, _) =>
       // Check if the alias is shadowing
-      val isWild = Wildness.mk(alias.name) match {
-        case Wildness.NotWild => false
-        case Wildness.Wild => true
-        case Wildness.LabelledWild(_) => true
-      }
-      val shadowedName = shadowing(alias.name, isWild, alias.loc, env0)
+      val shadowedName = shadowing(alias.name, isWild = false, alias.loc, env0)
 
       // Add the name to the environment
       val env = env0 + (alias.name -> alias.loc)
@@ -1142,7 +1137,6 @@ object Redundancy {
       !decl.spec.ann.isDefaultHandler &&
       !decl.spec.ann.isLoweringTargetChannel &&
       !decl.spec.ann.isLoweringTargetDatalog &&
-      !decl.sym.name.startsWith("_") &&
       !sctx.defSyms.containsKey(decl.sym)
 
   /**
@@ -1150,7 +1144,6 @@ object Redundancy {
     */
   private def deadVal(decl: Val)(implicit sctx: SharedContext): Boolean =
     !decl.mod.isPublic &&
-      !decl.sym.name.startsWith("_") &&
       !sctx.valSyms.containsKey(decl.sym)
 
   /**
@@ -1158,32 +1151,27 @@ object Redundancy {
     */
   private def deadEffect(decl: Effect)(implicit ctx: SharedContext): Boolean =
     !decl.mod.isPublic &&
-      !decl.sym.name.startsWith("_") &&
       !ctx.effSyms.containsKey(decl.sym)
 
   /**
     * Returns `true` if the given `enm` is unused according to `used`.
     */
   private def deadEnum(enm: Enum)(implicit sctx: SharedContext): Boolean =
-    !enm.sym.name.startsWith("_") &&
-      !enm.mod.isPublic &&
+    !enm.mod.isPublic &&
       !sctx.enumSyms.containsKey(enm.sym)
 
   /**
     * Returns `true` if the given `struct` is unused according to `used`.
     */
   private def deadStruct(struct: Struct)(implicit sctx: SharedContext): Boolean =
-    !struct.sym.name.startsWith("_") &&
-      !struct.mod.isPublic &&
+    !struct.mod.isPublic &&
       !sctx.structSyms.containsKey(struct.sym)
 
   /**
     * Returns `true` if the given `tag` of the given `enm` is unused according to `used`.
     */
   private def deadTag(enm: Enum, tag: Symbol.CaseSym)(implicit ctx: SharedContext): Boolean =
-    !enm.sym.name.startsWith("_") &&
-      !enm.mod.isPublic &&
-      !tag.name.startsWith("_") &&
+    !enm.mod.isPublic &&
       !ctx.caseSyms.containsKey(tag)
 
   /**

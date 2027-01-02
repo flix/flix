@@ -598,17 +598,29 @@ mod Test.Type.Bool {
     ///
     /// Flix's type system can be used to prove laws of propositional calculus.
     ///
-    def _deMorgan01(x: B[a], y: B[b]): Bool = mkNot(mkAnd(x, y)) == mkOr(mkNot(x), mkNot(y))
-    def _deMorgan02(x: B[a], y: B[b]): Bool = mkNot(mkOr(x, y)) == mkAnd(mkNot(x), mkNot(y))
+    @CompileTest
+    def deMorgan01(x: B[a], y: B[b]): Bool = mkNot(mkAnd(x, y)) == mkOr(mkNot(x), mkNot(y))
 
-    def _assoc01(x: B[a], y: B[b], z: B[c]): Bool = mkOr(x, mkOr(y, z)) == mkOr(mkOr(x, y), z)
-    def _assoc02(x: B[a], y: B[b], z: B[c]): Bool = mkAnd(x, mkAnd(y, z)) == mkAnd(mkAnd(x, y), z)
+    @CompileTest
+    def deMorgan02(x: B[a], y: B[b]): Bool = mkNot(mkOr(x, y)) == mkAnd(mkNot(x), mkNot(y))
 
-    def _distr01(x: B[a], y: B[b], z: B[c]): Bool = mkAnd(x, mkOr(y, z)) == mkOr(mkAnd(x, y), mkAnd(x, z))
-    def _distr02(x: B[a], y: B[b], z: B[c]): Bool = mkOr(x, mkAnd(y, z)) == mkAnd(mkOr(x, y), mkOr(x, z))
+    @CompileTest
+    def assoc01(x: B[a], y: B[b], z: B[c]): Bool = mkOr(x, mkOr(y, z)) == mkOr(mkOr(x, y), z)
 
-    def _tautologyAnd(x: B[a]): Bool = x == mkAnd(x, x)
-    def _tautologyOr(x: B[a]): Bool = x == mkOr(x, x)
+    @CompileTest
+    def assoc02(x: B[a], y: B[b], z: B[c]): Bool = mkAnd(x, mkAnd(y, z)) == mkAnd(mkAnd(x, y), z)
+
+    @CompileTest
+    def distr01(x: B[a], y: B[b], z: B[c]): Bool = mkAnd(x, mkOr(y, z)) == mkOr(mkAnd(x, y), mkAnd(x, z))
+
+    @CompileTest
+    def distr02(x: B[a], y: B[b], z: B[c]): Bool = mkOr(x, mkAnd(y, z)) == mkAnd(mkOr(x, y), mkOr(x, z))
+
+    @CompileTest
+    def tautologyAnd(x: B[a]): Bool = x == mkAnd(x, x)
+
+    @CompileTest
+    def tautologyOr(x: B[a]): Bool = x == mkOr(x, x)
 
     def assertEqual(_: B[a], _: B[a]): Bool = true
     def assertTrue(_: B[true]): Bool = true
@@ -680,10 +692,15 @@ mod Test.Type.Bool {
     def isFourteen4(_: I4[true, true, true, false]): Bool = true
     def isFifteen4(_: I4[true, true, true, true]): Bool = true
 
-    def _bitwiseNot4(_: I4[a, b, c, d]): I4[not a, not b, not c, not d] = I4.I4
-    def _bitwiseOr4(_: I4[a1, b1, c1, d1], _: I4[a2, b2, c2, d2]):
+    @CompileTest
+    def bitwiseNot4(_: I4[a, b, c, d]): I4[not a, not b, not c, not d] = I4.I4
+
+    @CompileTest
+    def bitwiseOr4(_: I4[a1, b1, c1, d1], _: I4[a2, b2, c2, d2]):
       I4[a1 or a2, b1 or b2, c1 or c2, d1 or d2] = I4.I4
-    def _bitwiseAnd4(_: I4[a1, b1, c1, d1], _: I4[a2, b2, c2, d2]):
+
+    @CompileTest
+    def bitwiseAnd4(_: I4[a1, b1, c1, d1], _: I4[a2, b2, c2, d2]):
       I4[a1 and a2, b1 and b2, c1 and c2, d1 and d2] = I4.I4
     def inc4(_: I4[a, b, c, d]): I4[a xor (b and c and d), b xor (c and d), c xor d, not d] = I4.I4
     def add4(_: I4[a1, b1, c1, d1], _: I4[a2, b2, c2, d2]):

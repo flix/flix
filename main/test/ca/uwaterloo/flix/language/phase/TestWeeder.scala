@@ -2498,18 +2498,6 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.IllegalWildcardExpr](result)
   }
 
-  test("IllegalWildcardExpr.Def.01") {
-    val input =
-      s"""
-         |def _g(): Int32 = 123
-         |
-         |def f(): Int32 = _g()
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalWildcardExpr](result)
-  }
-
   test("IllegalWildcardExpr.Head.01") {
     val input =
       s"""
@@ -2522,36 +2510,80 @@ class TestWeeder extends AnyFunSuite with TestUtils {
     expectError[WeederError.IllegalWildcardExpr](result)
   }
 
-  test("IllegalWildcardLabel.Record.01") {
+  test("IllegalLeadingUnderscore.AssocType.01") {
     val input =
       """
-        |def f(): Int32 =
-        |    let r = { _x = 123 };
-        |    456
+        |trait T[a] {
+        |    type _E: Type
+        |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalWildcardLabel](result)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
   }
 
-  test("IllegalWildcardLabel.RecordType.01") {
+  test("IllegalLeadingUnderscore.Case.01") {
     val input =
       """
-        |def f(r: { _x = Int32 }): Int32 = 123
+        |enum Color {
+        |    case _Red
+        |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalWildcardLabel](result)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
   }
 
-  test("IllegalWildcardLabel.RecordSelect.01") {
+  test("IllegalLeadingUnderscore.Def.01") {
     val input =
       """
-        |def f(r: { x = Int32 }): Int32 = r#_x
+        |def _f(): Int32 = 123
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalWildcardLabel](result)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
   }
 
-  test("IllegalWildcardLabel.NamedArgument.01") {
+  test("IllegalLeadingUnderscore.Eff.01") {
+    val input =
+      """
+        |eff _E {
+        |    def op(): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.Enum.01") {
+    val input =
+      """
+        |enum _Color {
+        |    case Red
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.ImportAlias.01") {
+    val input =
+      """
+        |import java.lang.{Object => _Object}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.Mod.01") {
+    val input =
+      """
+        |mod _M {
+        |    pub def f(): Int32 = 123
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.NamedArgument.01") {
     val input =
       """
         |def f(r: { x = Int32 }): Int32 = r#x
@@ -2559,10 +2591,81 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |def g(): Int32 = f(_x = 123)
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalWildcardLabel](result)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
   }
 
-  test("IllegalWildcardLabel.Struct.01") {
+  test("IllegalLeadingUnderscore.Op.01") {
+    val input =
+      """
+        |eff E {
+        |    def _op(): Unit
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.Record.01") {
+    val input =
+      """
+        |def f(): Int32 =
+        |    let r = { _x = 123 };
+        |    456
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.RecordSelect.01") {
+    val input =
+      """
+        |def f(r: { x = Int32 }): Int32 = r#_x
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.RecordType.01") {
+    val input =
+      """
+        |def f(r: { _x = Int32 }): Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.RestrictableEnum.01") {
+    val input =
+      """
+        |restrictable enum _Color[s] {
+        |    case Red
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.Sig.01") {
+    val input =
+      """
+        |trait T[a] {
+        |    pub def _f(x: a): a
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.Struct.01") {
+    val input =
+      """
+        |struct _S[r] { }
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.StructField.01") {
     val input =
       """
         |struct S[r] {
@@ -2570,10 +2673,10 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalWildcardLabel](result)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
   }
 
-  test("IllegalWildcardLabel.StructGet.01") {
+  test("IllegalLeadingUnderscore.StructGet.01") {
     val input =
       """
         |struct S[r] {
@@ -2585,7 +2688,49 @@ class TestWeeder extends AnyFunSuite with TestUtils {
         |}
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
-    expectError[WeederError.IllegalWildcardLabel](result)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.Trait.01") {
+    val input =
+      """
+        |trait _T[a] {
+        |    pub def f(x: a): a
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.TypeAlias.01") {
+    val input =
+      """
+        |type alias _T = Int32
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.UseAlias.01") {
+    val input =
+      """
+        |use M.{f => _g}
+        |
+        |mod M {
+        |    pub def f(): Int32 = 123
+        |}
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
+  }
+
+  test("IllegalLeadingUnderscore.Val.01") {
+    val input =
+      """
+        |val _v: Int32 = 123
+        |""".stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[WeederError.IllegalLeadingUnderscore](result)
   }
 
 }

@@ -94,6 +94,7 @@
 
     pub eff E
 
-    def _testCheckedEffectCast29(): (a -> a \ E) = x -> checked_ecast(x)
+    @CompileTest
+    def testCheckedEffectCast29(): (a -> a \ E) = x -> checked_ecast(x)
 
 }
