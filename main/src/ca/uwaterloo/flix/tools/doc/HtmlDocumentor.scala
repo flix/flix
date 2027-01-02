@@ -1983,6 +1983,7 @@ object HtmlDocumentor {
     case Annotation.NoSubEff(_) => false
     case Annotation.Skip(_) => false
     case Annotation.Test(_) => false
+    case Annotation.Unused(_) => false
     case Annotation.Error(_, _) => false
   }
 

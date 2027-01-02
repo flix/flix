@@ -119,4 +119,9 @@ case class Annotations(annotations: List[Annotation]) {
     */
   def isUnhandleable: Boolean = annotations exists (_.isInstanceOf[Annotation.Unhandleable])
 
+  /**
+    * Returns `true` if `this` sequence contains the `@Unused` annotation.
+    */
+  def isUnused: Boolean = annotations exists (_.isInstanceOf[Annotation.Unused])
+
 }
