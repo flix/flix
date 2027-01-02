@@ -137,10 +137,10 @@ object Symbol {
   /**
     * Returns a fresh variable symbol with the given text.
     *
-    * The symbol is a wildcard if `isWild` is `true`.
+    * The symbol is not a wildcard. See [[freshWildVarSym]] for a wildcard.
     */
-  def freshVarSym(isWild: Boolean, text: String, boundBy: BoundBy, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): VarSym = {
-    new VarSym(flix.genSym.freshId(), isWild, text, Type.freshVar(Kind.Star, loc), boundBy, loc)
+  def freshVarSym(text: String, boundBy: BoundBy, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): VarSym = {
+    new VarSym(flix.genSym.freshId(), isWild = false, text, Type.freshVar(Kind.Star, loc), boundBy, loc)
   }
 
   /**

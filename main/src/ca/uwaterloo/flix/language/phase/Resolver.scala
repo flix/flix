@@ -4031,7 +4031,7 @@ object Resolver {
     * in [[ca.uwaterloo.flix.language.phase.Redundancy]].
     */
   def freshVarSym(name: String, boundBy: BoundBy, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): Symbol.VarSym =
-    Symbol.freshVarSym(isWild = false, name + Flix.Delimiter + flix.genSym.freshId(), boundBy, loc)
+    Symbol.freshVarSym(name + Flix.Delimiter + flix.genSym.freshId(), boundBy, loc)
 
   /**
     * Companion object for [[SharedContext]]

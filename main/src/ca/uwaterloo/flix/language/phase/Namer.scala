@@ -1379,8 +1379,9 @@ object Namer {
           val p = pat1 match {
             case Some(p1) => visitPattern(p1)
             case None =>
-              // Introduce new symbols if there is no pattern
-              val sym = Symbol.freshVarSym(isWild(label.name), label.name, BoundBy.Pattern, label.loc)
+              // Introduce new symbols if there is no pattern.
+              // The label is not a wildcard: the Weeder gives a wildcard label a pattern.
+              val sym = Symbol.freshVarSym(label.name, BoundBy.Pattern, label.loc)
               NamedAst.Pattern.Var(sym, label.loc)
           }
           NamedAst.Pattern.Record.RecordLabelPattern(label, p, loc1)
