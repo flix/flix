@@ -592,28 +592,28 @@ mod Test.Type.Bool {
     ///
     /// Flix's type system can be used to prove laws of propositional calculus.
     ///
-    @Unused
+    @CompileTest
     def deMorgan01(x: B[a], y: B[b]): Bool = mkNot(mkAnd(x, y)) == mkOr(mkNot(x), mkNot(y))
 
-    @Unused
+    @CompileTest
     def deMorgan02(x: B[a], y: B[b]): Bool = mkNot(mkOr(x, y)) == mkAnd(mkNot(x), mkNot(y))
 
-    @Unused
+    @CompileTest
     def assoc01(x: B[a], y: B[b], z: B[c]): Bool = mkOr(x, mkOr(y, z)) == mkOr(mkOr(x, y), z)
 
-    @Unused
+    @CompileTest
     def assoc02(x: B[a], y: B[b], z: B[c]): Bool = mkAnd(x, mkAnd(y, z)) == mkAnd(mkAnd(x, y), z)
 
-    @Unused
+    @CompileTest
     def distr01(x: B[a], y: B[b], z: B[c]): Bool = mkAnd(x, mkOr(y, z)) == mkOr(mkAnd(x, y), mkAnd(x, z))
 
-    @Unused
+    @CompileTest
     def distr02(x: B[a], y: B[b], z: B[c]): Bool = mkOr(x, mkAnd(y, z)) == mkAnd(mkOr(x, y), mkOr(x, z))
 
-    @Unused
+    @CompileTest
     def tautologyAnd(x: B[a]): Bool = x == mkAnd(x, x)
 
-    @Unused
+    @CompileTest
     def tautologyOr(x: B[a]): Bool = x == mkOr(x, x)
 
     def assertEqual(_: B[a], _: B[a]): Bool = true
@@ -684,14 +684,14 @@ mod Test.Type.Bool {
     def isFourteen4(_: I4[true, true, true, false]): Bool = true
     def isFifteen4(_: I4[true, true, true, true]): Bool = true
 
-    @Unused
+    @CompileTest
     def bitwiseNot4(_: I4[a, b, c, d]): I4[not a, not b, not c, not d] = I4.I4
 
-    @Unused
+    @CompileTest
     def bitwiseOr4(_: I4[a1, b1, c1, d1], _: I4[a2, b2, c2, d2]):
       I4[a1 or a2, b1 or b2, c1 or c2, d1 or d2] = I4.I4
 
-    @Unused
+    @CompileTest
     def bitwiseAnd4(_: I4[a1, b1, c1, d1], _: I4[a2, b2, c2, d2]):
       I4[a1 and a2, b1 and b2, c1 and c2, d1 and d2] = I4.I4
     def inc4(_: I4[a, b, c, d]): I4[a xor (b and c and d), b xor (c and d), c xor d, not d] = I4.I4
