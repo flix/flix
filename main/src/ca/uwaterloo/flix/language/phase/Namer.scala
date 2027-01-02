@@ -1867,7 +1867,7 @@ object Namer {
       case Wildness.LabelledWild(_) => true
     }
     // We use the top scope since this function is only used for creating top-level stuff.
-    Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), isWild, ident.loc)(RegionScope.Top, flix)
+    Symbol.freshUnkindedTypeVarSym(isWild, VarText.SourceText(ident.name), ident.loc)(RegionScope.Top, flix)
   }
 
   /**

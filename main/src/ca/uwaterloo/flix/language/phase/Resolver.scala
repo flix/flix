@@ -2488,12 +2488,12 @@ object Resolver {
         }
         wildPolicy match {
           case WildPolicy.AllowWild =>
-            val sym = Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), isWild = true, ident.loc)
+            val sym = Symbol.freshUnkindedTypeVarSym(isWild = true, VarText.SourceText(ident.name), ident.loc)
             UnkindedType.Var(sym, loc)
           case WildPolicy.RecordWild(syms) =>
             // ALERT!
             // Here we mutate the RecordWild list because we are visiting a wildcard type!
-            val sym = Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), isWild = true, ident.loc)
+            val sym = Symbol.freshUnkindedTypeVarSym(isWild = true, VarText.SourceText(ident.name), ident.loc)
             syms.append(ident -> sym)
             UnkindedType.Var(sym, loc)
           case WildPolicy.ForbidWild =>
