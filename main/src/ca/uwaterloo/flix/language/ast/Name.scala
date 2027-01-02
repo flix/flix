@@ -85,22 +85,12 @@ object Name {
   }
 
   /**
-    * Returns true if the given string represents a wildcard name.
-    */
-  def isWild(name: String): Boolean = name.startsWith("_")
-
-  /**
     * Identifier.
     *
     * @param name the identifier string.
     * @param loc  the source location of the identifier.
     */
   case class Ident(name: String, loc: SourceLocation) {
-    /**
-      * Returns `true`if `this` identifier is a wildcard.
-      */
-    def isWild: Boolean = name.startsWith("_")
-
     /**
       * Returns `true` if `this` identifier is uppercase.
       */

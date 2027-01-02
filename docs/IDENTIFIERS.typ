@@ -102,7 +102,7 @@ token that can be written infix between its arguments. No character belongs to b
 
 #rulebox(1, [Letters])[A name starts with an ASCII letter or a lowercase Greek letter, and may
   continue with ASCII letters, lowercase Greek letters, digits, underscores (`_`), exclamation
-  marks (`!`), or dollar signs (`$`).]
+  marks (`!`), or dollar signs (`$`). A name may be prefixed with a single underscore (Rule 8).]
 
 In Flix, uppercase and lowercase names serve different roles:
 - *Uppercase* names are used for modules, types, tags, effects, and predicates.
@@ -227,6 +227,26 @@ def +++(xs: List[a], ys: List[a]): List[a] = List.append(xs, ys)
 def >>=(o: Option[a], f: a -> Option[b]): Option[b] = Option.flatMap(f, o)
 ```
 
+= Wildcards
+
+#rulebox(8, [Wildcards])[The underscore `_` on its own is the wildcard. A name prefixed with an
+  underscore, such as `_x`, is a wildcard with a label: it matches anything, binds nothing, and
+  cannot be used as an expression.]
+
+A wildcard can stand for a pattern, a formal parameter, a term in the body of a Datalog rule, a
+type, or a type parameter. The label says what is ignored, and a parameter written as a wildcard
+is not reported as unused:
+
+#grid(
+  columns: (1fr, 1fr),
+  ```flix
+  def const(x: a, _y: b): a = x
+  ```,
+  ```flix
+  case (x, _rest) => x
+  ```,
+)
+
 = Summary
 
 In Flix, you can tell how a name works just by looking at its characters—there are no `infix` or
@@ -240,7 +260,7 @@ precedence declarations. The table below summarizes the three kinds of identifie
   align: left,
   table.header([], [*Letter names*], [*Math symbols*], [*ASCII operators*]),
   [*Characters*],
-    [ASCII letters, lowercase Greek; then digits, `_`, `!`, `$`],
+    [Optional leading `_`; ASCII letters, lowercase Greek; then digits, `_`, `!`, `$`],
     [Unicode math operators and arrows, except `→`, `⇒`, `←`],
     [`+ - * < > = ! & | ^ $`],
   [*Tokenization*],

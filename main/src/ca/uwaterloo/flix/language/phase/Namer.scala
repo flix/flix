@@ -566,7 +566,7 @@ object Namer {
         case DesugaredAst.Predicate.Body.Atom(_, _, _, _, terms, _) => terms.flatMap(freeVars)
         case DesugaredAst.Predicate.Body.Functional(idents1, _, _) => idents1
         case DesugaredAst.Predicate.Body.Guard(_, _) => Nil
-      }.distinct.filterNot(_.isWild)
+      }.distinct.filterNot(ident => isWild(ident.name))
 
       // Check that a wildcard with a label occurs at most once in the body.
       val labels = bs.flatMap {
