@@ -1940,6 +1940,8 @@ object Parser2 {
 
       /** Precedence for operators, a higher number binds tighter. */
       private def precedence: Int = this match {
+        // `discard` takes the whole expression to its right, like `throw` and `spawn`.
+        case UnaryOp.Discard => 0
         case BinaryOp.Or => 1
         case BinaryOp.And => 2
         case BinaryOp.EqualEqual | BinaryOp.AngledEqual | BinaryOp.BangEqual => 3
@@ -1949,12 +1951,11 @@ object Parser2 {
         case BinaryOp.Plus | BinaryOp.Minus => 7
         case BinaryOp.Star | BinaryOp.Slash => 8
         case BinaryOp.AngledPlus => 9
-        case UnaryOp.Discard => 10
         // A backticked name, an ASCII operator, and a math symbol have the same precedence.
-        case BinaryOp.UserOp => 11
-        case UnaryOp.Lazy | UnaryOp.Force => 12
-        case UnaryOp.Plus | UnaryOp.Minus => 13
-        case UnaryOp.Not => 14
+        case BinaryOp.UserOp => 10
+        case UnaryOp.Lazy | UnaryOp.Force => 11
+        case UnaryOp.Plus | UnaryOp.Minus => 12
+        case UnaryOp.Not => 13
       }
 
       /**
