@@ -118,6 +118,7 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
       case TokenKind.KeywordQuery => "'query'"
       case TokenKind.KeywordRedef => "'redef'"
       case TokenKind.KeywordRegion => "'region'"
+      case TokenKind.KeywordReserved(word) => s"'$word'"
       case TokenKind.KeywordRestrictable => "'restrictable'"
       case TokenKind.KeywordRun => "'run'"
       case TokenKind.KeywordRvadd => "'rvadd'"
@@ -787,6 +788,9 @@ object TokenKind {
   case object KeywordRedef extends TokenKind(Flags.Keyword)
 
   case object KeywordRegion extends TokenKind(Flags.Keyword)
+
+  /** A word that is reserved for future use, e.g. `Dat`. It is a keyword that no syntax uses yet. */
+  case class KeywordReserved(word: String) extends TokenKind(Flags.Keyword)
 
   case object KeywordRestrictable extends TokenKind(Flags.Keyword)
 
