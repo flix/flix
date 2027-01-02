@@ -3532,8 +3532,8 @@ object Weeder2 {
         val errorLocations = mutable.ArrayBuffer.empty[SourceLocation]
 
         def replace(tpe0: Type): Type = tpe0 match {
-          case Type.Var(ident, loc) => Type.Var(ident, loc)
           case Type.Wild(label, loc) => Type.Wild(label, loc)
+          case Type.Var(ident, loc) => Type.Var(ident, loc)
           case Type.Apply(t1, t2, loc) => Type.Apply(replace(t1), replace(t2), loc)
           case t =>
             errorLocations += t.loc

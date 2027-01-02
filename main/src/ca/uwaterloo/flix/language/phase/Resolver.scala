@@ -2480,16 +2480,6 @@ object Resolver {
   private def semiResolveType(tpe0: NamedAst.Type, kindOpt: Option[Kind], wildPolicy: WildPolicy, scp0: LocalScope, ns0: Name.NName, root: NamedAst.Root)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): UnkindedType = {
     implicit val implicitRoot: NamedAst.Root = root
     def visit(tpe0: NamedAst.Type): UnkindedType = tpe0 match {
-      case NamedAst.Type.Var(ident, loc) =>
-        lookupLowerType(ident, scp0) match {
-          case Result.Ok(LowerType.Var(sym)) => UnkindedType.Var(sym, loc)
-          case Result.Ok(LowerType.Region(sym)) => UnkindedType.Cst(TypeConstructor.Region(sym), loc)
-          case Result.Err(error) =>
-            // Note: We assume the default type variable has kind Star.
-            sctx.errors.add(error)
-            UnkindedType.Error(loc)
-        }
-
       case NamedAst.Type.Wild(label, loc) =>
         // The type variable of a wildcard without a label is named `_`.
         val ident = label match {
@@ -2508,6 +2498,16 @@ object Resolver {
             UnkindedType.Var(sym, loc)
           case WildPolicy.ForbidWild =>
             val error = ResolutionError.IllegalWildType(ident, ident.loc)
+            sctx.errors.add(error)
+            UnkindedType.Error(loc)
+        }
+
+      case NamedAst.Type.Var(ident, loc) =>
+        lookupLowerType(ident, scp0) match {
+          case Result.Ok(LowerType.Var(sym)) => UnkindedType.Var(sym, loc)
+          case Result.Ok(LowerType.Region(sym)) => UnkindedType.Cst(TypeConstructor.Region(sym), loc)
+          case Result.Err(error) =>
+            // Note: We assume the default type variable has kind Star.
             sctx.errors.add(error)
             UnkindedType.Error(loc)
         }

@@ -1469,6 +1469,9 @@ object Namer {
     case DesugaredAst.Type.Unit(loc) =>
       NamedAst.Type.Unit(loc)
 
+    case DesugaredAst.Type.Wild(label, loc) =>
+      NamedAst.Type.Wild(label, loc)
+
     case DesugaredAst.Type.Var(ident, loc) =>
       //
       // Check for [[NameError.SuspiciousTypeVarName]].
@@ -1478,9 +1481,6 @@ object Namer {
         sctx.errors.add(NameError.SuspiciousTypeVarName(ident.name, loc))
       }
       NamedAst.Type.Var(ident, loc)
-
-    case DesugaredAst.Type.Wild(label, loc) =>
-      NamedAst.Type.Wild(label, loc)
 
     case DesugaredAst.Type.Ambiguous(qname, loc) =>
       NamedAst.Type.Ambiguous(qname, loc)
@@ -1663,8 +1663,8 @@ object Namer {
     * Does not include wildcard variables.
     */
   private def freeTypeVars(tpe0: DesugaredAst.Type): List[Name.Ident] = tpe0 match {
-    case DesugaredAst.Type.Var(ident, _) => ident :: Nil
     case DesugaredAst.Type.Wild(_, _) => Nil
+    case DesugaredAst.Type.Var(ident, _) => ident :: Nil
     case DesugaredAst.Type.Ambiguous(_, _) => Nil
     case DesugaredAst.Type.Unit(_) => Nil
     case DesugaredAst.Type.Tuple(elms, _) => elms.toList.flatMap(freeTypeVars)
