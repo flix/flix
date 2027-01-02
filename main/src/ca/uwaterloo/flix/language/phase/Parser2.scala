@@ -884,14 +884,6 @@ object Parser2 {
   private val NAME_FIELD: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
 
-  /**
-    * The kinds that start a label or a field.
-    *
-    * A name with a leading underscore is not a label, but it is recognised as the start of one,
-    * so that the label is parsed and [[nameUnqualified]] reports the name.
-    */
-  private val NAME_FIELD_FIRST: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUnderscore)
-
   /** The kinds of names of Java fields and methods. Such a name may start with an underscore. */
   private val NAME_JAVA_MEMBER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUnderscore)
   private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase)
@@ -1455,7 +1447,7 @@ object Parser2 {
         zeroOrMore(
           namedTokenSet = NamedTokenSet.FromKinds(NAME_FIELD),
           getItem = structField,
-          checkForItem = token => NAME_FIELD_FIRST.contains(token) || token.isModifier,
+          checkForItem = token => NAME_FIELD.contains(token) || token.isModifier,
           breakWhen = _.isRecoverInExpr,
           delimiterL = TokenKind.CurlyL,
           delimiterR = TokenKind.CurlyR
@@ -1774,13 +1766,13 @@ object Parser2 {
               lhs = close(mark, TreeKind.Expr.GetField)
             }
             lhs = close(openBefore(lhs), TreeKind.Expr.Expr)
-          case TokenKind.Hash if NAME_FIELD_FIRST.contains(nth(1)) => // Record lookup.
+          case TokenKind.Hash if nth(1) == TokenKind.NameLowercase => // Record lookup.
             val mark = openBefore(lhs)
             eat(TokenKind.Hash)
             nameUnqualified(NAME_FIELD)
             lhs = close(mark, TreeKind.Expr.RecordSelect)
             lhs = close(openBefore(lhs), TreeKind.Expr.Expr)
-          case TokenKind.ArrowThinRTight if NAME_FIELD_FIRST.contains(nth(1)) => // Struct get or put.
+          case TokenKind.ArrowThinRTight if nth(1) == TokenKind.NameLowercase => // Struct get or put.
             val mark = openBefore(lhs)
             eat(TokenKind.ArrowThinRTight)
             nameUnqualified(NAME_FIELD)
@@ -1858,11 +1850,8 @@ object Parser2 {
       (nth(1), nth(2)) match {
         case (TokenKind.CurlyR, _)
              | (TokenKind.NameLowercase, TokenKind.Equal)
-             | (TokenKind.NameUnderscore, TokenKind.Equal)
              | (TokenKind.Plus, TokenKind.NameLowercase)
-             | (TokenKind.Plus, TokenKind.NameUnderscore)
-             | (TokenKind.Minus, TokenKind.NameLowercase)
-             | (TokenKind.Minus, TokenKind.NameUnderscore) =>
+             | (TokenKind.Minus, TokenKind.NameLowercase) =>
           // Either `{ +y = expr | expr }` or `{ x = expr }`.
           // Both are parsed the same and the difference is handled in Weeder.
           false
@@ -2738,11 +2727,6 @@ object Parser2 {
           expect(TokenKind.Equal)
           expression()
           close(mark, TreeKind.Expr.RecordOpUpdate)
-        case TokenKind.NameUnderscore =>
-          nameUnqualified(NAME_FIELD)
-          expect(TokenKind.Equal)
-          expression()
-          close(mark, TreeKind.Expr.RecordOpUpdate)
         case at =>
           val error = UnexpectedToken(expected = NamedTokenSet.FromKinds(Set(TokenKind.Plus, TokenKind.Minus, TokenKind.NameLowercase)), actual = Some(at), sctx, loc = currentSourceLocation())
           advanceWithError(error, Some(mark))
@@ -3078,7 +3062,7 @@ object Parser2 {
         } else {
           zeroOrMore(
             namedTokenSet = NamedTokenSet.FromKinds(NAME_FIELD),
-            checkForItem = NAME_FIELD_FIRST.contains,
+            checkForItem = NAME_FIELD.contains,
             getItem = structFieldInit,
             breakWhen = _.isRecoverInExpr,
             separation = Separation.Required(TokenKind.Comma),
@@ -3605,7 +3589,7 @@ object Parser2 {
       zeroOrMore(
         namedTokenSet = NamedTokenSet.FromKinds(NAME_FIELD),
         getItem = recordField,
-        checkForItem = NAME_FIELD_FIRST.contains,
+        checkForItem = NAME_FIELD.contains,
         delimiterL = TokenKind.CurlyL,
         delimiterR = TokenKind.CurlyR,
         optionallyWith = Some((TokenKind.Bar, () => pattern())),
@@ -3897,7 +3881,7 @@ object Parser2 {
       // The prefix is always `( name '='" or "'|'`.
       val next = nth(1)
       val nextnext = nth(2)
-      val isRecordRow = next == TokenKind.Bar || NAME_FIELD_FIRST.contains(next) && nextnext == TokenKind.Equal || next == TokenKind.ParenR
+      val isRecordRow = next == TokenKind.Bar || next == TokenKind.NameLowercase && nextnext == TokenKind.Equal || next == TokenKind.ParenR
       if (isRecordRow) {
         recordRow()
       } else {
@@ -3912,7 +3896,7 @@ object Parser2 {
       zeroOrMore(
         namedTokenSet = NamedTokenSet.FromKinds(NAME_FIELD),
         getItem = recordField,
-        checkForItem = NAME_FIELD_FIRST.contains,
+        checkForItem = NAME_FIELD.contains,
         breakWhen = _.isRecoverInType,
         optionallyWith = Some((TokenKind.Bar, () => ttype())),
       )
@@ -3959,7 +3943,7 @@ object Parser2 {
           zeroOrMore(
             namedTokenSet = NamedTokenSet.FromKinds(NAME_FIELD),
             getItem = recordField,
-            checkForItem = NAME_FIELD_FIRST.contains,
+            checkForItem = NAME_FIELD.contains,
             breakWhen = _.isRecoverInType,
             delimiterL = TokenKind.CurlyL,
             delimiterR = TokenKind.CurlyR,

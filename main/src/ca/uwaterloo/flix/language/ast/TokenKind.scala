@@ -481,7 +481,6 @@ sealed abstract class TokenKind(private val flags: Int = 0) {
   def isFirstInRecordOp: Boolean = this match {
     case TokenKind.Minus => true
     case TokenKind.NameLowercase => true
-    case TokenKind.NameUnderscore => true
     case TokenKind.Plus => true
     case _ => false
   }
