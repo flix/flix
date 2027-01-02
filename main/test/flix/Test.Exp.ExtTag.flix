@@ -107,37 +107,50 @@ mod Test.Exp.ExtTag {
     /// Flix should support extensible variants with OPEN rows.
     ///////////////////////////////////////////////////////////////////////////
 
-    // NOTE: The following functions are polymorphic and hence cannot be marked with @CompileTest.
+    @Unused
+    def testExtTagOpenUnit01(): #| A(Unit) | r |# = xvar A(())
 
-    def _testExtTagUnit01(): #| A(Unit) | r |# = xvar A(())
+    @Unused
+    def testExtTagOpenBool01(): #| A(Bool) | r |# = xvar A(true)
 
-    def _testExtTagBool01(): #| A(Bool) | r |# = xvar A(true)
+    @Unused
+    def testExtTagOpenChar01(): #| A(Char) | r |# = xvar A('a')
 
-    def _testExtTagChar01(): #| A(Char) | r |# = xvar A('a')
+    @Unused
+    def testExtTagOpenInt8_01(): #| A(Int8) | r |# = xvar A(0i8)
 
-    def _testExtTagInt8_01(): #| A(Int8) | r |# = xvar A(0i8)
+    @Unused
+    def testExtTagOpenInt16_01(): #| A(Int16) | r |# = xvar A(0i16)
 
-    def _testExtTagInt16_01(): #| A(Int16) | r |# = xvar A(0i16)
+    @Unused
+    def testExtTagOpenInt32_01(): #| A(Int32) | r |# = xvar A(0i32)
 
-    def _testExtTagInt32_01(): #| A(Int32) | r |# = xvar A(0i32)
+    @Unused
+    def testExtTagOpenInt64_01(): #| A(Int64) | r |# = xvar A(0i64)
 
-    def _testExtTagInt64_01(): #| A(Int64) | r |# = xvar A(0i64)
+    @Unused
+    def testExtTagOpenFloat32_01(): #| A(Float32) | r |# = xvar A(0.0f32)
 
-    def _testExtTagFloat32_01(): #| A(Float32) | r |# = xvar A(0.0f32)
+    @Unused
+    def testExtTagOpenFloat64_01(): #| A(Float64) | r |# = xvar A(0.0f64)
 
-    def _testExtTagFloat64_01(): #| A(Float64) | r |# = xvar A(0.0f64)
+    @Unused
+    def testExtTagOpenString01(): #| A(String) | r |# = xvar A("")
 
-    def _testExtTagString01(): #| A(String) | r |# = xvar A("")
+    @Unused
+    def testExtTagOpenPair01(): #| A((Int32, String)) | r |# = xvar A((42i32, "test"))
 
-    def _testExtTagPair01(): #| A((Int32, String)) | r |# = xvar A((42i32, "test"))
+    @Unused
+    def testExtTagOpenPair02(): #| B((Bool, Char)) | r |# = xvar B((true, 'x'))
 
-    def _testExtTagPair02(): #| B((Bool, Char)) | r |# = xvar B((true, 'x'))
+    @Unused
+    def testExtTagOpenPair03(): #| C((Float64, Int8)) | r |# = xvar C((3.14f64, 127i8))
 
-    def _testExtTagPair03(): #| C((Float64, Int8)) | r |# = xvar C((3.14f64, 127i8))
+    @Unused
+    def testExtTagOpenPair04(): #| D((String, Bool)) | r |# = xvar D(("hello", false))
 
-    def _testExtTagPair04(): #| D((String, Bool)) | r |# = xvar D(("hello", false))
-
-    def _testExtTagPair05(): #| E((Int16, Float32)) | r |# = xvar E((1000i16, 2.5f32))
+    @Unused
+    def testExtTagOpenPair05(): #| E((Int16, Float32)) | r |# = xvar E((1000i16, 2.5f32))
 
     ///////////////////////////////////////////////////////////////////////////
     /// Flix should support extensible variants with multiple arities.
