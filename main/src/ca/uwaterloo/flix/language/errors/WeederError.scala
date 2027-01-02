@@ -1222,7 +1222,8 @@ object WeederError {
          |
          |${underline("Explanation:")} A math symbol or a backticked name has no precedence relative to a
          |different user-defined operator, and a math symbol has none relative to '+', '-',
-         |'*' and '/'. Use parentheses to group the operands:
+         |'*' and '/'. No user-defined operator has one relative to a '+', '-', '*' or '/'
+         |on its left. Use parentheses to group the operands:
          |
          |    (x $op1 y) $op2 z
          |    x $op1 (y $op2 z)

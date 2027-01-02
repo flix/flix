@@ -1381,17 +1381,18 @@ object Weeder2 {
         outer <- tryPickOperator(op).toList
         exp <- exprs
         inner <- tryPickBinaryOperator(exp)
-        if isMixed(outer, inner)
       } {
-        // We report the two operators in source order.
+        // We compare and report the two operators in source order.
         val (op1, op2) = if (inner.index < outer.index) (inner, outer) else (outer, inner)
-        val error = MixedOperators(op1.text, op2.text, op1.loc, op2.loc)
-        sctx.errors.add(error)
+        if (isMixed(op1, op2)) {
+          val error = MixedOperators(op1.text, op2.text, op1.loc, op2.loc)
+          sctx.errors.add(error)
+        }
       }
     }
 
     /**
-      * Returns `true` if the operators `op1` and `op2` must not be mixed without parentheses.
+      * Returns `true` if the operator `op1` must not be followed by the operator `op2` without parentheses.
       *
       * Every user-defined operator is on one precedence level that binds tighter than `*` and associates to
       * the left, whatever its name suggests (e.g. `⊗` over `⊕`). Hence we require parentheses when:
@@ -1399,17 +1400,20 @@ object Weeder2 {
       *   - a math symbol or a letter name meets a different user-defined operator. It can only be chained
       *     with itself. Backticks make no difference, but a module path makes a different name.
       *   - a math symbol meets one of `+`, `-`, `*` and `/`.
+      *   - a user-defined operator follows one of `+`, `-`, `*` and `/`. For example, `x * y |> f` is
+      *     `x * (y |> f)`, which is not grouped from left to right.
       *
-      * Two ASCII operators can be mixed, e.g. `f <$> x <*> y`.
+      * Two ASCII operators can be mixed, e.g. `f <$> x <*> y`. An ASCII operator or a letter name can be
+      * followed by one of `+`, `-`, `*` and `/`, e.g. `x |> f + y` is `(x |> f) + y`.
       */
     private def isMixed(op1: BinaryOperator, op2: BinaryOperator): Boolean = {
       if (isUserDefinedOperator(op1.kind) && isUserDefinedOperator(op2.kind)) {
         val isAscii = op1.kind == TokenKind.AsciiOperator && op2.kind == TokenKind.AsciiOperator
         !isAscii && op1.name != op2.name
-      } else if (op1.kind == TokenKind.MathSymbol) {
-        isArithmeticOperator(op2.kind)
-      } else if (op2.kind == TokenKind.MathSymbol) {
-        isArithmeticOperator(op1.kind)
+      } else if (isArithmeticOperator(op1.kind)) {
+        isUserDefinedOperator(op2.kind)
+      } else if (isArithmeticOperator(op2.kind)) {
+        op1.kind == TokenKind.MathSymbol
       } else {
         false
       }

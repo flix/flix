@@ -35,6 +35,11 @@ mod Test.Exp.Infix {
     def testInfix08(): Unit \ Assert =
         assertEq(expected = (1 - 2) - 3, 1 `|-|` 2 |-| 3)
 
+    // A backticked name can be followed by an arithmetic operator.
+    @Test
+    def testInfix09(): Unit \ Assert =
+        assertEq(expected = (1 - 2) + 3, 1 `sub` 2 + 3)
+
     def add(x: Int32, y: Int32): Int32 = x + y
     def sub(x: Int32, y: Int32): Int32 = x - y
     def |-|(x: Int32, y: Int32): Int32 = x - y
