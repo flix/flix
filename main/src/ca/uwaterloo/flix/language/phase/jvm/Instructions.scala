@@ -675,10 +675,6 @@ object Instructions {
     mv.visitLineNumber(loc.startLine, label)
   }
 
-  /** Emits no bytecode. */
-  def nop(): Unit =
-    ()
-
   /** Emits a constructor body that only invokes `superClass`. */
   def nullarySuperConstructor(superClass: ConstructorMethod)(implicit mv: MethodVisitor): Unit = {
     thisLoad()
