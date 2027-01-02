@@ -10,7 +10,7 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.TypedAst.*
 import ca.uwaterloo.flix.language.ast.TypedAst.Predicate.{Body, Head}
 import ca.uwaterloo.flix.language.ast.ops.TypedAstOps
-import ca.uwaterloo.flix.language.ast.shared.SymUse.{CaseSymUse, DefSymUse, LocalDefSymUse, SigSymUse}
+import ca.uwaterloo.flix.language.ast.shared.SymUse.{CaseSymUse, DefSymUse, LocalDefSymUse}
 import ca.uwaterloo.flix.language.ast.shared.{Annotation, Annotations, CheckedCastType, TraitConstraint, Wildness}
 import ca.uwaterloo.flix.language.ast.{Name, SourceLocation, Symbol, Type, TypeConstructor}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
@@ -336,7 +336,7 @@ object Redundancy {
     val usedExp = sig.exp match {
       case None => Used.empty
       case Some(exp) =>
-        visitExp(exp, Env.empty ++ sig.spec.fparams.map(_.bnd.sym), RecursionContext.ofSig(sig.sym))
+        visitExp(exp, Env.empty ++ sig.spec.fparams.map(_.bnd.sym), RecursionContext.empty)
     }
 
     // Check for unused parameters and remove all variable symbols.
@@ -364,7 +364,7 @@ object Redundancy {
 
     // Compute the used symbols inside the val. A val has no formal or type parameters, so there is
     // nothing to seed the environment with, and nothing to report as an unused parameter.
-    val usedExp = visitExp(vl.exp, Env.empty, RecursionContext.ofVal)
+    val usedExp = visitExp(vl.exp, Env.empty, RecursionContext.empty)
 
     // Remove all variable symbols.
     val usedAll = usedExp.copy(varSyms = Set.empty)
@@ -792,11 +792,7 @@ object Redundancy {
       sctx.effSyms.put(opUse.sym.eff, ())
       visitExps(exps, env0, rc)
 
-    case Expr.ApplySig(SigSymUse(sym, _), exps, _, _, _, _, _, _, _) =>
-      // Recursive calls do not count as uses.
-      if (!rc.sig.contains(sym)) {
-        sctx.sigSyms.put(sym, ())
-      }
+    case Expr.ApplySig(_, exps, _, _, _, _, _, _, _) =>
       visitExps(exps, env0, rc)
   }
 
@@ -862,12 +858,10 @@ object Redundancy {
       sctx.structSyms.put(sym, ())
       visitExps(fields.map { case (_, v) => v }, env0, rc) ++ region.map(visitExp(_, env0, rc)).getOrElse(Used.empty)
 
-    case Expr.StructGet(e, field, _, _, _) =>
-      sctx.structFieldSyms.put(field.sym, ())
+    case Expr.StructGet(e, _, _, _, _) =>
       visitExp(e, env0, rc)
 
-    case Expr.StructPut(e1, field, e2, _, _, _) =>
-      sctx.structFieldSyms.put(field.sym, ())
+    case Expr.StructPut(e1, _, e2, _, _, _) =>
       visitExp(e1, env0, rc) ++ visitExp(e2, env0, rc)
 
     case Expr.VectorLit(exps, _, _, _) =>
@@ -1467,8 +1461,6 @@ object Redundancy {
       new ConcurrentHashMap(),
       new ConcurrentHashMap(),
       new ConcurrentHashMap(),
-      new ConcurrentHashMap(),
-      new ConcurrentHashMap(),
       new ConcurrentHashMap())
   }
 
@@ -1477,17 +1469,14 @@ object Redundancy {
     *
     * @param defSyms  the def symbols used anywhere in the program.
     * @param valSyms  the val symbols used anywhere in the program.
-    * @param sigSyms  the sig symbols used anywhere in the program.
     * @param effSyms  the eff symbols used anywhere in the program.
     * @param enumSyms the enum symbols used anywhere in the program.
     * @param caseSyms the case symbols used anywhere in the program.
     */
   private case class SharedContext(defSyms: ConcurrentHashMap[Symbol.DefnSym, Unit],
                                    valSyms: ConcurrentHashMap[Symbol.ValSym, Unit],
-                                   sigSyms: ConcurrentHashMap[Symbol.SigSym, Unit],
                                    effSyms: ConcurrentHashMap[Symbol.EffSym, Unit],
                                    structSyms: ConcurrentHashMap[Symbol.StructSym, Unit],
-                                   structFieldSyms: ConcurrentHashMap[Symbol.StructFieldSym, Unit],
                                    enumSyms: ConcurrentHashMap[Symbol.EnumSym, Unit],
                                    caseSyms: ConcurrentHashMap[Symbol.CaseSym, Unit])
 
@@ -1498,25 +1487,21 @@ object Redundancy {
     /**
       * Initializes a context under the given definition.
       */
-    def ofDef(defn: Symbol.DefnSym): RecursionContext = RecursionContext(defn = Some(defn), sig = None, vars = Set.empty)
+    def ofDef(defn: Symbol.DefnSym): RecursionContext = RecursionContext(defn = Some(defn), vars = Set.empty)
 
     /**
-      * Initializes a context under the given signature.
+      * Represents the empty context: there is no enclosing symbol whose uses must be discounted.
+      *
+      * It is the context of a val, which cannot be recursive, and of a signature, whose uses are not tracked.
       */
-    def ofSig(sig: Symbol.SigSym): RecursionContext = RecursionContext(defn = None, sig = Some(sig), vars = Set.empty)
-
-    /**
-      * Initializes a context under a val. A val cannot be recursive, so there is no enclosing
-      * symbol whose uses must be discounted.
-      */
-    def ofVal: RecursionContext = RecursionContext(defn = None, sig = None, vars = Set.empty)
+    val empty: RecursionContext = RecursionContext(defn = None, vars = Set.empty)
   }
 
   /**
-    * Tracks the context of the explored expression, recalling the definition, signature,
+    * Tracks the context of the explored expression, recalling the definition
     * or recursive variable under which it is defined.
     */
-  private case class RecursionContext(defn: Option[Symbol.DefnSym], sig: Option[Symbol.SigSym], vars: Set[Symbol.VarSym]) {
+  private case class RecursionContext(defn: Option[Symbol.DefnSym], vars: Set[Symbol.VarSym]) {
     /**
       * Adds the given variable to the context.
       */
