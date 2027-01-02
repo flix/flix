@@ -925,32 +925,32 @@ mod TestChain {
     /////////////////////////////////////////////////////////////////////////////
 
     @Test
-    def foldLeft01(): Unit \ Assert = assertEq(expected = 100, Chain.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, Chain.empty()))
+    def foldLeft01(): Unit \ Assert = assertEq(expected = 100, Chain.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, Chain.empty()))
 
     @Test
-    def foldLeft02(): Unit \ Assert = assertEq(expected = 198, Chain.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, Chain.singleton(1)))
+    def foldLeft02(): Unit \ Assert = assertEq(expected = 198, Chain.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, Chain.singleton(1)))
 
     @Test
-    def foldLeft03(): Unit \ Assert = assertEq(expected = 196, Chain.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, List.toChain(1 :: 2 :: Nil)))
+    def foldLeft03(): Unit \ Assert = assertEq(expected = 196, Chain.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, List.toChain(1 :: 2 :: Nil)))
 
     @Test
-    def foldLeft04(): Unit \ Assert = assertEq(expected = 386, Chain.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, List.toChain(1 :: 2 :: 3 :: Nil)))
+    def foldLeft04(): Unit \ Assert = assertEq(expected = 386, Chain.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, List.toChain(1 :: 2 :: 3 :: Nil)))
 
     /////////////////////////////////////////////////////////////////////////////
     // foldRight                                                               //
     /////////////////////////////////////////////////////////////////////////////
 
     @Test
-    def foldRight01(): Unit \ Assert = assertEq(expected = 100, Chain.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, Chain.empty()))
+    def foldRight01(): Unit \ Assert = assertEq(expected = 100, Chain.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, Chain.empty()))
 
     @Test
-    def foldRight02(): Unit \ Assert = assertEq(expected = 198, Chain.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, Chain.singleton(1)))
+    def foldRight02(): Unit \ Assert = assertEq(expected = 198, Chain.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, Chain.singleton(1)))
 
     @Test
-    def foldRight03(): Unit \ Assert = assertEq(expected = 194, Chain.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, List.toChain(1 :: 2 :: Nil)))
+    def foldRight03(): Unit \ Assert = assertEq(expected = 194, Chain.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, List.toChain(1 :: 2 :: Nil)))
 
     @Test
-    def foldRight04(): Unit \ Assert = assertEq(expected = 382, Chain.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, List.toChain(1 :: 2 :: 3 :: Nil)))
+    def foldRight04(): Unit \ Assert = assertEq(expected = 382, Chain.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, List.toChain(1 :: 2 :: 3 :: Nil)))
 
     /////////////////////////////////////////////////////////////////////////////
     // foldMap                                                                 //

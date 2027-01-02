@@ -227,14 +227,14 @@ mod TestMutSet {
 
     @Test
     def foldRight01(): Unit \ Assert = region rc {
-        assertEq(expected = 100, MutSet.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, MutSet.empty(rc)))
+        assertEq(expected = 100, MutSet.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, MutSet.empty(rc)))
     }
 
     @Test
     def foldRight02(): Unit \ Assert = region rc {
         let s = MutSet.empty(rc);
         MutSet.add(1, s);
-        assertEq(expected = 198, MutSet.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, s))
+        assertEq(expected = 198, MutSet.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, s))
     }
 
     @Test
@@ -242,7 +242,7 @@ mod TestMutSet {
         let s = MutSet.empty(rc);
         MutSet.add(2, s);
         MutSet.add(1, s);
-        assertEq(expected = 194, MutSet.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, s))
+        assertEq(expected = 194, MutSet.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, s))
     }
 
     @Test
@@ -251,7 +251,7 @@ mod TestMutSet {
         MutSet.add(3, s);
         MutSet.add(2, s);
         MutSet.add(1, s);
-        assertEq(expected = 382, MutSet.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, s))
+        assertEq(expected = 382, MutSet.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, s))
     }
 
     /////////////////////////////////////////////////////////////////////////////

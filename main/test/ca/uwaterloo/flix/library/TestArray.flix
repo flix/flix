@@ -2381,22 +2381,22 @@ mod TestArray {
 
     @Test
     def foldLeft01(): Unit \ Assert = region rc {
-        assertEq(expected = 100, Array.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Array#{} @ rc))
+        assertEq(expected = 100, Array.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Array#{} @ rc))
     }
 
     @Test
     def foldLeft02(): Unit \ Assert = region rc {
-        assertEq(expected = 198, Array.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Array#{1} @ rc))
+        assertEq(expected = 198, Array.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Array#{1} @ rc))
     }
 
     @Test
     def foldLeft03(): Unit \ Assert = region rc {
-        assertEq(expected = 196, Array.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Array#{1,2} @ rc))
+        assertEq(expected = 196, Array.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Array#{1,2} @ rc))
     }
 
     @Test
     def foldLeft04(): Unit \ Assert = region rc {
-        assertEq(expected = 386, Array.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Array#{1,2,3} @ rc))
+        assertEq(expected = 386, Array.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Array#{1,2,3} @ rc))
     }
 
     /////////////////////////////////////////////////////////////////////////////
@@ -2405,22 +2405,22 @@ mod TestArray {
 
     @Test
     def foldRight01(): Unit \ Assert = region rc {
-        assertEq(expected = 100, Array.foldRight((e, i) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Array#{} @ rc))
+        assertEq(expected = 100, Array.foldRight((e, i) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Array#{} @ rc))
     }
 
     @Test
     def foldRight02(): Unit \ Assert = region rc {
-        assertEq(expected = 198, Array.foldRight((e, i) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Array#{1} @ rc))
+        assertEq(expected = 198, Array.foldRight((e, i) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Array#{1} @ rc))
     }
 
     @Test
     def foldRight03(): Unit \ Assert = region rc {
-        assertEq(expected = 194, Array.foldRight((e, i) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Array#{1,2} @ rc))
+        assertEq(expected = 194, Array.foldRight((e, i) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Array#{1,2} @ rc))
     }
 
     @Test
     def foldRight04(): Unit \ Assert = region rc {
-        assertEq(expected = 382, Array.foldRight((e, i) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, Array#{1,2,3} @ rc))
+        assertEq(expected = 382, Array.foldRight((e, i) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, Array#{1,2,3} @ rc))
     }
 
     /////////////////////////////////////////////////////////////////////////////

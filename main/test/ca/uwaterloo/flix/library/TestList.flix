@@ -1140,43 +1140,43 @@ mod TestList {
     // foldLeft                                                                //
     /////////////////////////////////////////////////////////////////////////////
     @Test
-    def foldLeft01(): Unit \ Assert = assertEq(expected = 100, List.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, Nil))
+    def foldLeft01(): Unit \ Assert = assertEq(expected = 100, List.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, Nil))
 
     @Test
-    def foldLeft02(): Unit \ Assert = assertEq(expected = 198, List.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, 1 :: Nil))
+    def foldLeft02(): Unit \ Assert = assertEq(expected = 198, List.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, 1 :: Nil))
 
     @Test
-    def foldLeft03(): Unit \ Assert = assertEq(expected = 196, List.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, 1 :: 2 :: Nil))
+    def foldLeft03(): Unit \ Assert = assertEq(expected = 196, List.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, 1 :: 2 :: Nil))
 
     @Test
-    def foldLeft04(): Unit \ Assert = assertEq(expected = 386, List.foldLeft((i, e) -> (i - e)*(e `Int32.remainder` 2 + 1), 100, 1 :: 2 :: 3 :: Nil))
+    def foldLeft04(): Unit \ Assert = assertEq(expected = 386, List.foldLeft((i, e) -> (i - e)*((e `Int32.remainder` 2) + 1), 100, 1 :: 2 :: 3 :: Nil))
 
     /////////////////////////////////////////////////////////////////////////////
     // foldRight                                                               //
     /////////////////////////////////////////////////////////////////////////////
     @Test
-    def foldRight01(): Unit \ Assert = assertEq(expected = 100, List.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, Nil))
+    def foldRight01(): Unit \ Assert = assertEq(expected = 100, List.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, Nil))
 
     @Test
-    def foldRight02(): Unit \ Assert = assertEq(expected = 198, List.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, 1 :: Nil))
+    def foldRight02(): Unit \ Assert = assertEq(expected = 198, List.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, 1 :: Nil))
 
     @Test
-    def foldRight03(): Unit \ Assert = assertEq(expected = 194, List.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, 1 :: 2 :: Nil))
+    def foldRight03(): Unit \ Assert = assertEq(expected = 194, List.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, 1 :: 2 :: Nil))
 
     @Test
-    def foldRight04(): Unit \ Assert = assertEq(expected = 382, List.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, 1 :: 2 :: 3 :: Nil))
+    def foldRight04(): Unit \ Assert = assertEq(expected = 382, List.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, 1 :: 2 :: 3 :: Nil))
 
     @Test
-    def foldRight05(): Unit \ Assert = assertEq(expected = 100, List.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, Nil))
+    def foldRight05(): Unit \ Assert = assertEq(expected = 100, List.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, Nil))
 
     @Test
-    def foldRight06(): Unit \ Assert = assertEq(expected = 198, List.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, 1 :: Nil))
+    def foldRight06(): Unit \ Assert = assertEq(expected = 198, List.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, 1 :: Nil))
 
     @Test
-    def foldRight07(): Unit \ Assert = assertEq(expected = 194, List.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, 1 :: 2 :: Nil))
+    def foldRight07(): Unit \ Assert = assertEq(expected = 194, List.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, 1 :: 2 :: Nil))
 
     @Test
-    def foldRight08(): Unit \ Assert = assertEq(expected = 382, List.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, 1 :: 2 :: 3 :: Nil))
+    def foldRight08(): Unit \ Assert = assertEq(expected = 382, List.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, 1 :: 2 :: 3 :: Nil))
 
     /////////////////////////////////////////////////////////////////////////////
     // reduceLeft                                                              //

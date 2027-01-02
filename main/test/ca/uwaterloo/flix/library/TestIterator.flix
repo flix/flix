@@ -785,25 +785,25 @@ mod TestIterator {
     @Test
     def foldLeft01(): Unit \ Assert = region rc {
         let iter = List.iterator(rc, Nil);
-        assertEq(expected = 100, Iterator.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, iter))
+        assertEq(expected = 100, Iterator.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, iter))
     }
 
     @Test
     def foldLeft02(): Unit \ Assert = region rc {
         let iter = List.iterator(rc, 1 :: Nil);
-        assertEq(expected = 198, Iterator.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, iter))
+        assertEq(expected = 198, Iterator.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, iter))
     }
 
     @Test
     def foldLeft03(): Unit \ Assert = region rc {
         let iter = List.iterator(rc, 1 :: 2 :: Nil);
-        assertEq(expected = 196, Iterator.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, iter))
+        assertEq(expected = 196, Iterator.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, iter))
     }
 
     @Test
     def foldLeft04(): Unit \ Assert = region rc {
         let iter = List.iterator(rc, 1 :: 2 :: 3 :: Nil);
-        assertEq(expected = 386, Iterator.foldLeft((i, e) -> (i - e) * (e `Int32.remainder` 2 + 1), 100, iter))
+        assertEq(expected = 386, Iterator.foldLeft((i, e) -> (i - e) * ((e `Int32.remainder` 2) + 1), 100, iter))
     }
 
 
@@ -814,25 +814,25 @@ mod TestIterator {
     @Test
     def foldRight01(): Unit \ Assert = region rc {
         let iter = List.iterator(rc, Nil);
-        assertEq(expected = 100, Iterator.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, iter))
+        assertEq(expected = 100, Iterator.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, iter))
     }
 
     @Test
     def foldRight02(): Unit \ Assert = region rc {
         let iter = List.iterator(rc, 1 :: Nil);
-        assertEq(expected = 198, Iterator.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, iter))
+        assertEq(expected = 198, Iterator.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, iter))
     }
 
     @Test
     def foldRight03(): Unit \ Assert = region rc {
         let iter = List.iterator(rc, 1 :: 2 :: Nil);
-        assertEq(expected = 194, Iterator.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, iter))
+        assertEq(expected = 194, Iterator.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, iter))
     }
 
     @Test
     def foldRight04(): Unit \ Assert = region rc {
         let iter = List.iterator(rc, 1 :: 2 :: 3 :: Nil);
-        assertEq(expected = 382, Iterator.foldRight((e, acc) -> (acc - e) * (e `Int32.remainder` 2 + 1), 100, iter))
+        assertEq(expected = 382, Iterator.foldRight((e, acc) -> (acc - e) * ((e `Int32.remainder` 2) + 1), 100, iter))
     }
 
 
