@@ -220,6 +220,17 @@ object Annotation {
   }
 
   /**
+    * An AST node that represents an `@Unused` annotation.
+    *
+    * A declaration marked with `@Unused` is not reported as unused.
+    *
+    * @param loc the source location of the annotation.
+    */
+  case class Unused(loc: SourceLocation) extends Annotation {
+    override def toString: String = "@Unused"
+  }
+
+  /**
     * An AST node that represents an undefined (i.e. erroneous) annotation.
     *
     * @param name the name of the annotation.

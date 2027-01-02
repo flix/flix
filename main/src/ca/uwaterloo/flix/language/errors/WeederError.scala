@@ -831,6 +831,52 @@ object WeederError {
   }
 
   /**
+    * An error raised to indicate that a wildcard is used as an expression.
+    *
+    * @param name the wildcard, i.e. `_` or a name that starts with an underscore.
+    * @param loc  the location of the wildcard.
+    */
+  case class IllegalWildcardExpr(name: String, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E3298
+
+    def summary: String = s"Unexpected wildcard '$name' used as an expression."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Unexpected wildcard '${red(name)}' used as an expression.
+         |
+         |${src(loc, "wildcard")}
+         |
+         |${underline("Explanation:")} A name prefixed with an underscore is allowed to be unused,
+         |but it cannot be accessed. To use the name, remove the underscore:
+         |
+         |    let _x = 123; _x   // not OK
+         |    let x = 123; x     // OK
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised to indicate that a record label or a struct field starts with an underscore.
+    *
+    * @param name the name of the label or field, e.g. `_x`.
+    * @param loc  the location of the name.
+    */
+  case class IllegalWildcardLabel(name: String, loc: SourceLocation) extends WeederError {
+    def code: ErrorCode = ErrorCode.E3299
+
+    def summary: String = s"Unexpected underscore in label or field '$name'."
+
+    def message(formatter: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import formatter.*
+      s""">> Unexpected underscore in label or field '${red(name)}'.
+         |
+         |${src(loc, "starts with an underscore")}
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised to indicate a function is annotated with both `@Inline` and `@DontInline`.
     *
     * @param inlineLoc     the source location of the `@Inline` annotation.
@@ -1174,8 +1220,10 @@ object WeederError {
          |
          |${src(loc2, "second operator")}
          |
-         |${underline("Explanation:")} A math name has no precedence relative to a different math name,
-         |nor to '+', '-', '*' and '/'. Use parentheses to group the operands:
+         |${underline("Explanation:")} A math symbol or a backticked name has no precedence relative to a
+         |different user-defined operator, and a math symbol has none relative to '+', '-',
+         |'*' and '/'. No user-defined operator has one relative to a '+', '-', '*' or '/'
+         |on its left. Use parentheses to group the operands:
          |
          |    (x $op1 y) $op2 z
          |    x $op1 (y $op2 z)

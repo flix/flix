@@ -868,22 +868,22 @@ class TestParserSad extends AnyFunSuite with TestUtils {
     expectError[ParseError](result)
   }
 
-  test("ParseError.MathNameAsType.01") {
-    // A math name is not a type.
+  test("ParseError.MathSymbolAsType.01") {
+    // A math symbol is not a type.
     val input = "def f(x: \u2295): Int32 = 1"
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.UnexpectedToken](result)
   }
 
-  test("ParseError.MathNameAsType.02") {
-    // A math name is not a type parameter of a def.
+  test("ParseError.MathSymbolAsType.02") {
+    // A math symbol is not a type parameter of a def.
     val input = "def f[\u2295](x: Int32): Int32 = x"
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.UnexpectedToken](result)
   }
 
-  test("ParseError.MathNameAsType.03") {
-    // A math name is not a type parameter of an enum.
+  test("ParseError.MathSymbolAsType.03") {
+    // A math symbol is not a type parameter of an enum.
     val input = "enum Box[\u2295] { case Box(Int32) }"
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.UnexpectedToken](result)
@@ -897,7 +897,7 @@ class TestParserSad extends AnyFunSuite with TestUtils {
   }
 
   test("ParseError.TraitName.02") {
-    // A trait name is not a math name.
+    // A trait name is not a math symbol.
     val input = "trait \u2295[a] { pub def f(x: a): a }"
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError.UnexpectedToken](result)

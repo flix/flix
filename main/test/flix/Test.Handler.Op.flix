@@ -2,13 +2,13 @@ mod Test.Handler.Op {
 
     use Assert.assertEq
 
-    // An operation can be named by a math name or by a user-defined operator, and so can its handler.
+    // An operation can be named by a math symbol or by an ASCII operator, and so can its handler.
     eff MathOp {
         def ⊕(x: Int32, y: Int32): Int32
         def ⊖(x: Int32, y: Int32): Int32
     }
 
-    eff UserOp {
+    eff AsciiOp {
         def <+++>(x: Int32, y: Int32): Int32
     }
 
@@ -23,10 +23,10 @@ mod Test.Handler.Op {
         assertEq(expected = 9, r)
 
     @Test
-    def testHandlerUserOp01(): Unit \ Assert =
+    def testHandlerAsciiOp01(): Unit \ Assert =
         let r = run {
-            UserOp.<+++>(1, 2)
-        } with handler UserOp {
+            AsciiOp.<+++>(1, 2)
+        } with handler AsciiOp {
             def <+++>(x, y, k) = k(x + y)
         };
         assertEq(expected = 3, r)

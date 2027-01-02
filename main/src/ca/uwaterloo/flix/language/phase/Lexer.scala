@@ -79,14 +79,14 @@ object Lexer {
       isLetter(c) || isGreekLetter(c) || isDigit(c) || c == '_' || c == '$'
 
     /**
-      * Returns `true` if `c` is a math name (e.g. "⊆", "×" and "↦").
+      * Returns `true` if `c` is a math symbol (e.g. "⊆", "×" and "↦").
       *
-      * A math name is exactly one such char, optionally after a `_`.
+      * A math symbol token is exactly one such char.
       *
-      * The math names are the chars of the math and arrow blocks of Unicode, and four chars of Latin-1,
+      * The math symbols are the chars of the math and arrow blocks of Unicode, and four chars of Latin-1,
       * except the reserved symbols (see [[isReservedSymbol]]) and the brackets (see [[isMathBracket]]).
       */
-    def isMathNameChar(c: Char): Boolean = {
+    def isMathSymbol(c: Char): Boolean = {
       val isInBlock = c == '\u00AC' || c == '\u00B1' || c == '\u00D7' || c == '\u00F7' || // ¬ ± × ÷
         (0x2190 <= c && c <= 0x22FF) || // Arrows, Mathematical Operators
         (0x27C0 <= c && c <= 0x27FF) || // Miscellaneous Mathematical Symbols-A, Supplemental Arrows-A
@@ -97,7 +97,7 @@ object Lexer {
     /**
       * Returns `true` if `c` is a bracket that lies in one of the math blocks (e.g. "⟦" and "⟩").
       *
-      * A bracket is not a math name.
+      * A bracket is not a math symbol.
       */
     def isMathBracket(c: Char): Boolean =
       (0x27C5 <= c && c <= 0x27C6) || // ⟅ ⟆
@@ -115,8 +115,8 @@ object Lexer {
     def isReservedSymbol(c: Char): Boolean =
       c == '\u2190' || c == '\u2192' || c == '\u21D2'
 
-    /** Returns `true` if `c` is allowed in a user defined operator (e.g. "<*>"). */
-    def isUserOp(c: Char): Boolean = {
+    /** Returns `true` if `c` is allowed in an ASCII operator (e.g. "<*>"). */
+    def isAsciiOperatorChar(c: Char): Boolean = {
       c match {
         case '+' => true
         case '-' => true
@@ -281,7 +281,7 @@ object Lexer {
   def isKeyword(s: String): Boolean =
     Keywords.getNode(s).exists(_.getValue.isDefined)
 
-  /** Operators - tokens consumed as long as no operator-like char follows (see [[CharClass.isUserOp]]). */
+  /** Operators - tokens consumed as long as no operator-like char follows (see [[CharClass.isAsciiOperatorChar]]). */
   private val Operators: PrefixTree.Node[TokenKind] = {
     // N.B.: `advanceIfInTree` takes the longest match, regardless of the ordering here.
     val simpleTokens = Array(
@@ -462,8 +462,8 @@ object Lexer {
       case '$' =>
         if (s.sc.peekIs(CharClass.isFirstNameChar, outOfBounds = false)) {
           acceptEscapedName()
-        } else if (s.sc.peekIs(CharClass.isUserOp, outOfBounds = false)) {
-          acceptUserDefinedOp()
+        } else if (s.sc.peekIs(CharClass.isAsciiOperatorChar, outOfBounds = false)) {
+          acceptAsciiOperator()
         } else {
           TokenKind.Dollar
         }
@@ -482,7 +482,7 @@ object Lexer {
           TokenKind.At
         }
       case '?' if s.sc.peekIs(CharClass.isFirstNameChar, outOfBounds = false) => acceptNamedHole()
-      case '-' if s.sc.peekIs(_ == '>', outOfBounds = false) && s.sc.nthIs(1, c => !CharClass.isUserOp(c), outOfBounds = true) =>
+      case '-' if s.sc.peekIs(_ == '>', outOfBounds = false) && s.sc.nthIs(1, c => !CharClass.isAsciiOperatorChar(c), outOfBounds = true) =>
         s.sc.advance() // Consume '>'
         // If any whitespace exists around the `->`, it is `ArrowThinR`. Otherwise it is `StructArrow`.
         // Examples:
@@ -495,20 +495,14 @@ object Lexer {
         } else {
           TokenKind.ArrowThinRTight
         }
-      // A math name is exactly one char: two adjacent math chars are two names.
-      case c if CharClass.isMathNameChar(c) => TokenKind.NameMath
+      // A math symbol is exactly one char: two adjacent math chars are two symbols.
+      case c if CharClass.isMathSymbol(c) => TokenKind.MathSymbol
       case '_' =>
         if (!eof()) {
           val p = s.sc.peek
           if (CharClass.isFirstNameChar(p)) {
             s.sc.advance()
             acceptName(p.isUpper)
-          } else if (CharClass.isMathNameChar(p)) {
-            s.sc.advance()
-            TokenKind.NameMath
-          } else if (CharClass.isUserOp(p)) {
-            s.sc.advance()
-            acceptUserDefinedOp()
           } else TokenKind.Underscore
         } else TokenKind.Underscore
       case c if CharClass.isDigit(c) =>
@@ -517,7 +511,7 @@ object Lexer {
         } else {
           acceptNumber()
         }
-      case c if CharClass.isUserOp(c) => acceptUserDefinedOp()
+      case c if CharClass.isAsciiOperatorChar(c) => acceptAsciiOperator()
       case c if CharClass.isReservedSymbol(c) => mkErrorKind(LexerError.ReservedSymbol(c, sourceLocationFromStart()))
       case c =>
         // Consume the other half of a surrogate pair, so that the character is reported once.
@@ -532,7 +526,7 @@ object Lexer {
 
   /** Advance the current position past an operator if any operator completely matches the current position. */
   private def acceptIfOperator()(implicit s: State): Option[TokenKind] =
-    advanceIfInTree(Operators, c => !CharClass.isUserOp(c)) match {
+    advanceIfInTree(Operators, c => !CharClass.isAsciiOperatorChar(c)) match {
       case Some(TokenKind.ColonColon) =>
         // If any whitespace exists around the `::`, it is `ColonColon`. Otherwise it is `ColonColonTight`.
         // Examples:
@@ -650,13 +644,13 @@ object Lexer {
   }
 
   /**
-    * Moves current position past a user defined operator (e.g. "<*>").
-    * A user defined operator may be any combination of length 2 or more
-    * of the characters in [[CharClass.isUserOp]].
+    * Moves current position past an ASCII operator (e.g. "<*>").
+    * An ASCII operator may be any combination of length 2 or more
+    * of the characters in [[CharClass.isAsciiOperatorChar]].
     */
-  private def acceptUserDefinedOp()(implicit s: State): TokenKind = {
-    s.sc.advanceWhile(CharClass.isUserOp)
-    TokenKind.GenericOperator
+  private def acceptAsciiOperator()(implicit s: State): TokenKind = {
+    s.sc.advanceWhile(CharClass.isAsciiOperatorChar)
+    TokenKind.AsciiOperator
   }
 
   /**

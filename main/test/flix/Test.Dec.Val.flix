@@ -44,7 +44,7 @@ mod Test.Dec.Val {
 
     pub val recordVal: { x = Int32, y = String } = { x = 1, y = "hello" }
 
-    pub restrictable enum Variant[_] {
+    pub restrictable enum Variant[s] {
         case A, B, C
     }
 

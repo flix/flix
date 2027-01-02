@@ -676,7 +676,9 @@ object Safety {
           terms.foreach(visitPat(_, loc))
 
           // Check if any free variables are not positively bound.
-          (freeVars -- posVars).foreach(mkIllegalNonPositivelyBoundVariableError(_, loc))
+          for (sym <- freeVars -- posVars) {
+            sctx.errors.add(IllegalNonPositivelyBoundVar(sym, loc))
+          }
       }
       // Check for relational use of lattice variables. We still look at fixed atoms since latVars
       // (which means that they occur non-fixed) cannot be in another fixed atom.
@@ -690,20 +692,14 @@ object Safety {
     case Predicate.Body.Functional(_, exp, loc) =>
       // Check for non-positively in variables (free variables in exp).
       val inVars = freeVars(exp).keySet.intersect(quantVars)
-      (inVars -- posVars).toList.foreach(mkIllegalNonPositivelyBoundVariableError(_, loc))
+      for (sym <- inVars -- posVars) {
+        sctx.errors.add(IllegalNonPositivelyBoundVar(sym, loc))
+      }
       visitExp(exp)
 
     case Predicate.Body.Guard(exp, _) =>
       visitExp(exp)
 
-  }
-
-  /** Returns a non-positively bound variable error, depending on `sym.isWild`. */
-  private def mkIllegalNonPositivelyBoundVariableError(sym: Symbol.VarSym, loc: SourceLocation)(implicit sctx: SharedContext): Unit = {
-    if (sym.isWild)
-      sctx.errors.add(IllegalNegativelyBoundWildVar(sym, loc))
-    else
-      sctx.errors.add(IllegalNonPositivelyBoundVar(sym, loc))
   }
 
   /** Returns all the free and positively defined variable symbols in the given constraint `c`. */

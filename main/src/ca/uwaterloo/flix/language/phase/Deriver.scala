@@ -123,7 +123,7 @@ object Deriver {
 
       val defn = KindedAst.Def(eqDefSym, spec, exp, loc)
 
-      val tconstrs = getTraitConstraintsForTypeParams(tparams, eqTraitSym, loc)
+      val tconstrs = getTraitConstraintsForTypeParams(enum0, eqTraitSym, loc)
 
       KindedAst.Instance(
         doc = Doc(Nil, loc),
@@ -302,7 +302,7 @@ object Deriver {
 
       val defn = KindedAst.Def(compareDefSym, spec, exp, loc)
 
-      val tconstrs = getTraitConstraintsForTypeParams(tparams, orderTraitSym, loc)
+      val tconstrs = getTraitConstraintsForTypeParams(enum0, orderTraitSym, loc)
       KindedAst.Instance(
         doc = Doc(Nil, loc),
         ann = Annotations.Empty,
@@ -494,7 +494,7 @@ object Deriver {
 
       val defn = KindedAst.Def(toStringDefSym, spec, exp, loc)
 
-      val tconstrs = getTraitConstraintsForTypeParams(tparams, toStringTraitSym, loc)
+      val tconstrs = getTraitConstraintsForTypeParams(enum0, toStringTraitSym, loc)
 
       KindedAst.Instance(
         doc = Doc(Nil, loc),
@@ -696,7 +696,7 @@ object Deriver {
 
       val defn = KindedAst.Def(hashDefSym, spec, exp, loc)
 
-      val tconstrs = getTraitConstraintsForTypeParams(tparams, hashTraitSym, loc)
+      val tconstrs = getTraitConstraintsForTypeParams(enum0, hashTraitSym, loc)
       KindedAst.Instance(
         doc = Doc(Nil, loc),
         ann = Annotations.Empty,
@@ -933,12 +933,15 @@ object Deriver {
   }
 
   /**
-    * Creates trait constraints for the given type parameters.
-    * Filters out non-star type parameters and wild type parameters.
+    * Creates trait constraints for the type parameters of the given enum.
+    * Filters out non-star type parameters and type parameters that do not occur in a case.
     */
-  private def getTraitConstraintsForTypeParams(tparams: List[KindedAst.TypeParam], trt: Symbol.TraitSym, loc: SourceLocation): List[TraitConstraint] = tparams.collect {
-    case tparam if tparam.sym.kind == Kind.Star && !tparam.name.isWild =>
-      TraitConstraint(TraitSymUse(trt, loc), Type.Var(tparam.sym, loc), loc)
+  private def getTraitConstraintsForTypeParams(enum0: KindedAst.Enum, trt: Symbol.TraitSym, loc: SourceLocation): List[TraitConstraint] = {
+    val used = enum0.cases.values.flatMap(caze => caze.tpes.flatMap(tpe => tpe.typeVars.map(tvar => tvar.sym))).toSet
+    enum0.tparams.collect {
+      case tparam if tparam.sym.kind == Kind.Star && used.contains(tparam.sym) =>
+        TraitConstraint(TraitSymUse(trt, loc), Type.Var(tparam.sym, loc), loc)
+    }
   }
 
   /**

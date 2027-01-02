@@ -120,7 +120,7 @@ object ClosureConv {
     case Expr.RunWith(exp, effUse, rules, tpe, purity, loc) =>
       // Lift the body and all the rule expressions
       val expLoc = exp.loc.asSynthetic
-      val freshSym = Symbol.freshVarSym("_closureConv", BoundBy.FormalParam, expLoc)
+      val freshSym = Symbol.freshWildVarSym(BoundBy.FormalParam, expLoc)
       val fp = FormalParam(freshSym, SimpleType.Unit, expLoc)
       val e = mkLambdaClosure(List(fp), exp, SimpleType.mkArrow(List(SimpleType.Unit), tpe), expLoc)
       val rs = rules map {

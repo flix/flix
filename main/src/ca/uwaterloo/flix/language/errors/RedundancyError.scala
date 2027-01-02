@@ -77,28 +77,6 @@ object RedundancyError {
   }
 
   /**
-    * An error raised to indicate that the variable symbol `sym` is hidden.
-    *
-    * @param sym the hidden variable symbol.
-    * @param loc the source location of the use.
-    */
-  case class HiddenVarSym(sym: Symbol.VarSym, loc: SourceLocation) extends RedundancyError {
-    def code: ErrorCode = ErrorCode.E6956
-
-    def summary: String = s"Hidden variable symbol '${sym.text}'."
-
-    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import fmt.*
-      s""">> Hidden variable symbol '${red(sym.text)}'.
-         |
-         |${highlight(loc, "hidden symbol.", fmt)}
-         |
-         |${underline("Explanation:")} A hidden variable symbol cannot be accessed.
-         |""".stripMargin
-    }
-  }
-
-  /**
     * An error raised to indicate that a checked type cast is redundant.
     *
     * @param tpe the type of the expression.
@@ -241,6 +219,26 @@ object RedundancyError {
          |
          |${underline("Explanation:")} The block unsafely removes the '${Pretty.tpe(eff).ansi(fmt)}' effect,
          |but the body expression is pure.
+         |""".stripMargin
+    }
+  }
+
+  /**
+    * An error raised to indicate that an `@Unused` annotation is redundant.
+    *
+    * @param name the name of the annotated declaration.
+    * @param loc  the source location of the annotation.
+    */
+  case class RedundantUnusedAnnotation(name: String, loc: SourceLocation) extends RedundancyError {
+    def code: ErrorCode = ErrorCode.E7624
+
+    def summary: String = s"Redundant '@Unused' annotation on '$name'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Redundant '${red("@Unused")}' annotation on '$name'. The declaration is not reported as unused without it.
+         |
+         |${highlight(loc, "redundant annotation.", fmt)}
          |""".stripMargin
     }
   }
@@ -447,44 +445,6 @@ object RedundancyError {
     }
 
     def loc: SourceLocation = sym.loc
-  }
-
-  /**
-    * An error raised to indicate that the given type parameter `ident` is not used.
-    *
-    * @param ident the unused type variable.
-    */
-  case class UnusedTypeParam(ident: Name.Ident, loc: SourceLocation) extends RedundancyError {
-    def code: ErrorCode = ErrorCode.E8518
-
-    def summary: String = s"Unused type parameter '${ident.name}'."
-
-    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import fmt.*
-      s""">> Unused type parameter '${red(ident.name)}'. The parameter is not referenced anywhere.
-         |
-         |${highlight(ident.loc, "unused type parameter.", fmt)}
-         |""".stripMargin
-    }
-  }
-
-  /**
-    * An error raised to indicate that the given type parameter `ident` is not used in the signature.
-    *
-    * @param ident the unused type variable.
-    */
-  case class UnusedTypeParamSignature(ident: Name.Ident, loc: SourceLocation) extends RedundancyError {
-    def code: ErrorCode = ErrorCode.E8629
-
-    def summary: String = s"Unused type parameter '${ident.name}' in function signature."
-
-    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import fmt.*
-      s""">> Unused type parameter '${red(ident.name)}'. The parameter is not referenced in the signature.
-         |
-         |${highlight(ident.loc, "type parameter unused in function signature.", fmt)}
-         |""".stripMargin
-    }
   }
 
   /**

@@ -244,6 +244,9 @@ object Desugar {
     * Desugars the given [[WeededAst.Type]] `tpe0`.
     */
   private def visitType(tpe0: WeededAst.Type): DesugaredAst.Type = tpe0 match {
+    case WeededAst.Type.Wild(label, loc) =>
+      DesugaredAst.Type.Wild(label, loc)
+
     case WeededAst.Type.Var(ident, loc) =>
       DesugaredAst.Type.Var(ident, loc)
 
@@ -861,8 +864,8 @@ object Desugar {
     * Desugars the given [[WeededAst.Pattern]] `pat0`.
     */
   private def visitPattern(pat0: WeededAst.Pattern): DesugaredAst.Pattern = pat0 match {
-    case WeededAst.Pattern.Wild(loc) =>
-      DesugaredAst.Pattern.Wild(loc)
+    case WeededAst.Pattern.Wild(label, loc) =>
+      DesugaredAst.Pattern.Wild(label, loc)
 
     case WeededAst.Pattern.Var(ident, loc) =>
       DesugaredAst.Pattern.Var(ident, loc)

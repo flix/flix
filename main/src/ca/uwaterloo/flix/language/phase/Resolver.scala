@@ -21,7 +21,7 @@ import ca.uwaterloo.flix.language.errors.ResolutionError
 import ca.uwaterloo.flix.language.errors.ResolutionError.*
 import ca.uwaterloo.flix.language.jvm.{ClassDescs, JavaClasses, JavaMemberResolver, JavaMetadata}
 import ca.uwaterloo.flix.util.*
-import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap, ListOps, MapOps, Nel}
+import ca.uwaterloo.flix.util.collection.{DeclMap, ListMap, ListOps, MapOps, Nel, SeqOps}
 
 import java.lang.constant.ClassDesc
 import java.lang.constant.ConstantDescs.CD_Object
@@ -204,7 +204,7 @@ object Resolver {
     case NamedAst.Declaration.TypeAlias(doc, ann, mod, sym, tparams0, tpe0, loc) =>
       val tparams = resolveTypeParams(tparams0, scp0, ns, root)
       val scp = scp0 ++ mkTypeParamScp(tparams)
-      val tpe = semiResolveType(tpe0, None, Wildness.ForbidWild, scp, ns, root)(RegionScope.Top, sctx, flix)
+      val tpe = semiResolveType(tpe0, None, WildPolicy.ForbidWild, scp, ns, root)(RegionScope.Top, sctx, flix)
       ResolvedAst.Declaration.TypeAlias(doc, ann, mod, sym, tparams, tpe, loc)
   }
 
@@ -490,7 +490,7 @@ object Resolver {
       val tparams = resolveTypeParams(tparams0, scp0, ns0, root)
       val scp = scp0 ++ mkTypeParamScp(tparams)
       val optTrait = lookupTraitForImplementation(trt0, TraitUsageKind.Implementation, scp, ns0, root)
-      val tpe = resolveType(tpe0, None, Wildness.ForbidWild, scp, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val tpe = resolveType(tpe0, None, WildPolicy.ForbidWild, scp, taenv, ns0, root)(RegionScope.Top, sctx, flix)
       val optTconstrs = tconstrs0.map(resolveTraitConstraint(_, scp, taenv, ns0, root))
       val econstrs = econstrs0.map(resolveEqualityConstraint(_, scp, taenv, ns0, root))
       optTrait.map {
@@ -562,7 +562,7 @@ object Resolver {
     */
   private def resolveVal(d0: NamedAst.Declaration.Val, scp0: LocalScope)(implicit ns0: Name.NName, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], sctx: SharedContext, root: NamedAst.Root, flix: Flix): ResolvedAst.Declaration.Val = d0 match {
     case NamedAst.Declaration.Val(sym, doc, ann, mod, tpe0, exp0, loc) =>
-      val tpe = resolveType(tpe0, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val tpe = resolveType(tpe0, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
       val exp = resolveExp(exp0, scp0)(RegionScope.Top, ns0, taenv, sctx, root, flix)
       ResolvedAst.Declaration.Val(sym, doc, ann, mod, tpe, exp, loc)
   }
@@ -574,13 +574,28 @@ object Resolver {
     case NamedAst.Spec(doc, ann, mod, tparams0, fparams0, tpe0, eff0, tconstrs0, econstrs0) =>
       val tparams1 = resolveTypeParams(tparams0, scp0, ns0, root)
       val scp1 = scp0 ++ mkTypeParamScp(tparams1)
-      val wildness = Wildness.RecordWild(new ArrayBuffer)
-      val fparams = fparams0.map(resolveFormalParam(_, wildness, scp1, taenv, ns0, root)(RegionScope.Top, sctx, flix))
-      val tpe = resolveType(tpe0, Some(Kind.Star), wildness, scp1, taenv, ns0, root)(RegionScope.Top, sctx, flix)
-      val eff = eff0.map(resolveType(_, Some(Kind.Eff), wildness, scp1, taenv, ns0, root)(RegionScope.Top, sctx, flix))
+      val wildPolicy = WildPolicy.RecordWild(new ArrayBuffer)
+      val fparams = fparams0.map(resolveFormalParam(_, wildPolicy, scp1, taenv, ns0, root)(RegionScope.Top, sctx, flix))
+      val tpe = resolveType(tpe0, Some(Kind.Star), wildPolicy, scp1, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val eff = eff0.map(resolveType(_, Some(Kind.Eff), wildPolicy, scp1, taenv, ns0, root)(RegionScope.Top, sctx, flix))
       val optTconstrs = tconstrs0.map(resolveTraitConstraint(_, scp1, taenv, ns0, root))
       val econstrs = econstrs0.map(resolveEqualityConstraint(_, scp1, taenv, ns0, root))
-      val wildTparams = wildness.syms.toList.map { case (ident, sym) => ResolvedAst.TypeParam.Implicit(ident, sym, ident.loc) }
+      val wildTparams = wildPolicy.syms.toList.map { case (ident, sym) => ResolvedAst.TypeParam.Implicit(ident, sym, ident.loc) }
+
+      // Check that a wildcard type with a label occurs at most once in the signature.
+      val labels = wildPolicy.syms.toList.map {
+        case (ident, _) => ident
+      }.filter {
+        ident => Wildness.mk(ident.name) match {
+          case Wildness.NotWild => false
+          case Wildness.Wild => false
+          case Wildness.LabelledWild(_) => true
+        }
+      }
+      for ((label1, label2) <- SeqOps.getDuplicates(labels, (label: Name.Ident) => label.name)) {
+        sctx.errors.add(ResolutionError.DuplicateWildType(label1.name, label1.loc, label2.loc))
+      }
+
       val tparams = tparams1 ::: wildTparams
       // add the inherited type constraint to the list
       val tconstrs = (tconstr :: optTconstrs).collect { case Some(t) => t }
@@ -628,7 +643,7 @@ object Resolver {
     */
   private def resolveCase(caze0: NamedAst.Declaration.Case, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit sctx: SharedContext, flix: Flix): ResolvedAst.Declaration.Case = caze0 match {
     case NamedAst.Declaration.Case(doc, sym, tpes0, loc) =>
-      val tpes = tpes0.map(resolveType(_, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix))
+      val tpes = tpes0.map(resolveType(_, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix))
       ResolvedAst.Declaration.Case(doc, sym, tpes, loc)
   }
 
@@ -637,7 +652,7 @@ object Resolver {
     */
   private def resolveStructField(field0: NamedAst.Declaration.StructField, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit sctx: SharedContext, flix: Flix): ResolvedAst.Declaration.StructField = field0 match {
     case NamedAst.Declaration.StructField(doc, mod, sym, tpe0, loc) =>
-      val tpe = resolveType(tpe0, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val tpe = resolveType(tpe0, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
       ResolvedAst.Declaration.StructField(doc, mod, sym, tpe, loc)
   }
 
@@ -646,7 +661,7 @@ object Resolver {
     */
   private def resolveRestrictableCase(caze0: NamedAst.Declaration.RestrictableCase, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit sctx: SharedContext, flix: Flix): ResolvedAst.Declaration.RestrictableCase = caze0 match {
     case NamedAst.Declaration.RestrictableCase(sym, tpes0, loc) =>
-      val tpes = tpes0.map(resolveType(_, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix))
+      val tpes = tpes0.map(resolveType(_, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix))
       ResolvedAst.Declaration.RestrictableCase(sym, tpes, loc)
   }
 
@@ -678,7 +693,7 @@ object Resolver {
     case NamedAst.Declaration.AssocTypeSig(doc, mod, sym, tparam0, kind0, tpe0, loc) =>
       val tparam = resolveTypeParam(tparam0, scp0, ns0, root)
       val kind = resolveKind(kind0, scp0, ns0, root)
-      val tpe = tpe0.map(resolveType(_, Some(kind), Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix))
+      val tpe = tpe0.map(resolveType(_, Some(kind), WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix))
       ResolvedAst.Declaration.AssocTypeSig(doc, mod, sym, tparam, kind, tpe, loc)
   }
 
@@ -740,8 +755,8 @@ object Resolver {
     case NamedAst.Declaration.AssocTypeDef(doc, mod, ident, arg0, tpe0, loc) =>
 
       // For now, we don't add any tvars from the args. We should have gotten those directly from the instance
-      val arg = resolveType(arg0, None, Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
-      val tpe = resolveType(tpe0, None, Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val arg = resolveType(arg0, None, WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val tpe = resolveType(tpe0, None, WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
       trt.assocs.collectFirst {
         case NamedAst.Declaration.AssocTypeSig(_, _, sym, _, _, _, _) if sym.name == ident.name => sym
       } match {
@@ -962,7 +977,7 @@ object Resolver {
       visitApplyClo(app, scp0)
 
     case NamedAst.Expr.Lambda(fparam, exp, loc) =>
-      val p = resolveFormalParam(fparam, Wildness.AllowWild, scp0, taenv, ns0, root)
+      val p = resolveFormalParam(fparam, WildPolicy.AllowWild, scp0, taenv, ns0, root)
       val scp = (scp0 ++ mkFormalParamScp(Nel.of(p))).withSuperClass(None) // super calls not allowed inside lambdas
       val e = resolveExp(exp, scp)
       ResolvedAst.Expr.Lambda(p, e, loc)
@@ -998,7 +1013,7 @@ object Resolver {
       ResolvedAst.Expr.Let(sym, e1, e2, loc)
 
     case NamedAst.Expr.LocalDef(ann, sym, fparams0, exp1, exp2, loc) =>
-      val fparams = fparams0.map(resolveFormalParam(_, Wildness.AllowWild, scp0, taenv, ns0, root))
+      val fparams = fparams0.map(resolveFormalParam(_, WildPolicy.AllowWild, scp0, taenv, ns0, root))
       val scp1 = scp0 ++ mkLocalDefScp(ann, sym, fparams) ++ mkFormalParamScp(fparams)
       val e1 = resolveExp(exp1, scp1)
       val scp2 = scp0 ++ mkLocalDefScp(ann, sym, fparams)
@@ -1078,8 +1093,8 @@ object Resolver {
         resolveAmbiguousNewAsObject(qnameOpt, tpe, constructors, methods, scp0, loc)
 
     case NamedAst.Expr.Ascribe(exp, expectedType, expectedEff, loc) =>
-      val expectedTyp = expectedType.map(resolveType(_, Some(Kind.Star), Wildness.AllowWild, scp0, taenv, ns0, root))
-      val expectedEf = expectedEff.map(resolveType(_, Some(Kind.Eff), Wildness.AllowWild, scp0, taenv, ns0, root))
+      val expectedTyp = expectedType.map(resolveType(_, Some(Kind.Star), WildPolicy.AllowWild, scp0, taenv, ns0, root))
+      val expectedEf = expectedEff.map(resolveType(_, Some(Kind.Eff), WildPolicy.AllowWild, scp0, taenv, ns0, root))
 
       val e = resolveExp(exp, scp0)
       ResolvedAst.Expr.Ascribe(e, expectedTyp, expectedEf, loc)
@@ -1100,16 +1115,16 @@ object Resolver {
       ResolvedAst.Expr.CheckedCast(c, e, loc)
 
     case NamedAst.Expr.UncheckedCast(exp, declaredType, declaredEff, loc) =>
-      val declaredTyp = declaredType.map(resolveType(_, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root))
-      val declaredEf = declaredEff.map(resolveType(_, Some(Kind.Eff), Wildness.ForbidWild, scp0, taenv, ns0, root))
+      val declaredTyp = declaredType.map(resolveType(_, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root))
+      val declaredEf = declaredEff.map(resolveType(_, Some(Kind.Eff), WildPolicy.ForbidWild, scp0, taenv, ns0, root))
 
       val e = resolveExp(exp, scp0)
       ResolvedAst.Expr.UncheckedCast(e, declaredTyp, declaredEf, loc)
 
     case NamedAst.Expr.Unsafe(exp, eff0, asEff0, loc) =>
       val e = resolveExp(exp, scp0)
-      val eff = resolveType(eff0, Some(Kind.Eff), Wildness.ForbidWild, scp0, taenv, ns0, root)
-      val asEff = asEff0.map(resolveType(_, Some(Kind.Eff), Wildness.ForbidWild, scp0, taenv, ns0, root))
+      val eff = resolveType(eff0, Some(Kind.Eff), WildPolicy.ForbidWild, scp0, taenv, ns0, root)
+      val asEff = asEff0.map(resolveType(_, Some(Kind.Eff), WildPolicy.ForbidWild, scp0, taenv, ns0, root))
       ResolvedAst.Expr.Unsafe(e, eff, asEff, loc)
 
     case NamedAst.Expr.TryCatch(exp, rules, loc) =>
@@ -1214,7 +1229,7 @@ object Resolver {
       ResolvedAst.Expr.ArraySlice(e1, e2, e3, e4, loc)
 
     case NamedAst.Expr.StructGet(exp, field0, loc) =>
-      lookupStructField(field0, scp0, ns0, root) match {
+      lookupStructField(field0, ns0, root) match {
         case Result.Ok(field) =>
           val e = resolveExp(exp, scp0)
           val symUse = StructFieldSymUse(field.sym, field0.loc)
@@ -1225,7 +1240,7 @@ object Resolver {
       }
 
     case NamedAst.Expr.StructPut(exp1, field0, exp2, loc) =>
-      lookupStructField(field0, scp0, ns0, root) match {
+      lookupStructField(field0, ns0, root) match {
         case Result.Ok(field) =>
           val e1 = resolveExp(exp1, scp0)
           val e2 = resolveExp(exp2, scp0)
@@ -1686,11 +1701,11 @@ object Resolver {
   private def visitJvmMethod(method: NamedAst.JvmMethod, scp0: LocalScope)(implicit scope: RegionScope, ns0: Name.NName, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], sctx: SharedContext, root: NamedAst.Root, flix: Flix): ResolvedAst.JvmMethod = method match {
     case NamedAst.JvmMethod(ann0, ident, fparams0, exp, tpe, eff, loc) =>
       val ann = ann0.flatMap(resolveJvmAnnotation(_, scp0))
-      val fparams = fparams0.map(resolveFormalParam(_, Wildness.AllowWild, scp0, taenv, ns0, root))
+      val fparams = fparams0.map(resolveFormalParam(_, WildPolicy.AllowWild, scp0, taenv, ns0, root))
       val scp = scp0 ++ mkFormalParamScp(fparams)
       val e = resolveExp(exp, scp)
-      val t = resolveType(tpe, Some(Kind.Star), Wildness.ForbidWild, scp, taenv, ns0, root)
-      val p = eff.map(resolveType(_, Some(Kind.Eff), Wildness.ForbidWild, scp, taenv, ns0, root))
+      val t = resolveType(tpe, Some(Kind.Star), WildPolicy.ForbidWild, scp, taenv, ns0, root)
+      val p = eff.map(resolveType(_, Some(Kind.Eff), WildPolicy.ForbidWild, scp, taenv, ns0, root))
       ResolvedAst.JvmMethod(ann, ident, fparams, e, t, p, loc)
   }
 
@@ -1726,7 +1741,7 @@ object Resolver {
             ResolvedAst.Expr.StructNew(st0.sym, fields, regionOpt, loc)
           case Result.Err(error) =>
             // Probe whether the name actually refers to a Java class — if so, body shape mismatched.
-            val t = resolveType(tpe, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root)
+            val t = resolveType(tpe, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root)
             getNativeDescFromType(UnkindedType.eraseAliases(t)) match {
               case Some(_) =>
                 if (region0.isDefined) sctx.errors.add(ResolutionError.NewObjectWithStructRegion(qname, loc))
@@ -1744,7 +1759,7 @@ object Resolver {
         }
       case None =>
         // Resolve the type anyway so that errors inside it (e.g. undefined names) are reported.
-        resolveType(tpe, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root)
+        resolveType(tpe, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root)
         val err = ResolutionError.IllegalNonJavaType(tpe.loc)
         sctx.errors.add(err)
         ResolvedAst.Expr.Error(err)
@@ -1776,7 +1791,7 @@ object Resolver {
         errors.foreach(sctx.errors.add)
         ResolvedAst.Expr.Error(errors.head)
       case None =>
-        val t = resolveType(tpe, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root)
+        val t = resolveType(tpe, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root)
         val erased = UnkindedType.eraseAliases(t)
         getNativeDescFromType(erased) match {
           case Some(desc) =>
@@ -1834,8 +1849,8 @@ object Resolver {
   private def visitJvmConstructor(constructor: NamedAst.JvmConstructor, scp0: LocalScope)(implicit scope: RegionScope, ns0: Name.NName, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], sctx: SharedContext, root: NamedAst.Root, flix: Flix): ResolvedAst.JvmConstructor = constructor match {
     case NamedAst.JvmConstructor(exp, tpe, eff, loc) =>
       val e = resolveExp(exp, scp0)
-      val t = resolveType(tpe, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root)
-      val p = eff.map(resolveType(_, Some(Kind.Eff), Wildness.ForbidWild, scp0, taenv, ns0, root))
+      val t = resolveType(tpe, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root)
+      val p = eff.map(resolveType(_, Some(Kind.Eff), WildPolicy.ForbidWild, scp0, taenv, ns0, root))
       ResolvedAst.JvmConstructor(e, t, p, loc)
   }
 
@@ -1849,7 +1864,7 @@ object Resolver {
         val symUse = EffSymUse(decl.sym, qname)
         val rules = rules0.flatMap {
           case NamedAst.HandlerRule(ident, fparams, body, loc) =>
-            val fp = fparams.map(resolveFormalParam(_, Wildness.AllowWild, scp0, taenv, ns, root))
+            val fp = fparams.map(resolveFormalParam(_, WildPolicy.AllowWild, scp0, taenv, ns, root))
             findOpInEffect(ident, decl, ns, scp0) match {
               case Result.Ok(o) =>
                 val scp = scp0 ++ mkFormalParamScp(fp)
@@ -1884,18 +1899,12 @@ object Resolver {
         ResolvedAst.Pattern.Wild(loc)
 
       case NamedAst.Pattern.Var(sym0, loc) =>
-        // TODO NS-REFACTOR wild patterns should not be counted as vars
-        // if the sym is wild then just call the pattern wild
-        if (sym0.isWild) {
-          ResolvedAst.Pattern.Wild(loc)
-        } else {
-          scp0(sym0.text).collectFirst {
-            case Resolution.Var(sym) => sym
-          } match {
-            case Some(sym) =>
-              ResolvedAst.Pattern.Var(sym, loc)
-            case None => throw InternalCompilerException("unexpected unrecognized sym in constraint pattern", loc)
-          }
+        scp0(sym0.text).collectFirst {
+          case Resolution.Var(sym) => sym
+        } match {
+          case Some(sym) =>
+            ResolvedAst.Pattern.Var(sym, loc)
+          case None => throw InternalCompilerException("unexpected unrecognized sym in constraint pattern", loc)
         }
 
       case NamedAst.Pattern.Cst(cst, loc) =>
@@ -2052,10 +2061,10 @@ object Resolver {
   /**
     * Performs name resolution on the given formal parameter `fparam0` in the given namespace `ns0`.
     *
-    * Wildness may be set to `RecordWild` in nonlocal definitions and signatures to track the symbols of wildcard types.
+    * `wildPolicy` may be set to `RecordWild` in nonlocal definitions and signatures to track the symbols of wildcard types.
     */
-  private def resolveFormalParam(fparam0: NamedAst.FormalParam, wildness: Wildness, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): ResolvedAst.FormalParam = {
-    val t = fparam0.tpe.map(resolveType(_, Some(Kind.Star), wildness, scp0, taenv, ns0, root))
+  private def resolveFormalParam(fparam0: NamedAst.FormalParam, wildPolicy: WildPolicy, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): ResolvedAst.FormalParam = {
+    val t = fparam0.tpe.map(resolveType(_, Some(Kind.Star), wildPolicy, scp0, taenv, ns0, root))
     ResolvedAst.FormalParam(fparam0.sym, t, fparam0.loc)
   }
 
@@ -2067,7 +2076,7 @@ object Resolver {
       ResolvedAst.PredicateParam.PredicateParamUntyped(pred, loc)
 
     case NamedAst.PredicateParam.PredicateParamWithType(pred, den, tpes, loc) =>
-      val ts = tpes.map(resolveType(_, Some(Kind.Star), Wildness.ForbidWild, scp0, taenv, ns0, root)(scope, sctx, flix))
+      val ts = tpes.map(resolveType(_, Some(Kind.Star), WildPolicy.ForbidWild, scp0, taenv, ns0, root)(scope, sctx, flix))
       ResolvedAst.PredicateParam.PredicateParamWithType(pred, den, ts, loc)
 
   }
@@ -2161,7 +2170,7 @@ object Resolver {
   private def resolveTraitConstraint(tconstr0: NamedAst.TraitConstraint, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit sctx: SharedContext, flix: Flix): Option[ResolvedAst.TraitConstraint] = tconstr0 match {
     case NamedAst.TraitConstraint(trt0, tpe0, loc) =>
       val optTrait = lookupTrait(trt0, TraitUsageKind.Constraint, scp0, ns0, root)
-      val tpe = resolveType(tpe0, None, Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val tpe = resolveType(tpe0, None, WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
 
       optTrait.map {
         trt =>
@@ -2175,8 +2184,8 @@ object Resolver {
     */
   private def resolveEqualityConstraint(tconstr0: NamedAst.EqualityConstraint, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit sctx: SharedContext, flix: Flix): ResolvedAst.EqualityConstraint = tconstr0 match {
     case NamedAst.EqualityConstraint(qname, tpe1, tpe2, loc) =>
-      val t1 = resolveType(tpe1, None, Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
-      val t2 = resolveType(tpe2, None, Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val t1 = resolveType(tpe1, None, WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val t2 = resolveType(tpe2, None, WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
 
       lookupAssocType(qname, scp0, ns0, root) match {
         case Result.Ok(assoc) =>
@@ -2198,7 +2207,7 @@ object Resolver {
   private def resolveSuperTrait(tconstr0: NamedAst.TraitConstraint, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit sctx: SharedContext, flix: Flix): Option[ResolvedAst.TraitConstraint] = tconstr0 match {
     case NamedAst.TraitConstraint(trt0, tpe0, loc) =>
       val optTrait = lookupTraitForImplementation(trt0, TraitUsageKind.Constraint, scp0, ns0, root)
-      val tpe = resolveType(tpe0, None, Wildness.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
+      val tpe = resolveType(tpe0, None, WildPolicy.ForbidWild, scp0, taenv, ns0, root)(RegionScope.Top, sctx, flix)
 
       optTrait.map {
         trt =>
@@ -2419,26 +2428,26 @@ object Resolver {
   }
 
   /**
-    * Finds the struct field that matches the given name `name` in the namespace `ns0`.
+    * Finds the struct field named `name` that is accessible from the namespace `ns0`.
+    *
+    * A field is not declared in the symbol table. It is accessible in the module of its struct, so
+    * the struct is the one that `ns0` is the module of, and the field is looked up as a member of it.
     */
-  private def lookupStructField(name: Name.Label, scp0: LocalScope, ns0: Name.NName, root: NamedAst.Root): Result[NamedAst.Declaration.StructField, ResolutionError.UndefinedStructField] = {
-    val matches = tryLookupName(Name.mkQName(ns0.parts, Name.StructFieldPrefix + name.name, name.loc), scp0, ns0, root) collect {
-      case Resolution.Declaration(s: NamedAst.Declaration.StructField) => s
+  private def lookupStructField(name: Name.Label, ns0: Name.NName, root: NamedAst.Root): Result[NamedAst.Declaration.StructField, ResolutionError.UndefinedStructField] = {
+    if (ns0.idents.isEmpty) {
+      // The root namespace is not the module of a struct.
+      return Result.Err(ResolutionError.UndefinedStructField(None, name, name.loc))
     }
-    matches match {
-      // Case 0: No matches. Error.
-      case Nil =>
-        if (ns0.idents.nonEmpty) {
-          // The struct name is the same as the mod name
-          val struct_namespace = Name.NName(ns0.idents.init, ns0.loc)
-          val struct_name = ns0.idents.last
-          Result.Err(ResolutionError.UndefinedStructField(Some(Symbol.mkStructSym(struct_namespace, struct_name)), name, name.loc))
-        } else {
-          // If we are in the root namespace, we can't give figure out the struct name
-          Result.Err(ResolutionError.UndefinedStructField(None, name, name.loc))
-        }
-      // Case 1: A match was found. Success. Note that multiple matches can be found, but they are prioritized by tryLookupName so this is fine.
-      case field :: _ => Result.Ok(field)
+    val structNs = Name.mkUnlocatedNName(ns0.parts.init)
+    val structOpt = root.symbols.getOrElse(structNs, Map.empty).getOrElse(ns0.parts.last, Nil).collectFirst {
+      case s: NamedAst.Declaration.Struct => s
+    }
+    structOpt.flatMap(_.fields.find(_.sym.name == name.name)) match {
+      case Some(field) => Result.Ok(field)
+      case None =>
+        // The struct, if there is one, has the same name as the module.
+        val sym = Symbol.mkStructSym(Name.NName(ns0.idents.init, ns0.loc), ns0.idents.last)
+        Result.Err(ResolutionError.UndefinedStructField(Some(sym), name, name.loc))
     }
     // TODO NS-REFACTOR check accessibility
   }
@@ -2483,11 +2492,33 @@ object Resolver {
     *
     * Type aliases are given temporary placeholders.
     */
-  private def semiResolveType(tpe0: NamedAst.Type, kindOpt: Option[Kind], wildness: Wildness, scp0: LocalScope, ns0: Name.NName, root: NamedAst.Root)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): UnkindedType = {
+  private def semiResolveType(tpe0: NamedAst.Type, kindOpt: Option[Kind], wildPolicy: WildPolicy, scp0: LocalScope, ns0: Name.NName, root: NamedAst.Root)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): UnkindedType = {
     implicit val implicitRoot: NamedAst.Root = root
     def visit(tpe0: NamedAst.Type): UnkindedType = tpe0 match {
+      case NamedAst.Type.Wild(label, loc) =>
+        // The type variable of a wildcard without a label is named `_`.
+        val ident = label match {
+          case None => Name.Ident("_", loc)
+          case Some(id) => id
+        }
+        wildPolicy match {
+          case WildPolicy.AllowWild =>
+            val sym = Symbol.freshUnkindedTypeVarSym(isWild = true, VarText.SourceText(ident.name), ident.loc)
+            UnkindedType.Var(sym, loc)
+          case WildPolicy.RecordWild(syms) =>
+            // ALERT!
+            // Here we mutate the RecordWild list because we are visiting a wildcard type!
+            val sym = Symbol.freshUnkindedTypeVarSym(isWild = true, VarText.SourceText(ident.name), ident.loc)
+            syms.append(ident -> sym)
+            UnkindedType.Var(sym, loc)
+          case WildPolicy.ForbidWild =>
+            val error = ResolutionError.IllegalWildType(ident, ident.loc)
+            sctx.errors.add(error)
+            UnkindedType.Error(loc)
+        }
+
       case NamedAst.Type.Var(ident, loc) =>
-        lookupLowerType(ident, wildness, scp0) match {
+        lookupLowerType(ident, scp0) match {
           case Result.Ok(LowerType.Var(sym)) => UnkindedType.Var(sym, loc)
           case Result.Ok(LowerType.Region(sym)) => UnkindedType.Cst(TypeConstructor.Region(sym), loc)
           case Result.Err(error) =>
@@ -2799,8 +2830,8 @@ object Resolver {
     *
     * Note: the kindOpt argument is _NOT_ used for resolution. It is only used for any potential error message.
     */
-  private def resolveType(tpe0: NamedAst.Type, kindOpt: Option[Kind], wildness: Wildness, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): UnkindedType = {
-    val t = semiResolveType(tpe0, kindOpt, wildness, scp0, ns0, root)
+  private def resolveType(tpe0: NamedAst.Type, kindOpt: Option[Kind], wildPolicy: WildPolicy, scp0: LocalScope, taenv: Map[Symbol.TypeAliasSym, ResolvedAst.Declaration.TypeAlias], ns0: Name.NName, root: NamedAst.Root)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): UnkindedType = {
+    val t = semiResolveType(tpe0, kindOpt, wildPolicy, scp0, ns0, root)
     finishResolveType(t, taenv)
   }
 
@@ -2924,29 +2955,14 @@ object Resolver {
   /**
     * Looks up the type with the given lowercase name.
     */
-  private def lookupLowerType(ident: Name.Ident, wildness: Wildness, scp0: LocalScope)(implicit scope: RegionScope, flix: Flix): Result[LowerType, ResolutionError] = {
-    if (ident.isWild) {
-      wildness match {
-        case Wildness.AllowWild =>
-          Result.Ok(LowerType.Var(Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), ident.loc)))
-        case Wildness.RecordWild(syms) =>
-          // ALERT!
-          // Here we mutate the RecordWild list because we are visiting a wildcard type!
-          val sym = Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), ident.loc)
-          syms.append(ident -> sym)
-          Result.Ok(LowerType.Var(sym))
-        case Wildness.ForbidWild =>
-          Result.Err(ResolutionError.IllegalWildType(ident, ident.loc))
-      }
-    } else {
-      val typeVarOpt = scp0(ident.name).collectFirst {
-        case Resolution.TypeVar(sym) => LowerType.Var(sym)
-        case Resolution.Region(sym) => LowerType.Region(sym)
-      }
-      typeVarOpt match {
-        case Some(sym) => Result.Ok(sym)
-        case None => Result.Err(ResolutionError.UndefinedTypeVar(ident.name, ident.loc))
-      }
+  private def lookupLowerType(ident: Name.Ident, scp0: LocalScope): Result[LowerType, ResolutionError] = {
+    val typeVarOpt = scp0(ident.name).collectFirst {
+      case Resolution.TypeVar(sym) => LowerType.Var(sym)
+      case Resolution.Region(sym) => LowerType.Region(sym)
+    }
+    typeVarOpt match {
+      case Some(sym) => Result.Ok(sym)
+      case None => Result.Err(ResolutionError.UndefinedTypeVar(ident.name, ident.loc))
     }
   }
 
@@ -3611,7 +3627,6 @@ object Resolver {
     case sym: Symbol.StructSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.RestrictableEnumSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.CaseSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
-    case sym: Symbol.StructFieldSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.RestrictableCaseSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.TraitSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.SigSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
@@ -3620,6 +3635,7 @@ object Resolver {
     case sym: Symbol.EffSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.OpSym => root.symbols(Name.mkUnlocatedNName(sym.namespace))(sym.name)
     case sym: Symbol.ModuleSym => root.symbols(Name.mkUnlocatedNName(sym.ns.init))(sym.ns.last)
+    case sym: Symbol.StructFieldSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
     case sym: Symbol.RegionSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
     case sym: Symbol.VarSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
     case sym: Symbol.KindedTypeVarSym => throw InternalCompilerException(s"unexpected symbol $sym", sym.loc)
@@ -3864,9 +3880,9 @@ object Resolver {
   /**
     * Enum indicating whether a type variable may be a wildcard.
     */
-  private sealed trait Wildness
+  private sealed trait WildPolicy
 
-  private object Wildness {
+  private object WildPolicy {
     /**
       * Indicates that wildcard type variables should be recorded.
       *
@@ -3874,17 +3890,17 @@ object Resolver {
       *
       * The field `syms` is mutable and is appended to each time a wildcard type variable is visited.
       */
-    case class RecordWild(syms: ArrayBuffer[(Name.Ident, Symbol.UnkindedTypeVarSym)]) extends Wildness
+    case class RecordWild(syms: ArrayBuffer[(Name.Ident, Symbol.UnkindedTypeVarSym)]) extends WildPolicy
 
     /**
       * Indicates that wildcard type variables are allowed.
       */
-    case object AllowWild extends Wildness
+    case object AllowWild extends WildPolicy
 
     /**
       * Indicates that wildcard type variables are forbidden.
       */
-    case object ForbidWild extends Wildness
+    case object ForbidWild extends WildPolicy
   }
 
   /**

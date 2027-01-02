@@ -12,11 +12,11 @@ mod Test.Equality.Tag {
 
     @Test
     def testEqTag03(): Unit \ Assert =
-        assertEq(expected = (Ok(42): Result[Unit, _]), Ok(42))
+        assertEq(expected = (Ok(42): Result[Unit, Int32]), Ok(42))
 
     @Test
     def testEqTag04(): Unit \ Assert =
-        assertEq(expected = (Err(42): Result[_, Unit]), Err(42))
+        assertEq(expected = (Err(42): Result[Int32, Unit]), Err(42))
 
     @Test
     def testEqTag05(): Unit \ Assert =
@@ -28,11 +28,11 @@ mod Test.Equality.Tag {
 
     @Test
     def testEqTag07(): Unit \ Assert =
-        assertEq(expected = (Some(Ok(42)): Option[Result[Unit, _]]), Some(Ok(42)))
+        assertEq(expected = (Some(Ok(42)): Option[Result[Unit, Int32]]), Some(Ok(42)))
 
     @Test
     def testEqTag08(): Unit \ Assert =
-        assertEq(expected = (Ok(Some(42)): Result[Unit, _]), Ok(Some(42)))
+        assertEq(expected = (Ok(Some(42)): Result[Unit, Option[Int32]]), Ok(Some(42)))
 
     @Test
     def testEqTag09(): Unit \ Assert =
@@ -48,11 +48,11 @@ mod Test.Equality.Tag {
 
     @Test
     def testNeqTag03(): Unit \ Assert =
-        assertNeq(unexpected = (Ok(21): Result[Unit, _]), Ok(42))
+        assertNeq(unexpected = (Ok(21): Result[Unit, Int32]), Ok(42))
 
     @Test
     def testNeqTag04(): Unit \ Assert =
-        assertNeq(unexpected = (Err(21): Result[_, Unit]), Err(42))
+        assertNeq(unexpected = (Err(21): Result[Int32, Unit]), Err(42))
 
     @Test
     def testNeqTag05(): Unit \ Assert =

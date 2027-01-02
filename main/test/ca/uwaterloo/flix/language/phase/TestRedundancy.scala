@@ -49,69 +49,6 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
     expectError[RedundancyError.DuplicateExtPattern](result)
   }
 
-  test("HiddenVarSym.Let.01") {
-    val input =
-      s"""
-         |def f(): Int32 =
-         |    let _x = 123;
-         |    _x
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
-  test("HiddenVarSym.Lambda.01") {
-    val input =
-      s"""
-         |def f(): Int32 =
-         |    let f = _x -> _x;
-         |    f(123)
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
-  test("HiddenVarSym.Match.01") {
-    val input =
-      s"""
-         |def f(): (Int32, Int32) =
-         |    match (123, 456) {
-         |        case (_x, _y) => (_x, _y)
-         |    }
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
-  test("HiddenVarSym.ExtMatch.01") {
-    val input =
-      s"""
-         |def f(): Int32 =
-         |    ematch xvar A(123) {
-         |        case A(_x) => _x
-         |    }
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
-  test("HiddenVarSym.Select.01") {
-    val input =
-      raw"""
-           |def f(rx: Receiver[Int32]): Int32 \ {Chan, NonDet} =
-           |    select {
-           |        case _x <- recv(rx) => _x
-           |    }
-           |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibMin)
-    expectError[RedundancyError.HiddenVarSym](result)
-  }
-
   test("ShadowedName.Def.01") {
     val input =
       """
@@ -837,6 +774,104 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
     expectSuccess(result)
   }
 
+  test("RedundantUnusedAnnotation.Def.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    def f(): Bool = true
+         |
+         |    pub def g(): Bool = f()
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Def.02") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    pub def f(): Bool = true
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Val.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    val v: Bool = true
+         |
+         |    pub def g(): Bool = v
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Eff.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    pub eff E
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Enum.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    pub enum Color {
+         |        case Red,
+         |        case Blue
+         |    }
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Enum.02") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    enum Color {
+         |        case Red,
+         |        case Blue
+         |    }
+         |
+         |    pub def f(): Color = Color.Red
+         |
+         |    pub def g(): Color = Color.Blue
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Struct.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    pub struct Color[r] { }
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
   test("UnusedFormalParam.Def.01") {
     val input =
       s"""
@@ -940,247 +975,6 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
         """.stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[RedundancyError.UnusedFormalParam](result)
-  }
-
-  test("UnusedTypeParamSignature.Def.01") {
-    val input =
-      s"""
-         |pub def f[a: Type](): Int32 = 123
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParamSignature](result)
-  }
-
-  test("UnusedTypeParamSignature.Def.02") {
-    val input =
-      s"""
-         |pub def f[a: Type, b: Type](x: a): a = x
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParamSignature](result)
-  }
-
-  test("UnusedTypeParamSignature.Def.03") {
-    val input =
-      s"""
-         |pub def f[a: Type, b: Type](x: b): b = x
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParamSignature](result)
-  }
-
-  test("UnusedTypeParamSignature.Def.04") {
-    val input =
-      s"""
-         |pub def f[a: Type, b: Type, c: Type](x: a, y: c): (a, c) = (x, y)
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParamSignature](result)
-  }
-
-  test("UnusedTypeParamSignature.Def.05") {
-    val input =
-      s"""
-         |pub def f[a: Type](x: Int32): Int32 = {
-         | let x: a = ???;
-         | 1
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParamSignature](result)
-  }
-
-  test("UnusedTypeParam.Struct.01") {
-    val input =
-      s"""
-         |struct Box[a, r] { }
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Struct.02") {
-    val input =
-      s"""
-         |struct Box[a, b, r] {
-         |    box: b
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Struct.03") {
-    val input =
-      s"""
-         |struct Box[a, b, r] {
-         |    box: b
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Struct.04") {
-    val input =
-      s"""
-         |struct Box[a, b, c, r] {
-         |    box: (a, c)
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Struct.05") {
-    val input =
-      s"""
-         |enum Box[a, b, c, r] {
-         |    f1: a
-         |    f2: b
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Effect.01") {
-    val input =
-      s"""
-         |eff E[a] {
-         |    def op(): Unit
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Effect.02") {
-    val input =
-      s"""
-         |eff E[a, b] {
-         |    def op(x: a): Unit
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Effect.03") {
-    val input =
-      s"""
-         |eff E[a, b] {
-         |    def op(): b
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Effect.04") {
-    val input =
-      s"""
-         |eff E[a, b, c] {
-         |    def op1(x: a): Unit
-         |    def op2(): c
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Effect.05") {
-    val input =
-      s"""
-         |eff E[a]
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Enum.01") {
-    val input =
-      s"""
-         |enum Box[a] {
-         |    case Box
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Enum.02") {
-    val input =
-      s"""
-         |enum Box[a, b] {
-         |    case Box(a)
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Enum.03") {
-    val input =
-      s"""
-         |enum Box[a, b] {
-         |    case Box(b)
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Enum.04") {
-    val input =
-      s"""
-         |enum Box[a, b, c] {
-         |    case Box(a, c)
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.Enum.05") {
-    val input =
-      s"""
-         |enum Box[a, b, c] {
-         |    case A(a),
-         |    case B(c)
-         |}
-         |
-       """.stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
-  }
-
-  test("UnusedTypeParam.TypeAlias.01") {
-    val input =
-      """
-        |type alias T[a] = Int32
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[RedundancyError.UnusedTypeParam](result)
   }
 
   test("UnusedVarSym.Let.01") {

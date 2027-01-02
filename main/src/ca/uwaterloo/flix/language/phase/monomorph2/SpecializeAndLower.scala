@@ -297,9 +297,9 @@ private[monomorph2] object SpecializeAndLower {
       MonoAst.Expr.Lambda(param, runWith, t, loc)
 
     case TypedAst.Expr.RunWith(exp1, exp2, tpe, eff, loc) =>
-      // `run exp1 with exp2` lowers to `exp2(_runWith -> exp1)`.
+      // `run exp1 with exp2` lowers to `exp2(_ -> exp1)`.
       val e1 = visitExp(exp1, env0, subst)
-      val unitParam = MonoAst.FormalParam(Symbol.freshVarSym("_runWith", BoundBy.FormalParam, loc.asSynthetic)(RegionScope.Top, flix), Type.Unit, Occur.Unknown, loc.asSynthetic)
+      val unitParam = MonoAst.FormalParam(Symbol.freshWildVarSym(BoundBy.FormalParam, loc.asSynthetic)(RegionScope.Top, flix), Type.Unit, Occur.Unknown, loc.asSynthetic)
       val thunkType = Type.mkArrowWithEffect(Type.Unit, e1.eff, e1.tpe, loc.asSynthetic)
       val thunk = MonoAst.Expr.Lambda(unitParam, e1, thunkType, loc.asSynthetic)
       val t = visitType(tpe, subst)
@@ -965,7 +965,7 @@ private[monomorph2] object SpecializeAndLower {
       val innerLambda =
         TypedAst.Expr.Lambda(
           TypedAst.FormalParam(
-            TypedAst.Binder(Symbol.freshVarSym("_", BoundBy.FormalParam, expLoc)(RegionScope.Top, flix), Type.Unit),
+            TypedAst.Binder(Symbol.freshWildVarSym(BoundBy.FormalParam, expLoc)(RegionScope.Top, flix), Type.Unit),
             Type.Unit,
             TypeSource.Inferred,
             Decreasing.NonDecreasing,
@@ -2064,7 +2064,7 @@ private[monomorph2] object SpecializeAndLower {
 
     // Special case: No free variables.
     if (fvs.isEmpty) {
-      val sym = Symbol.freshVarSym("_unit", BoundBy.FormalParam, loc)(RegionScope.Top, flix)
+      val sym = Symbol.freshWildVarSym(BoundBy.FormalParam, loc)(RegionScope.Top, flix)
       // Construct a lambda that takes the unit argument.
       val fparam = MonoAst.FormalParam(sym, Type.Unit, Occur.Unknown, loc)
       val tpe = Type.mkPureArrow(Type.Unit, exp.tpe, loc)
@@ -2399,7 +2399,7 @@ private[monomorph2] object SpecializeAndLower {
     * and `"terms" == termsVar.text`.
     */
   private def mkExtVarBody(preds: List[(Name.Pred, List[Type])], predSymVar: Symbol.VarSym, termsVar: Symbol.VarSym, tpe: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
-    val nameVar = Symbol.freshVarSym(Name.Ident("name", loc), BoundBy.Pattern)(RegionScope.Top, flix)
+    val nameVar = Symbol.freshVarSym("name", BoundBy.Pattern, loc)(RegionScope.Top, flix)
     MonoAst.Expr.Match(
       exp = MonoAst.Expr.Var(predSymVar, Types.Fixpoint.Ast.Shared.PredSym, loc),
       rules = List(

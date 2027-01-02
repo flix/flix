@@ -95,12 +95,12 @@ class TestHighlighter extends AnyFunSuite with TestUtils {
     assert(output.contains("|"))
   }
 
-  test("Highlighter.RedundancyError.HiddenVarSym.01") {
+  test("Highlighter.RedundancyError.UnusedVarSym.01") {
     val input =
       """
         |def f(): Int32 =
-        |    let _x = 123;
-        |    _x
+        |    let x = 123;
+        |    456
         |""".stripMargin
     val (root, errors) = check(input, Options.TestWithLibNix)
     val output = CompilationMessage.formatAll(errors)(AnsiTerminalFormatter, root)

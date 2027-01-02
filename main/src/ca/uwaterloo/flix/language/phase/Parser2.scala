@@ -871,14 +871,14 @@ object Parser2 {
     *
     * Use these together with [[nameUnqualified]] and [[nameAllowQualified]].
     */
-  private val NAME_LIKE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameMath, TokenKind.GenericOperator, TokenKind.Underscore)
-  private val NAME_DEFINITION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameMath, TokenKind.GenericOperator)
-  private val NAME_FUNCTION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.GenericOperator)
-  private val NAME_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.Underscore)
-  private val NAME_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.Underscore)
+  private val NAME_LIKE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator, TokenKind.Underscore)
+  private val NAME_DEFINITION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
+  private val NAME_FUNCTION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
+  private val NAME_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore)
+  private val NAME_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore)
   private val NAME_JAVA: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_QNAME: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
-  private val NAME_USE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameMath, TokenKind.GenericOperator)
+  private val NAME_USE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
   private val NAME_PACKAGE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_FIELD: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
@@ -896,7 +896,7 @@ object Parser2 {
     *
     * Such a name is never a qualifier. A dot after it is a method call, e.g. `x.length()` or `∆.length()`.
     */
-  private val NAME_TAIL: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameMath)
+  private val NAME_TAIL: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol)
 
   /** Consumes a token if kind is in `kinds` and wraps it in a [[TreeKind.Ident]]. */
   private def nameUnqualified(kinds: Set[TokenKind])(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
@@ -1860,14 +1860,14 @@ object Parser2 {
         case TokenKind.KeywordAnd => Some(BinaryOp.And)
         case TokenKind.KeywordInstanceOf => Some(BinaryOp.InstanceOf)
         case TokenKind.KeywordOr => Some(BinaryOp.Or)
+        case TokenKind.MathSymbol => Some(BinaryOp.UserOp)
         case TokenKind.Minus => Some(BinaryOp.Minus)
-        case TokenKind.NameMath => Some(BinaryOp.NameMath)
         case TokenKind.Plus => Some(BinaryOp.Plus)
         case TokenKind.Slash => Some(BinaryOp.Slash)
         case TokenKind.Star => Some(BinaryOp.Star)
-        case TokenKind.Tick => Some(BinaryOp.InfixFunction)
+        case TokenKind.Tick => Some(BinaryOp.UserOp)
         case TokenKind.ColonColonColon => Some(BinaryOp.TripleColon)
-        case TokenKind.GenericOperator => Some(BinaryOp.UserDefinedOperator)
+        case TokenKind.AsciiOperator => Some(BinaryOp.UserOp)
         case _ => None
       }
     }
@@ -1879,17 +1879,17 @@ object Parser2 {
       TokenKind.AngleREqual,
       TokenKind.AngledEqual,
       TokenKind.AngledPlus,
+      TokenKind.AsciiOperator,
       TokenKind.BangEqual,
       TokenKind.ColonColon,
       TokenKind.ColonColonColon,
       TokenKind.ColonColonTight,
       TokenKind.EqualEqual,
-      TokenKind.GenericOperator,
       TokenKind.KeywordAnd,
       TokenKind.KeywordInstanceOf,
       TokenKind.KeywordOr,
+      TokenKind.MathSymbol,
       TokenKind.Minus,
-      TokenKind.NameMath,
       TokenKind.Plus,
       TokenKind.Slash,
       TokenKind.Star,
@@ -1900,8 +1900,8 @@ object Parser2 {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
       assert(atAny(FIRST_BINARY_OP))
       peekBinaryOp() match {
-        case Some(BinaryOp.InfixFunction) =>
-          infixFunction()
+        case Some(BinaryOp.UserOp) if at(TokenKind.Tick) =>
+          backtickedName()
         case Some(_) =>
           val markOp = open()
           advance()
@@ -1913,20 +1913,19 @@ object Parser2 {
       }
     }
 
-    private def infixFunction()(implicit s: State): Mark.Closed = {
+    private def backtickedName()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
       assert(at(TokenKind.Tick))
       val mark = open()
       advance()
       nameAllowQualified(NAME_DEFINITION)
-      expect(TokenKind.Tick, Some("Infix function is missing a closing '`'"))
+      expect(TokenKind.Tick, Some("Backticked name is missing a closing '`'"))
       close(mark, TreeKind.Operator)
     }
 
     /** Returns the unary operator type of the current token, or `None` if the current token is not a unary operator. */
     private def peekUnaryOp(kind: TokenKind): Option[UnaryOp] = {
       kind match {
-        case TokenKind.KeywordDiscard => Some(UnaryOp.Discard)
         case TokenKind.KeywordForce => Some(UnaryOp.Force)
         case TokenKind.KeywordLazy => Some(UnaryOp.Lazy)
         case TokenKind.KeywordNot => Some(UnaryOp.Not)
@@ -1938,23 +1937,21 @@ object Parser2 {
 
     sealed trait Op {
 
-      /** Precedence for operators, lower is higher precedence. */
+      /** Precedence for operators, a higher number binds tighter. */
       private def precedence: Int = this match {
-        case BinaryOp.InstanceOf => 0
         case BinaryOp.Or => 1
         case BinaryOp.And => 2
         case BinaryOp.EqualEqual | BinaryOp.AngledEqual | BinaryOp.BangEqual => 3
         case BinaryOp.AngleL | BinaryOp.AngleR | BinaryOp.AngleLEqual | BinaryOp.AngleREqual => 4
-        case BinaryOp.ColonColon | BinaryOp.TripleColon => 5
-        case BinaryOp.Plus | BinaryOp.Minus => 6
-        case BinaryOp.Star | BinaryOp.Slash => 7
-        case BinaryOp.AngledPlus => 8
-        case UnaryOp.Discard => 9
-        case BinaryOp.InfixFunction => 10
-        case BinaryOp.UserDefinedOperator | BinaryOp.NameMath => 11
-        case UnaryOp.Lazy | UnaryOp.Force => 12
-        case UnaryOp.Plus | UnaryOp.Minus => 13
-        case UnaryOp.Not => 14
+        case BinaryOp.InstanceOf => 5
+        case BinaryOp.ColonColon | BinaryOp.TripleColon => 6
+        case BinaryOp.Plus | BinaryOp.Minus => 7
+        case BinaryOp.Star | BinaryOp.Slash => 8
+        case BinaryOp.AngledPlus => 9
+        // A backticked name, an ASCII operator, and a math symbol have the same precedence.
+        case BinaryOp.UserOp => 10
+        // A unary operator binds tighter than every binary operator.
+        case UnaryOp.Force | UnaryOp.Lazy | UnaryOp.Minus | UnaryOp.Not | UnaryOp.Plus => 11
       }
 
       /**
@@ -1981,8 +1978,6 @@ object Parser2 {
     sealed trait UnaryOp extends Op
 
     private object UnaryOp {
-
-      case object Discard extends UnaryOp
 
       case object Force extends UnaryOp
 
@@ -2020,13 +2015,9 @@ object Parser2 {
 
       case object EqualEqual extends BinaryOp
 
-      case object InfixFunction extends BinaryOp
-
       case object InstanceOf extends BinaryOp
 
       case object Minus extends BinaryOp
-
-      case object NameMath extends BinaryOp
 
       case object Or extends BinaryOp
 
@@ -2038,7 +2029,7 @@ object Parser2 {
 
       case object TripleColon extends BinaryOp
 
-      case object UserDefinedOperator extends BinaryOp
+      case object UserOp extends BinaryOp
 
     }
 
@@ -2105,13 +2096,12 @@ object Parser2 {
         case TokenKind.NameLowercase if nth(1) == TokenKind.ArrowThinRWhitespace => unaryLambdaExpr()
         case TokenKind.NameLowercase => nameAllowQualified(NAME_FIELD)
         case TokenKind.NameUppercase
-             | TokenKind.NameMath => if (nth(1) == TokenKind.ArrowThinRWhitespace) unaryLambdaExpr() else nameAllowQualified(NAME_DEFINITION)
+             | TokenKind.MathSymbol => if (nth(1) == TokenKind.ArrowThinRWhitespace) unaryLambdaExpr() else nameAllowQualified(NAME_DEFINITION)
         case TokenKind.Minus
              | TokenKind.KeywordNot
              | TokenKind.Plus
              | TokenKind.KeywordLazy
-             | TokenKind.KeywordForce
-             | TokenKind.KeywordDiscard => unaryExpr()
+             | TokenKind.KeywordForce => unaryExpr()
         case TokenKind.KeywordIf => ifThenElseExpr()
         case TokenKind.KeywordLet => letMatchExpr()
         case TokenKind.Annotation | TokenKind.KeywordDef => localDefExpr()
@@ -2141,6 +2131,7 @@ object Parser2 {
         case TokenKind.KeywordGlobal => globalExpr()
         case TokenKind.KeywordSelect => selectExpr()
         case TokenKind.KeywordSpawn => spawnExpr()
+        case TokenKind.KeywordDiscard => discardExpr()
         case TokenKind.KeywordPar => parYieldExpr()
         case TokenKind.KeywordPSolve => fixpointSolveExpr(isPSolve = true)
         case TokenKind.HashCurlyL => fixpointConstraintSetExpr()
@@ -2381,8 +2372,7 @@ object Parser2 {
       TokenKind.KeywordNot,
       TokenKind.Plus,
       TokenKind.KeywordLazy,
-      TokenKind.KeywordForce,
-      TokenKind.KeywordDiscard
+      TokenKind.KeywordForce
     )
 
     private def unaryExpr()(implicit s: State): Mark.Closed = {
@@ -3193,6 +3183,15 @@ object Parser2 {
       close(mark, TreeKind.Expr.Spawn)
     }
 
+    private def discardExpr()(implicit s: State): Mark.Closed = {
+      implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
+      assert(at(TokenKind.KeywordDiscard))
+      val mark = open()
+      expect(TokenKind.KeywordDiscard)
+      expression()
+      close(mark, TreeKind.Expr.Discard)
+    }
+
     private def parYieldExpr()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
       assert(at(TokenKind.KeywordPar))
@@ -3480,7 +3479,7 @@ object Parser2 {
       val mark = open()
       var lhs = nth(0) match {
         case TokenKind.NameLowercase
-             | TokenKind.NameMath
+             | TokenKind.MathSymbol
              | TokenKind.Underscore
              | TokenKind.KeywordQuery => variablePat()
         case TokenKind.LiteralString
@@ -3659,30 +3658,37 @@ object Parser2 {
     }
 
     /**
-      * A precedence table for type operators, mapping each operator to its precedence level,
-      * where lower is higher precedence.
+      * Returns the precedence of the type operator `kind`, a higher number binds tighter.
+      *
+      * Returns `-1` if `kind` is not a type operator.
       */
-    private val TYPE_OP_PRECEDENCE: Map[TokenKind, Int] = List(
-      // Binary ops.
-      List(TokenKind.ArrowThinRWhitespace),
-      List(TokenKind.KeywordRvadd, TokenKind.KeywordRvsub),
-      List(TokenKind.KeywordRvand),
-      List(TokenKind.Plus, TokenKind.Minus),
-      List(TokenKind.Ampersand),
-      List(TokenKind.KeywordXor),
-      List(TokenKind.KeywordOr),
-      List(TokenKind.KeywordAnd),
-      // Unary ops.
-      List(TokenKind.KeywordRvnot, TokenKind.Tilde, TokenKind.KeywordNot)
-    ).zipWithIndex.flatMap { case (ops, level) => ops.map(_ -> level) }.toMap
+    private def typeOpPrecedence(kind: TokenKind): Int = kind match {
+      // Binary operators.
+      case TokenKind.ArrowThinRWhitespace => 1
+      case TokenKind.KeywordRvadd => 2
+      case TokenKind.KeywordRvsub => 2
+      case TokenKind.KeywordRvand => 3
+      case TokenKind.Plus => 4
+      case TokenKind.Minus => 4
+      case TokenKind.Ampersand => 5
+      case TokenKind.KeywordOr => 6
+      case TokenKind.KeywordXor => 7
+      case TokenKind.KeywordAnd => 8
+      // Unary operators.
+      case TokenKind.KeywordRvnot => 9
+      case TokenKind.Tilde => 9
+      case TokenKind.KeywordNot => 9
+      // Not a type operator.
+      case _ => -1
+    }
 
     private def rightBindsTighter(left: TokenKind, right: TokenKind): Boolean = {
-      val rt = TYPE_OP_PRECEDENCE.getOrElse(right, -1)
+      val rt = typeOpPrecedence(right)
       if (rt == -1) {
         return false
       }
 
-      val lt = TYPE_OP_PRECEDENCE.getOrElse(left, -1)
+      val lt = typeOpPrecedence(left)
       if (lt == -1) {
         assert(left == TokenKind.Eof)
         return true
@@ -3718,8 +3724,8 @@ object Parser2 {
       zeroOrMore(
         namedTokenSet = NamedTokenSet.Parameter,
         getItem = parameter,
-        // A math name is not a type parameter, but we let `parameter` report it.
-        checkForItem = kind => NAME_TYPE_VARIABLE.contains(kind) || kind == TokenKind.NameMath,
+        // A math symbol is not a type parameter, but we let `parameter` report it.
+        checkForItem = kind => NAME_TYPE_VARIABLE.contains(kind) || kind == TokenKind.MathSymbol,
         delimiterL = TokenKind.BracketL,
         delimiterR = TokenKind.BracketR,
         breakWhen = _.isRecoverInType,
@@ -3730,8 +3736,8 @@ object Parser2 {
     private def parameter()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Unknown
       val mark = open()
-      if (at(TokenKind.NameMath)) {
-        return advanceWithError(mathNameInType(NamedTokenSet.Parameter), Some(mark))
+      if (at(TokenKind.MathSymbol)) {
+        return advanceWithError(mathSymbolInType(NamedTokenSet.Parameter), Some(mark))
       }
       nameUnqualified(NAME_TYPE_VARIABLE)
       if (at(TokenKind.Colon)) {
@@ -3803,7 +3809,7 @@ object Parser2 {
       nth(0) match {
         case TokenKind.NameUppercase => nameAllowQualified(NAME_TYPE)
         case TokenKind.Underscore => nameUnqualified(NAME_TYPE_VARIABLE)
-        case TokenKind.NameMath => advanceWithError(mathNameInType(NamedTokenSet.Type))
+        case TokenKind.MathSymbol => advanceWithError(mathSymbolInType(NamedTokenSet.Type))
         case TokenKind.NameLowercase => variableType()
         case TokenKind.KeywordUniv
              | TokenKind.KeywordFalse
@@ -3828,12 +3834,12 @@ object Parser2 {
     }
 
     /**
-      * Returns the error for a math name in a type.
+      * Returns the error for a math symbol in a type.
       *
-      * A math name is a term-level name: it is neither a type nor a type variable.
+      * A math symbol is a term-level name: it is neither a type nor a type variable.
       */
-    private def mathNameInType(expected: NamedTokenSet)(implicit sctx: SyntacticContext, s: State): ParseError =
-      UnexpectedToken(expected = expected, actual = Some(TokenKind.NameMath), sctx = sctx, hint = Some("a math name cannot be used as a type or as a type variable."), loc = currentSourceLocation())
+    private def mathSymbolInType(expected: NamedTokenSet)(implicit sctx: SyntacticContext, s: State): ParseError =
+      UnexpectedToken(expected = expected, actual = Some(TokenKind.MathSymbol), sctx = sctx, hint = Some("a math symbol cannot be used as a type or as a type variable."), loc = currentSourceLocation())
 
     private def variableType()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Unknown
@@ -4169,11 +4175,11 @@ object Parser2 {
           breakWhen = kind => kind == TokenKind.Equal || kind.isFirstInExp
         )
         case TokenKind.NameLowercase
-             | TokenKind.NameMath
+             | TokenKind.MathSymbol
              | TokenKind.Underscore => nameUnqualified(NAME_VARIABLE)
         case at =>
           val error = UnexpectedToken(
-            expected = NamedTokenSet.FromKinds(Set(TokenKind.ParenL, TokenKind.NameLowercase, TokenKind.NameMath, TokenKind.Underscore)),
+            expected = NamedTokenSet.FromKinds(Set(TokenKind.ParenL, TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore)),
             actual = Some(at),
             sctx,
             loc = currentSourceLocation()

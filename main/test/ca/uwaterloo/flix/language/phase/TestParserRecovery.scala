@@ -22,25 +22,25 @@ import org.scalatest.funsuite.AnyFunSuite
   */
 class TestParserRecovery extends AnyFunSuite with TestUtils {
 
-  test("UnterminatedInfixFunction.01") {
+  test("UnterminatedBacktickedName.01") {
     val input = "1 `add 2"
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError](result)
   }
 
-  test("UnterminatedInfixFunction.02") {
+  test("UnterminatedBacktickedName.02") {
     val input = "1 `add/*this is a block comment*/` 2"
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError](result)
   }
 
-  test("UnterminatedInfixFunction.03") {
+  test("UnterminatedBacktickedName.03") {
     val input = "1 `add 2"
     val result = check(input, Options.TestWithLibNix)
     expectError[ParseError](result)
   }
 
-  test("MalformedInfixFunction.01") {
+  test("MalformedBacktickedName.01") {
     val input =
       """
         |def foo(): Int32 = 1 `checked_cast` 2
@@ -51,7 +51,7 @@ class TestParserRecovery extends AnyFunSuite with TestUtils {
     expectMain(result)
   }
 
-  test("MalformedInfixFunction.02") {
+  test("MalformedBacktickedName.02") {
     val input =
       """
         |def foo(): Int32 = 1 `A.checked_cast` 2
@@ -62,7 +62,7 @@ class TestParserRecovery extends AnyFunSuite with TestUtils {
     expectMain(result)
   }
 
-  test("MalformedInfixFunction.03") {
+  test("MalformedBacktickedName.03") {
     val input =
       """
         |def foo(): Int32 = 1 `123` 2
@@ -73,7 +73,7 @@ class TestParserRecovery extends AnyFunSuite with TestUtils {
     expectMain(result)
   }
 
-  test("MalformedInfixFunction.04") {
+  test("MalformedBacktickedName.04") {
     val input =
       """
         |def foo(): Int32 = 1 `` 2
@@ -84,7 +84,7 @@ class TestParserRecovery extends AnyFunSuite with TestUtils {
     expectMain(result)
   }
 
-  test("MalformedInfixFunction.05") {
+  test("MalformedBacktickedName.05") {
     val input =
       """
         |def foo(): Int32 = 1 `def` 2

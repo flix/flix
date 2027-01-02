@@ -16,21 +16,21 @@ pub eff Write[r: Region]
 ///
 /// Type of proxies that carry type information where a witness is not available.
 ///
-pub enum Proxy[_: Type] {
+pub enum Proxy[a: Type] {
     case Proxy
 }
 
 ///
 /// Type of proxies that carry effect information where a witness is not available.
 ///
-pub enum ProxyEff[_: Eff] {
+pub enum ProxyEff[ef: Eff] {
     case Proxy
 }
 
 ///
 /// Type of proxies that carry type-level Boolean information where a witness is not available.
 ///
-pub enum ProxyBool[_: Bool] {
+pub enum ProxyBool[b: Bool] {
     case Proxy
 }
 

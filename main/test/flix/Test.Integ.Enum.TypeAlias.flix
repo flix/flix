@@ -19,7 +19,7 @@ mod Test.Integ.Enum.TypeAlias {
         case E(T[ef])
     }
 
-    pub type alias Phantom[_: Type] = Bool
+    pub type alias Phantom[a: Type] = Bool
     pub enum E2[a: Type] {
         case E2(Phantom[a])
     }

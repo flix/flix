@@ -10,8 +10,8 @@ import ca.uwaterloo.flix.api.Flix
 import ca.uwaterloo.flix.language.ast.TypedAst.*
 import ca.uwaterloo.flix.language.ast.TypedAst.Predicate.{Body, Head}
 import ca.uwaterloo.flix.language.ast.ops.TypedAstOps
-import ca.uwaterloo.flix.language.ast.shared.SymUse.{CaseSymUse, DefSymUse, LocalDefSymUse, SigSymUse}
-import ca.uwaterloo.flix.language.ast.shared.{CheckedCastType, TraitConstraint}
+import ca.uwaterloo.flix.language.ast.shared.SymUse.{CaseSymUse, DefSymUse, LocalDefSymUse}
+import ca.uwaterloo.flix.language.ast.shared.{Annotation, Annotations, CheckedCastType, TraitConstraint, Wildness}
 import ca.uwaterloo.flix.language.ast.{Name, SourceLocation, Symbol, Type, TypeConstructor}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.RedundancyError
@@ -77,12 +77,8 @@ object Redundancy {
       checkUnusedDefs()(sctx, root) ++
       checkUnusedVals()(sctx, root) ++
       checkUnusedEffects()(sctx, root) ++
-      checkUnusedTypeParamsEffects()(root) ++
       checkUnusedEnumsAndTags()(sctx, root) ++
-      checkUnusedTypeParamsEnums()(root) ++
       checkUnusedStructsAndFields()(sctx, root) ++
-      checkUnusedTypeParamsStructs()(root) ++
-      checkUnusedTypeParamsTypeAliases()(root) ++
       checkRedundantTraitConstraints()(root, flix)
 
     (root, errors)
@@ -94,7 +90,11 @@ object Redundancy {
   private def checkUnusedDefs()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (defn <- root.defs.values) {
-      if (deadDef(defn)) {
+      if (defn.spec.ann.isUnused) {
+        if (!deadDef(defn)) {
+          result ++= redundantUnusedAnnotations(defn.sym.name, defn.spec.ann)
+        }
+      } else if (deadDef(defn)) {
         result += UnusedDefSym(defn.sym)
       }
     }
@@ -107,7 +107,11 @@ object Redundancy {
   private def checkUnusedVals()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (vl <- root.vals.values) {
-      if (deadVal(vl)) {
+      if (vl.ann.isUnused) {
+        if (!deadVal(vl)) {
+          result ++= redundantUnusedAnnotations(vl.sym.name, vl.ann)
+        }
+      } else if (deadVal(vl)) {
         result += UnusedValSym(vl.sym)
       }
     }
@@ -120,39 +124,12 @@ object Redundancy {
   private def checkUnusedEffects()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (eff <- root.effects.values) {
-      if (deadEffect(eff)) {
-        result += UnusedEffSym(eff.sym)
-      }
-    }
-    result.toList
-  }
-
-  /**
-    * Checks for unused type parameters in effects.
-    *
-    * A type parameter is used if it occurs in the parameters, result type, or constraints of some operation.
-    * The effect of an operation is not consulted: the Kinder adds the effect itself (applied to all its
-    * type parameters) to every operation, so every type parameter would otherwise count as used.
-    */
-  private def checkUnusedTypeParamsEffects()(implicit root: Root): List[RedundancyError] = {
-    val result = new ArrayBuffer[RedundancyError]
-    // A heap effect, i.e. `Read` or `Write`, has no operations: its region parameter is used by the type checker.
-    for (decl <- root.effects.values if !Symbol.isHeapEff(decl.sym)) {
-      val usedTypeVars = Set.newBuilder[Symbol.KindedTypeVarSym]
-      def addTypeVars(tpe: Type): Unit = tpe.typeVars.foreach(tvar => usedTypeVars += tvar.sym)
-      for (op <- decl.ops) {
-        val spec = op.spec
-        spec.fparams.foreach(fparam => addTypeVars(fparam.tpe))
-        addTypeVars(spec.retTpe)
-        spec.tconstrs.foreach(tconstr => addTypeVars(tconstr.arg))
-        spec.econstrs.foreach { econstr =>
-          addTypeVars(econstr.tpe1)
-          addTypeVars(econstr.tpe2)
+      if (eff.ann.isUnused) {
+        if (!deadEffect(eff)) {
+          result ++= redundantUnusedAnnotations(eff.sym.name, eff.ann)
         }
-      }
-      val used = usedTypeVars.result()
-      result ++= decl.tparams.collect {
-        case tparam if deadTypeVar(tparam.sym, used) => UnusedTypeParam(tparam.name, tparam.loc)
+      } else if (deadEffect(eff)) {
+        result += UnusedEffSym(eff.sym)
       }
     }
     result.toList
@@ -164,51 +141,20 @@ object Redundancy {
   private def checkUnusedEnumsAndTags()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (enm <- root.enums.values) {
-      if (deadEnum(enm)) {
-        result += UnusedEnumSym(enm.sym)
-      }
-
-      for ((tag, _) <- enm.cases) {
-        if (deadTag(enm, tag)) {
+      val deadTags = enm.cases.keys.toList.filter(tag => deadTag(enm, tag))
+      if (enm.ann.isUnused) {
+        // The annotation covers the enum and its cases: it is redundant if neither is unused.
+        if (!deadEnum(enm) && deadTags.isEmpty) {
+          result ++= redundantUnusedAnnotations(enm.sym.name, enm.ann)
+        }
+      } else {
+        if (deadEnum(enm)) {
+          result += UnusedEnumSym(enm.sym)
+        }
+        for (tag <- deadTags) {
           result += UnusedEnumTag(enm.sym, tag)
         }
       }
-    }
-    result.toList
-  }
-
-  /**
-    * Checks for unused type parameters in enums.
-    */
-  private def checkUnusedTypeParamsEnums()(implicit root: Root): List[RedundancyError] = {
-    val result = new ArrayBuffer[RedundancyError]
-    for (decl <- root.enums.values) {
-      val usedTypeVars = decl.cases.foldLeft(Set.empty[Symbol.KindedTypeVarSym]) {
-        case (sacc, (_, Case(_, _, tpes, _, _))) => sacc ++ tpes.flatMap(_.typeVars.map(_.sym))
-      }
-      val unusedTypeParams = decl.tparams.filter {
-        tparam =>
-          !usedTypeVars.contains(tparam.sym) &&
-            !tparam.name.name.startsWith("_")
-      }
-      result ++= unusedTypeParams.map(tparam => UnusedTypeParam(tparam.name, tparam.loc))
-    }
-    result.toList
-  }
-
-  /**
-    * Checks for unused type parameters in enums.
-    */
-  private def checkUnusedTypeParamsTypeAliases()(implicit root: Root): List[RedundancyError] = {
-    val result = new ArrayBuffer[RedundancyError]
-    for (decl <- root.typeAliases.values) {
-      val usedTypeVars = decl.tpe.typeVars.map(_.sym)
-      val unusedTypeParams = decl.tparams.filter {
-        tparam =>
-          !usedTypeVars.contains(tparam.sym) &&
-            !tparam.name.name.startsWith("_")
-      }
-      result ++= unusedTypeParams.map(tparam => UnusedTypeParam(tparam.name, tparam.loc))
     }
     result.toList
   }
@@ -219,38 +165,15 @@ object Redundancy {
   private def checkUnusedStructsAndFields()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (struct <- root.structs.values) {
-      if (deadStruct(struct)) {
+      if (struct.ann.isUnused) {
+        if (!deadStruct(struct)) {
+          result ++= redundantUnusedAnnotations(struct.sym.name, struct.ann)
+        }
+      } else if (deadStruct(struct)) {
         result += UnusedStructSym(struct.sym)
       }
     }
 
-    result.toList
-  }
-
-  /**
-    * Checks for unused type parameters in structs.
-    */
-  private def checkUnusedTypeParamsStructs()(implicit root: Root): List[RedundancyError] = {
-    val result = new ArrayBuffer[RedundancyError]
-    for (decl <- root.structs.values) {
-      val usedTypeVars = decl.fields.foldLeft(Set.empty[Symbol.KindedTypeVarSym]) {
-        case (acc, (_, field)) =>
-          acc ++ field.tpe.typeVars.map(_.sym)
-      }
-      val mustBeUsed = if (decl.tparams.nonEmpty && decl.mod.isMutable) {
-        // The struct is mutable: All type parameters except the region parameter must be used.
-        decl.tparams.init
-      } else {
-        // The struct is immutable (or have 0 type parameters): All type parameters must be used.
-        decl.tparams
-      }
-      val unusedTypeParams = mustBeUsed.filter { // the last tparam is implicitly used for the region
-        tparam =>
-          !usedTypeVars.contains(tparam.sym) &&
-            !tparam.name.name.startsWith("_")
-      }
-      result ++= unusedTypeParams.map(tparam => UnusedTypeParam(tparam.name, tparam.loc))
-    }
     result.toList
   }
 
@@ -289,12 +212,9 @@ object Redundancy {
     val usedExp = visitExp(defn.exp, Env.empty ++ defn.spec.fparams.map(_.bnd.sym), RecursionContext.ofDef(defn.sym))
 
     val unusedFormalParams = findUnusedFormalParameters(defn.spec.fparams, usedExp)
-    val unusedTypeParams = findUnusedTypeParameters(defn.spec)
 
     // Check for unused parameters and remove all variable symbols.
-    val usedAll = (usedExp ++
-      unusedFormalParams ++
-      unusedTypeParams).copy(varSyms = Set.empty)
+    val usedAll = (usedExp ++ unusedFormalParams).copy(varSyms = Set.empty)
 
     // If the expression has no holes nor errors then we return usedAll.
     // Otherwise, we discard all unused variable errors.
@@ -315,16 +235,13 @@ object Redundancy {
     val usedExp = sig.exp match {
       case None => Used.empty
       case Some(exp) =>
-        visitExp(exp, Env.empty ++ sig.spec.fparams.map(_.bnd.sym), RecursionContext.ofSig(sig.sym))
+        visitExp(exp, Env.empty ++ sig.spec.fparams.map(_.bnd.sym), RecursionContext.empty)
     }
 
     // Check for unused parameters and remove all variable symbols.
     val unusedFormalParams = sig.exp.toList.flatMap(_ => findUnusedFormalParameters(sig.spec.fparams, usedExp))
-    val unusedTypeParams = findUnusedTypeParameters(sig.spec)
 
-    val usedAll = (usedExp ++
-      unusedFormalParams ++
-      unusedTypeParams).copy(varSyms = Set.empty)
+    val usedAll = (usedExp ++ unusedFormalParams).copy(varSyms = Set.empty)
 
     // If the expression has no holes nor errors then we return usedAll.
     // Otherwise, we discard all unused variable errors.
@@ -343,7 +260,7 @@ object Redundancy {
 
     // Compute the used symbols inside the val. A val has no formal or type parameters, so there is
     // nothing to seed the environment with, and nothing to report as an unused parameter.
-    val usedExp = visitExp(vl.exp, Env.empty, RecursionContext.ofVal)
+    val usedExp = visitExp(vl.exp, Env.empty, RecursionContext.empty)
 
     // Remove all variable symbols.
     val usedAll = usedExp.copy(varSyms = Set.empty)
@@ -366,18 +283,6 @@ object Redundancy {
   }
 
   /**
-    * Finds unused type parameters.
-    */
-  private def findUnusedTypeParameters(spec: Spec): List[UnusedTypeParamSignature] = spec match {
-    case Spec(_, _, _, tparams, fparams, _, tpe, eff, tconstrs, econstrs) =>
-      val tpes = fparams.toList.map(_.tpe) ::: tpe :: eff :: tconstrs.map(_.arg) ::: econstrs.map(_.tpe1) ::: econstrs.map(_.tpe2)
-      val used = tpes.flatMap { t => t.typeVars.map(_.sym) }.toSet
-      tparams.collect {
-        case tparam if deadTypeVar(tparam.sym, used) => UnusedTypeParamSignature(tparam.name, tparam.loc)
-      }
-  }
-
-  /**
     * Finds shadowed type parameters in traits.
     */
   private def findShadowedTraitTypeParams(traitt: Trait): Used = {
@@ -385,7 +290,7 @@ object Redundancy {
     val traitParamName = traitParam.name.name
     val env = Env.empty + (traitParamName, traitParam.loc)
     traitt.sigs.flatMap(_.spec.tparams).foldLeft(Used.empty)({
-      case (acc, tparam) => acc ++ shadowing(tparam.name.name, tparam.name.loc, env)
+      case (acc, tparam) => acc ++ shadowing(tparam.name.name, tparam.sym.isWild, tparam.name.loc, env)
     })
   }
 
@@ -395,16 +300,13 @@ object Redundancy {
   private def visitExp(e0: Expr, env0: Env, rc: RecursionContext)(implicit lctx: LocalContext, sctx: SharedContext, root: Root, flix: Flix): Used = e0 match {
     case Expr.Cst(_, _, _) => Used.empty
 
-    case Expr.Var(sym, _, loc) => (sym.isWild, rc.vars.contains(sym)) match {
-      // Case 1: Non-wild, non-recursive use of sym.
-      case (false, false) => Used.of(sym)
-      // Case 2: Non-wild, recursive use of sym. Does not count as a use.
-      case (false, true) => Used.empty
-      // Case 3: Wild, non-recursive use of sym.
-      case (true, false) => Used.empty + HiddenVarSym(sym, loc)
-      // Case 4: Wild, recursive use of sym.
-      case (true, true) => Used.empty + HiddenVarSym(sym, loc)
-    }
+    case Expr.Var(sym, _, _) =>
+      if (rc.vars.contains(sym)) {
+        // A recursive use of sym does not count as a use.
+        Used.empty
+      } else {
+        Used.of(sym)
+      }
 
     case Expr.Val(symUse, _, _) =>
       sctx.valSyms.put(symUse.sym, ())
@@ -422,7 +324,12 @@ object Redundancy {
 
     case Expr.Use(_, alias, exp, _) =>
       // Check if the alias is shadowing
-      val shadowedName = shadowing(alias.name, alias.loc, env0)
+      val isWild = Wildness.mk(alias.name) match {
+        case Wildness.NotWild => false
+        case Wildness.Wild => true
+        case Wildness.LabelledWild(_) => true
+      }
+      val shadowedName = shadowing(alias.name, isWild, alias.loc, env0)
 
       // Add the name to the environment
       val env = env0 + (alias.name -> alias.loc)
@@ -441,7 +348,7 @@ object Redundancy {
       val innerUsed = visitExp(exp, env1, rc)
 
       // Check if the formal parameter is shadowing.
-      val shadowedVar = shadowing(fparam.bnd.sym.text, fparam.bnd.sym.loc, env0)
+      val shadowedVar = shadowing(fparam.bnd.sym.text, fparam.bnd.sym.isWild, fparam.bnd.sym.loc, env0)
 
       // Check if the lambda parameter symbol is dead.
       if (deadVarSym(fparam.bnd.sym, innerUsed))
@@ -468,7 +375,7 @@ object Redundancy {
       val innerUsed2 = visitExp(exp2, env1, rc)
 
       // Check for shadowing.
-      val shadowedVar = shadowing(sym.text, sym.loc, env0)
+      val shadowedVar = shadowing(sym.text, sym.isWild, sym.loc, env0)
 
       // Check if the let-bound variable symbol is dead in exp2.
       if (deadVarSym(sym, innerUsed2))
@@ -489,7 +396,7 @@ object Redundancy {
 
       // Check for shadowing.
       // Check if the LocalDef variable symbol is dead in exp1 + exp2.
-      val shadowedVar = shadowing(sym.text, sym.loc, env0)
+      val shadowedVar = shadowing(sym.text, sym.isWild, sym.loc, env0)
       val res1 = if (deadVarSym(sym, used))
         (used ++ shadowedVar) - sym + UnusedVarSym(sym)
       else
@@ -497,7 +404,7 @@ object Redundancy {
 
       // Check if the fparams are dead in exp1
       val fparamVars = fparams.toList.map(_.bnd.sym)
-      val shadowedFparamVars = fparamVars.map(s => shadowing(s.text, s.loc, env0))
+      val shadowedFparamVars = fparamVars.map(s => shadowing(s.text, s.isWild, s.loc, env0))
 
       ListOps.zip(fparamVars, shadowedFparamVars).foldLeft(res1) {
         case (acc, (s, shadow)) if deadVarSym(s, innerUsed1) => (acc ++ shadow) - s + UnusedVarSym(s)
@@ -512,7 +419,7 @@ object Redundancy {
       val innerUsed = visitExp(exp, env1, rc)
 
       // Check for shadowing.
-      val shadowedVar = shadowing(sym.text, sym.loc, env0)
+      val shadowedVar = shadowing(sym.text, sym.isWild, sym.loc, env0)
 
       // Check if the let-bound variable symbol is dead in exp.
       if (deadVarSym(sym, innerUsed))
@@ -716,7 +623,7 @@ object Redundancy {
       rules.foldLeft(Used.empty) {
         case (acc, HandlerRule(_, fparams, body, _)) =>
           val syms = fparams.toList.map(_.bnd.sym)
-          val shadowedFparamVars = syms.map(s => shadowing(s.text, s.loc, env0))
+          val shadowedFparamVars = syms.map(s => shadowing(s.text, s.isWild, s.loc, env0))
           val env1 = env0 ++ syms
           val usedBody = visitExp(body, env1, rc)
           ListOps.zip(syms, shadowedFparamVars).foldLeft(acc ++ usedBody) {
@@ -769,11 +676,7 @@ object Redundancy {
       sctx.effSyms.put(opUse.sym.eff, ())
       visitExps(exps, env0, rc)
 
-    case Expr.ApplySig(SigSymUse(sym, _), exps, _, _, _, _, _, _, _) =>
-      // Recursive calls do not count as uses.
-      if (!rc.sig.contains(sym)) {
-        sctx.sigSyms.put(sym, ())
-      }
+    case Expr.ApplySig(_, exps, _, _, _, _, _, _, _) =>
       visitExps(exps, env0, rc)
   }
 
@@ -839,12 +742,10 @@ object Redundancy {
       sctx.structSyms.put(sym, ())
       visitExps(fields.map { case (_, v) => v }, env0, rc) ++ region.map(visitExp(_, env0, rc)).getOrElse(Used.empty)
 
-    case Expr.StructGet(e, field, _, _, _) =>
-      sctx.structFieldSyms.put(field.sym, ())
+    case Expr.StructGet(e, _, _, _, _) =>
       visitExp(e, env0, rc)
 
-    case Expr.StructPut(e1, field, e2, _, _, _) =>
-      sctx.structFieldSyms.put(field.sym, ())
+    case Expr.StructPut(e1, _, e2, _, _, _) =>
       visitExp(e1, env0, rc) ++ visitExp(e2, env0, rc)
 
     case Expr.VectorLit(exps, _, _, _) =>
@@ -934,7 +835,7 @@ object Redundancy {
           val env1 = env0 + sym
 
           // Check for shadowing.
-          val shadowedVar = shadowing(sym.text, sym.loc, env0)
+          val shadowedVar = shadowing(sym.text, sym.isWild, sym.loc, env0)
 
           // Visit the channel and body expressions.
           val chanUsed = visitExp(chan, env1, rc)
@@ -1037,7 +938,7 @@ object Redundancy {
     * Returns the symbols that the free variables shadow in env0.
     */
   private def findShadowedVarSyms(freeVars: Set[Symbol.VarSym], env0: Env): Used = {
-    freeVars.map(sym => shadowing(sym.text, sym.loc, env0)).foldLeft(Used.empty)(_ ++ _)
+    freeVars.map(sym => shadowing(sym.text, sym.isWild, sym.loc, env0)).foldLeft(Used.empty)(_ ++ _)
   }
 
   /**
@@ -1201,20 +1102,33 @@ object Redundancy {
   }
 
   /**
-    * Checks whether the variable symbol `sym` shadows another variable in the environment `env`.
+    * Checks whether the given `name` shadows another name in the environment `env`.
+    *
+    * A wildcard shadows nothing.
     */
-  private def shadowing(name: String, loc: SourceLocation, env: Env): Used =
+  private def shadowing(name: String, isWild: Boolean, loc: SourceLocation, env: Env): Used =
     env.names.get(name) match {
       case None =>
         Used.empty
       case Some(shadowed) =>
-        if (Name.isWild(name))
+        if (isWild)
           Used.empty
         else
           Used.empty +
             ShadowedName(name, shadowing = loc, shadowed = shadowed) +
             ShadowingName(name, shadowing = loc, shadowed = shadowed)
     }
+
+  /**
+    * Returns a [[RedundantUnusedAnnotation]] error for every `@Unused` annotation in `ann`.
+    *
+    * Called for a declaration named `name` that is not reported as unused without the annotation.
+    */
+  private def redundantUnusedAnnotations(name: String, ann: Annotations): List[RedundancyError] = {
+    ann.annotations.collect {
+      case Annotation.Unused(loc) => RedundantUnusedAnnotation(name, loc)
+    }
+  }
 
   /**
     * Returns `true` if the given definition `decl` is unused according to `used`.
@@ -1273,18 +1187,10 @@ object Redundancy {
       !ctx.caseSyms.containsKey(tag)
 
   /**
-    * Returns `true` if the type variable `tvar` is unused according to the argument `used`.
-    */
-  private def deadTypeVar(tvar: Symbol.KindedTypeVarSym, used: Set[Symbol.KindedTypeVarSym]): Boolean = {
-    !tvar.isWild &&
-      !used.contains(tvar)
-  }
-
-  /**
     * Returns `true` if the local variable `tvar` is unused according to the argument `used`.
     */
   private def deadVarSym(sym: Symbol.VarSym, used: Used): Boolean =
-    !sym.text.startsWith("_") &&
+    !sym.isWild &&
       !used.varSyms.contains(sym)
 
   /**
@@ -1431,8 +1337,6 @@ object Redundancy {
       new ConcurrentHashMap(),
       new ConcurrentHashMap(),
       new ConcurrentHashMap(),
-      new ConcurrentHashMap(),
-      new ConcurrentHashMap(),
       new ConcurrentHashMap())
   }
 
@@ -1441,17 +1345,14 @@ object Redundancy {
     *
     * @param defSyms  the def symbols used anywhere in the program.
     * @param valSyms  the val symbols used anywhere in the program.
-    * @param sigSyms  the sig symbols used anywhere in the program.
     * @param effSyms  the eff symbols used anywhere in the program.
     * @param enumSyms the enum symbols used anywhere in the program.
     * @param caseSyms the case symbols used anywhere in the program.
     */
   private case class SharedContext(defSyms: ConcurrentHashMap[Symbol.DefnSym, Unit],
                                    valSyms: ConcurrentHashMap[Symbol.ValSym, Unit],
-                                   sigSyms: ConcurrentHashMap[Symbol.SigSym, Unit],
                                    effSyms: ConcurrentHashMap[Symbol.EffSym, Unit],
                                    structSyms: ConcurrentHashMap[Symbol.StructSym, Unit],
-                                   structFieldSyms: ConcurrentHashMap[Symbol.StructFieldSym, Unit],
                                    enumSyms: ConcurrentHashMap[Symbol.EnumSym, Unit],
                                    caseSyms: ConcurrentHashMap[Symbol.CaseSym, Unit])
 
@@ -1462,25 +1363,21 @@ object Redundancy {
     /**
       * Initializes a context under the given definition.
       */
-    def ofDef(defn: Symbol.DefnSym): RecursionContext = RecursionContext(defn = Some(defn), sig = None, vars = Set.empty)
+    def ofDef(defn: Symbol.DefnSym): RecursionContext = RecursionContext(defn = Some(defn), vars = Set.empty)
 
     /**
-      * Initializes a context under the given signature.
+      * Represents the empty context: there is no enclosing symbol whose uses must be discounted.
+      *
+      * It is the context of a val, which cannot be recursive, and of a signature, whose uses are not tracked.
       */
-    def ofSig(sig: Symbol.SigSym): RecursionContext = RecursionContext(defn = None, sig = Some(sig), vars = Set.empty)
-
-    /**
-      * Initializes a context under a val. A val cannot be recursive, so there is no enclosing
-      * symbol whose uses must be discounted.
-      */
-    def ofVal: RecursionContext = RecursionContext(defn = None, sig = None, vars = Set.empty)
+    val empty: RecursionContext = RecursionContext(defn = None, vars = Set.empty)
   }
 
   /**
-    * Tracks the context of the explored expression, recalling the definition, signature,
+    * Tracks the context of the explored expression, recalling the definition
     * or recursive variable under which it is defined.
     */
-  private case class RecursionContext(defn: Option[Symbol.DefnSym], sig: Option[Symbol.SigSym], vars: Set[Symbol.VarSym]) {
+  private case class RecursionContext(defn: Option[Symbol.DefnSym], vars: Set[Symbol.VarSym]) {
     /**
       * Adds the given variable to the context.
       */

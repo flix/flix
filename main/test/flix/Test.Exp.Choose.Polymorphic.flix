@@ -1,6 +1,6 @@
 mod Test.Exp.Choose.Polymorphic {
 
-    pub restrictable enum Expr[_][t] {
+    pub restrictable enum Expr[s][t] {
         case Cst(t)
         case Var(String)
         case Not(Option[t])

@@ -88,6 +88,7 @@ object PrettyPrinter {
     case TreeKind.Expr.Block => prettyBlock(tree)
     case TreeKind.Expr.CheckedEffectCast => prettyCheckedCast(tree, TokenKind.KeywordCheckedECast, "checked_ecast")
     case TreeKind.Expr.CheckedTypeCast => prettyCheckedCast(tree, TokenKind.KeywordCheckedCast, "checked_cast")
+    case TreeKind.Expr.Discard => keywordSpaced(tree, TokenKind.KeywordDiscard, "discard")
     case TreeKind.Expr.ExtMatch => prettyMatch(tree)
     case TreeKind.Expr.ExtMatchRuleFragment => prettyArrowRuleFragment(tree)
     case TreeKind.Expr.FixpointConstraint => prettyFixpointConstraint(tree)

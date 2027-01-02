@@ -13,7 +13,7 @@ import ca.uwaterloo.flix.language.ast.shared.*
 import ca.uwaterloo.flix.language.ast.{NamedAst, *}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.NameError
-import ca.uwaterloo.flix.util.collection.{ListMap, Nel}
+import ca.uwaterloo.flix.util.collection.{ListMap, Nel, SeqOps}
 import ca.uwaterloo.flix.util.{ChaosMonkey, InternalCompilerException, ParOps}
 
 import java.nio.file.Path
@@ -317,12 +317,8 @@ object Namer {
       cases.foldLeft(table1)(tableDecl)
 
     case NamedAst.Declaration.Struct(_, _, _, sym, _, fields, _) =>
-      val table1 = tryAddToTable(table0, sym.namespace, sym.name, decl)
-      fields.foldLeft(table1)(tableDecl)
-
-    case NamedAst.Declaration.StructField(_, _, sym, _, _) =>
-      // Add a prefix to the name to prevent collisions with other kinds of names.
-      tryAddToTable(table0, sym.namespace, Name.StructFieldPrefix + sym.name, decl)
+      // The fields are not added to the table: a field is looked up through its struct.
+      tryAddToTable(table0, sym.namespace, sym.name, decl)
 
     case NamedAst.Declaration.RestrictableEnum(_, _, _, sym, _, _, _, cases, _) =>
       val table1 = tryAddToTable(table0, sym.namespace, sym.name, decl)
@@ -346,6 +342,9 @@ object Namer {
 
     case caze@NamedAst.Declaration.RestrictableCase(sym, _, _) =>
       tryAddToTable(table0, sym.namespace, sym.name, caze)
+
+    case NamedAst.Declaration.StructField(_, _, sym, _, _) =>
+      throw InternalCompilerException("unexpected tabling of struct field", sym.loc)
 
     case NamedAst.Declaration.AssocTypeDef(_, _, _, _, _, loc) =>
       throw InternalCompilerException("unexpected tabling of associated type definition", loc)
@@ -403,16 +402,19 @@ object Namer {
     * If module `A.B` contains a declaration (enum, struct, effect, or trait) named `B`,
     * the companion's symbol is created with parent namespace `A` (so its canonical identity is `A.B`).
     * The companion is tabled at the parent namespace by the normal `tableDecl` flow, and child
-    * declarations (cases, fields) naturally land at the module namespace `A.B`.
+    * declarations (cases) naturally land at the module namespace `A.B`.
     *
     * This method creates aliases so that old paths still resolve:
     *
     * 1. Downward alias: the companion is added to `[A, B]["B"]` so `A.B.B` resolves.
-    * 2. Old child path aliases: cases/fields are aliased at `[A, B, B]["name"]` so
+    * 2. Old child path aliases: cases are aliased at `[A, B, B]["name"]` so
     *    `use A.B.B.{CaseName}` still resolves (backwards compat).
     * 3. Same-name case alias: if a case shares its name with the enum, it is also added
     *    at `[A]["B"]` so that `infallableLookupSym` on the EnumSym finds both the type
     *    and the constructor.
+    *
+    * Struct fields need no alias: a field is looked up through its struct, and the downward alias
+    * makes the struct the owner of both `A.B` and `A.B.B`.
     */
   private def liftCompanion(table: SymbolTable, modSym: Symbol.ModuleSym, decls: List[NamedAst.Declaration])(implicit sctx: SharedContext): SymbolTable = {
     if (modSym.ns.isEmpty) return table // root module, nothing to lift
@@ -446,7 +448,7 @@ object Namer {
   }
 
   /**
-    * Aliases child declarations (enum cases, struct fields) for backwards compatibility.
+    * Aliases child declarations (enum cases) for backwards compatibility.
     *
     * With the companion at parent namespace `A`, child symbols naturally land at `A.B`.
     * Previously they lived at `A.B.B`, so we alias them there too. Additionally, if a case
@@ -464,10 +466,6 @@ object Namer {
         // Also add same-named cases to the parent namespace for infallableLookupSym.
         cases.filter(_.sym.name == moduleName).foldLeft(t1) { (tbl, caseDecl) =>
           appendDeclToTable(tbl, parentNs, moduleName, caseDecl)
-        }
-      case NamedAst.Declaration.Struct(_, _, _, _, _, fields, _) =>
-        fields.foldLeft(table) { (tbl, fieldDecl) =>
-          addDeclToTable(tbl, oldChildNs, Name.StructFieldPrefix + fieldDecl.sym.name, fieldDecl)
         }
       case _ => table
     }
@@ -568,11 +566,21 @@ object Namer {
         case DesugaredAst.Predicate.Body.Atom(_, _, _, _, terms, _) => terms.flatMap(freeVars)
         case DesugaredAst.Predicate.Body.Functional(idents1, _, _) => idents1
         case DesugaredAst.Predicate.Body.Guard(_, _) => Nil
-      }.distinct.filterNot(_.isWild)
+      }.distinct.filterNot(ident => isWild(ident.name))
+
+      // Check that a wildcard with a label occurs at most once in the body.
+      val labels = bs.flatMap {
+        case DesugaredAst.Predicate.Body.Atom(_, _, _, _, terms, _) => terms.flatMap(wildLabels)
+        case DesugaredAst.Predicate.Body.Functional(_, _, _) => Nil
+        case DesugaredAst.Predicate.Body.Guard(_, _) => Nil
+      }
+      for ((label1, label2) <- SeqOps.getDuplicates(labels, (label: Name.Ident) => label.name)) {
+        sctx.errors.add(NameError.DuplicateWildcard(label1.name, label1.loc, label2.loc))
+      }
 
       val cparams = idents.map {
         case i =>
-          val sym = Symbol.freshVarSym(i, BoundBy.Constraint)
+          val sym = mkVarSym(i, BoundBy.Constraint)
           NamedAst.ConstraintParam(sym, loc)
       }
 
@@ -978,13 +986,13 @@ object Namer {
 
     case DesugaredAst.Expr.Let(ident, exp1, exp2, loc) =>
       // make a fresh variable symbol for the local variable.
-      val sym = Symbol.freshVarSym(ident, BoundBy.Let)
+      val sym = mkVarSym(ident, BoundBy.Let)
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
       NamedAst.Expr.Let(sym, e1, e2, loc)
 
     case DesugaredAst.Expr.LocalDef(ann, ident, fparams, exp1, exp2, loc) =>
-      val sym = Symbol.freshVarSym(ident, BoundBy.LocalDef)
+      val sym = mkVarSym(ident, BoundBy.LocalDef)
       val fps = fparams.map(visitFormalParam(_))
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
@@ -999,7 +1007,7 @@ object Namer {
 
       // Introduce a fresh variable symbol for the region.
       // The fresh variable is considered to be in the region.
-      val sym = Symbol.freshVarSym(ident, BoundBy.Let)(newScope, flix)
+      val sym = mkVarSym(ident, BoundBy.Let)(newScope, flix)
 
       // Visit the body in the inner scope
       val e = visitExp(exp)(newScope, sctx, flix)
@@ -1310,7 +1318,7 @@ object Namer {
     */
   private def visitTryCatchRule(rule0: DesugaredAst.CatchRule)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): NamedAst.CatchRule = rule0 match {
     case DesugaredAst.CatchRule(ident, className, body, loc) =>
-      val sym = Symbol.freshVarSym(ident, BoundBy.CatchRule)
+      val sym = mkVarSym(ident, BoundBy.CatchRule)
       val b = visitExp(body)
       NamedAst.CatchRule(sym, className, b, loc)
   }
@@ -1331,7 +1339,7 @@ object Namer {
   private def visitSelectChannelRule(rule0: DesugaredAst.SelectChannelRule)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): NamedAst.SelectChannelRule = rule0 match {
     case DesugaredAst.SelectChannelRule(ident, exp1, exp2, loc) =>
       // make a fresh variable symbol for the local recursive variable.
-      val sym = Symbol.freshVarSym(ident, BoundBy.SelectRule)
+      val sym = mkVarSym(ident, BoundBy.SelectRule)
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
       NamedAst.SelectChannelRule(sym, e1, e2, loc)
@@ -1351,10 +1359,10 @@ object Namer {
     * Names the given pattern `pat0`.
     */
   private def visitPattern(pat0: DesugaredAst.Pattern)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): NamedAst.Pattern = pat0 match {
-    case DesugaredAst.Pattern.Wild(loc) => NamedAst.Pattern.Wild(loc)
+    case DesugaredAst.Pattern.Wild(_, loc) => NamedAst.Pattern.Wild(loc)
     case DesugaredAst.Pattern.Var(ident, loc) =>
       // make a fresh variable symbol for the local variable.
-      val sym = Symbol.freshVarSym(ident, BoundBy.Pattern)
+      val sym = mkVarSym(ident, BoundBy.Pattern)
       NamedAst.Pattern.Var(sym, loc)
 
     case DesugaredAst.Pattern.Cst(cst, loc) => NamedAst.Pattern.Cst(cst, loc)
@@ -1371,7 +1379,8 @@ object Namer {
           val p = pat1 match {
             case Some(p1) => visitPattern(p1)
             case None =>
-              // Introduce new symbols if there is no pattern
+              // Introduce new symbols if there is no pattern.
+              // The label is not a wildcard: the Weeder gives a wildcard label a pattern.
               val sym = Symbol.freshVarSym(label.name, BoundBy.Pattern, label.loc)
               NamedAst.Pattern.Var(sym, label.loc)
           }
@@ -1407,7 +1416,7 @@ object Namer {
 
     case DesugaredAst.ExtTagPattern.Var(ident, loc) =>
       // make a fresh variable symbol for the local variable.
-      val sym = Symbol.freshVarSym(ident, BoundBy.Pattern)
+      val sym = mkVarSym(ident, BoundBy.Pattern)
       NamedAst.ExtTagPattern.Var(sym, loc)
 
     case DesugaredAst.ExtTagPattern.Unit(loc) =>
@@ -1425,7 +1434,7 @@ object Namer {
       case DesugaredAst.RestrictableChoosePattern.Wild(loc) => NamedAst.RestrictableChoosePattern.Wild(loc)
       case DesugaredAst.RestrictableChoosePattern.Var(ident, loc) =>
         // make a fresh variable symbol for the local variable.
-        val sym = Symbol.freshVarSym(ident, BoundBy.Pattern)
+        val sym = mkVarSym(ident, BoundBy.Pattern)
         NamedAst.RestrictableChoosePattern.Var(sym, loc)
       case DesugaredAst.RestrictableChoosePattern.Error(loc) => NamedAst.RestrictableChoosePattern.Error(loc)
     }
@@ -1470,6 +1479,9 @@ object Namer {
   private def visitType(tpe0: DesugaredAst.Type)(implicit sctx: SharedContext, flix: Flix): NamedAst.Type = tpe0 match {
     case DesugaredAst.Type.Unit(loc) =>
       NamedAst.Type.Unit(loc)
+
+    case DesugaredAst.Type.Wild(label, loc) =>
+      NamedAst.Type.Wild(label, loc)
 
     case DesugaredAst.Type.Var(ident, loc) =>
       //
@@ -1639,11 +1651,25 @@ object Namer {
     */
   private def freeVars(pat0: DesugaredAst.Pattern): List[Name.Ident] = pat0 match {
     case DesugaredAst.Pattern.Var(ident, _) => List(ident)
-    case DesugaredAst.Pattern.Wild(_) => Nil
+    case DesugaredAst.Pattern.Wild(_, _) => Nil
     case DesugaredAst.Pattern.Cst(_, _) => Nil
     case DesugaredAst.Pattern.Tag(_, ps, _) => ps.flatMap(freeVars)
     case DesugaredAst.Pattern.Tuple(elms, _) => elms.toList.flatMap(freeVars)
     case DesugaredAst.Pattern.Record(pats, pat, _) => recordPatternFreeVars(pats) ++ freeVars(pat)
+    case DesugaredAst.Pattern.Error(_) => Nil
+  }
+
+  /**
+    * Returns the labels of the wildcards in the given pattern `pat0`, e.g. `_x` for the wildcard `_x`.
+    */
+  private def wildLabels(pat0: DesugaredAst.Pattern): List[Name.Ident] = pat0 match {
+    case DesugaredAst.Pattern.Var(_, _) => Nil
+    case DesugaredAst.Pattern.Wild(None, _) => Nil
+    case DesugaredAst.Pattern.Wild(Some(label), _) => List(label)
+    case DesugaredAst.Pattern.Cst(_, _) => Nil
+    case DesugaredAst.Pattern.Tag(_, ps, _) => ps.flatMap(wildLabels)
+    case DesugaredAst.Pattern.Tuple(elms, _) => elms.toList.flatMap(wildLabels)
+    case DesugaredAst.Pattern.Record(pats, pat, _) => pats.flatMap(_.pat.toList).flatMap(wildLabels) ++ wildLabels(pat)
     case DesugaredAst.Pattern.Error(_) => Nil
   }
 
@@ -1662,7 +1688,7 @@ object Namer {
     * Does not include wildcard variables.
     */
   private def freeTypeVars(tpe0: DesugaredAst.Type): List[Name.Ident] = tpe0 match {
-    case DesugaredAst.Type.Var(ident, _) if ident.isWild => Nil
+    case DesugaredAst.Type.Wild(_, _) => Nil
     case DesugaredAst.Type.Var(ident, _) => ident :: Nil
     case DesugaredAst.Type.Ambiguous(_, _) => Nil
     case DesugaredAst.Type.Unit(_) => Nil
@@ -1714,7 +1740,7 @@ object Namer {
   private def visitFormalParam(fparam: DesugaredAst.FormalParam)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): NamedAst.FormalParam = fparam match {
     case DesugaredAst.FormalParam(ident, tpe, loc) =>
       // Generate a fresh variable symbol for the identifier.
-      val freshSym = Symbol.freshVarSym(ident, BoundBy.FormalParam)
+      val freshSym = mkVarSym(ident, BoundBy.FormalParam)
 
       // Compute the type of the formal parameter or use the type variable of the symbol.
       val t = tpe.map(visitType)
@@ -1857,11 +1883,29 @@ object Namer {
   }
 
   /**
+    * Creates a variable symbol from the given ident.
+    *
+    * The symbol is a wildcard if the ident is one, with or without a label.
+    */
+  private def mkVarSym(ident: Name.Ident, boundBy: BoundBy)(implicit scope: RegionScope, flix: Flix): Symbol.VarSym = {
+    Symbol.freshVarSym(isWild(ident.name), ident, boundBy)
+  }
+
+  /**
     * Creates a flexible unkinded type variable symbol from the given ident.
     */
   private def mkTypeVarSym(ident: Name.Ident)(implicit flix: Flix): Symbol.UnkindedTypeVarSym = {
     // We use the top scope since this function is only used for creating top-level stuff.
-    Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), ident.loc)(RegionScope.Top, flix)
+    Symbol.freshUnkindedTypeVarSym(isWild(ident.name), VarText.SourceText(ident.name), ident.loc)(RegionScope.Top, flix)
+  }
+
+  /**
+    * Returns `true` if the given `name` is a wildcard, with or without a label.
+    */
+  private def isWild(name: String): Boolean = Wildness.mk(name) match {
+    case Wildness.NotWild => false
+    case Wildness.Wild => true
+    case Wildness.LabelledWild(_) => true
   }
 
   /**

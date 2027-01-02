@@ -1,6 +1,6 @@
 mod Test.Type.Bool {
 
-    enum B[_: Bool] with Eq {
+    enum B[b: Bool] with Eq {
         case B
     }
 
@@ -113,6 +113,12 @@ mod Test.Type.Bool {
     def testXor08(): Bool = assertFalse(mkXor(mkTrue(), mkXor(mkTrue(), mkXor(mkTrue(), mkTrue()))))
 
     @CompileTest
+    def testXorPrecedence01(): Bool = assertTrue(mkOrXor(mkTrue(), mkTrue(), mkTrue()))
+
+    @CompileTest
+    def testXorPrecedence02(): Bool = assertTrue(mkXorOr(mkTrue(), mkTrue(), mkTrue()))
+
+    @CompileTest
     def testNestedFormula01(): Bool = assertTrue(mkNot(mkAnd(mkTrue(), mkFalse())))
 
     @CompileTest
@@ -158,7 +164,7 @@ mod Test.Type.Bool {
     ///
     /// A type-level representation for 2-bit integers.
     ///
-    enum I2[_: Bool, _: Bool] with Eq {
+    enum I2[a: Bool, b: Bool] with Eq {
       case I2
     }
 
@@ -420,7 +426,7 @@ mod Test.Type.Bool {
     @CompileTest
     def test2Mul20(): Bool = isTwo2(mul2(mul2(mkTwo2(), mul2(mkOne2(), mkThree2())), mul2(mkThree2(), mkOne2())))
 
-    enum I4[_: Bool, _: Bool, _: Bool, _: Bool] with Eq {
+    enum I4[a: Bool, b: Bool, c: Bool, d: Bool] with Eq {
       case I4
     }
 
@@ -615,6 +621,8 @@ mod Test.Type.Bool {
     def mkOr(_: B[a], _: B[b]): B[b or a] = B.B
     def mkAnd(_: B[a], _: B[b]): B[b and a] = B.B
     def mkXor(_: B[a], _: B[b]): B[(b and (not a)) or (a and (not b))] = B.B
+    def mkOrXor(_: B[a], _: B[b], _: B[c]): B[a or b xor c] = B.B
+    def mkXorOr(_: B[a], _: B[b], _: B[c]): B[a xor b or c] = B.B
 
     def mkZero2(): I2[false, false] = I2.I2
     def mkOne2(): I2[false, true] = I2.I2

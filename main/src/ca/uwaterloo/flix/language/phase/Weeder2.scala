@@ -492,7 +492,7 @@ object Weeder2 {
       val ttype = Types.pickType(tree)
       // Make a source location that spans the name and type
       val loc = SourceLocation(isReal = true, ident.loc.source, ident.loc.start, tree.loc.end)
-      StructField(doc, mod, Name.mkLabel(ident), ttype, loc)
+      StructField(doc, mod, mkFieldLabel(ident), ttype, loc)
     }
 
     private def visitTypeAliasDecl(tree: Tree)(implicit sctx: SharedContext): Declaration.TypeAlias = {
@@ -658,6 +658,7 @@ object Weeder2 {
         case "@Tailrec" => TailRecursive(loc)
         case "@Terminates" => Terminates(loc)
         case "@Unhandleable" => Unhandleable(loc)
+        case "@Unused" => Unused(loc)
         case _ =>
           val error = UndefinedAnnotation(name, loc)
           sctx.errors.add(error)
@@ -785,8 +786,14 @@ object Weeder2 {
             Nel.of(unitFormalParameter(t.loc))
           } else {
             val fparams = params.map(visitParameter(_, presence))
-            // Check for duplicates
-            val paramsWithoutWildcards = fparams.filter(!_.ident.isWild)
+            // Check for duplicates. Only the wildcard `_` may repeat.
+            val paramsWithoutWildcards = fparams.filter {
+              p => Wildness.mk(p.ident.name) match {
+                case Wildness.NotWild => true
+                case Wildness.Wild => false
+                case Wildness.LabelledWild(_) => true
+              }
+            }
             val errors = SeqOps.getDuplicates(paramsWithoutWildcards, (p: FormalParam) => p.ident.name)
               .map(pair => DuplicateFormalParam(pair._1.ident.name, pair._1.loc, pair._2.loc))
             errors.foreach(sctx.errors.add)
@@ -838,7 +845,7 @@ object Weeder2 {
       tree.kind match {
         case TreeKind.Ident =>
           val ident = tokenToIdent(tree)
-          Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
+          mkNameExpr(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
         case TreeKind.QName => visitQnameExpr(tree)
         case TreeKind.Expr.Paren => visitParenExpr(tree)
         case TreeKind.Expr.Block => visitBlockExpr(tree)
@@ -899,6 +906,7 @@ object Weeder2 {
         case TreeKind.Expr.Global => visitGlobalExpr(tree)
         case TreeKind.Expr.Select => visitSelectExpr(tree)
         case TreeKind.Expr.Spawn => visitSpawnExpr(tree)
+        case TreeKind.Expr.Discard => visitDiscardExpr(tree)
         case TreeKind.Expr.ParYield => visitParYieldExpr(tree)
         case TreeKind.Expr.FixpointConstraintSet => visitFixpointConstraintSetExpr(tree)
         case TreeKind.Expr.FixpointLambda => visitFixpointLambdaExpr(tree)
@@ -916,9 +924,31 @@ object Weeder2 {
       }
     }
 
-    private def visitQnameExpr(tree: Tree)(implicit sctx: SharedContext): Expr.Ambiguous = {
+    private def visitQnameExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
       val qname = visitQName(tree)
-      Expr.Ambiguous(qname, qname.loc)
+      mkNameExpr(qname, qname.loc)
+    }
+
+    /**
+      * Returns the expression that refers to `qname`.
+      *
+      * Reports an [[IllegalWildcardExpr]] error if `qname` is a wildcard: a wildcard has no value.
+      */
+    private def mkNameExpr(qname: Name.QName, loc: SourceLocation)(implicit sctx: SharedContext): Expr = {
+      Wildness.mk(qname.ident.name) match {
+        case Wildness.NotWild =>
+          Expr.Ambiguous(qname, loc)
+
+        case Wildness.Wild =>
+          val error = IllegalWildcardExpr(qname.ident.name, qname.ident.loc)
+          sctx.errors.add(error)
+          Expr.Error(error)
+
+        case Wildness.LabelledWild(_) =>
+          val error = IllegalWildcardExpr(qname.ident.name, qname.ident.loc)
+          sctx.errors.add(error)
+          Expr.Error(error)
+      }
     }
 
     private def visitParenExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -1028,7 +1058,7 @@ object Weeder2 {
       val sp1 = ident.loc.start
       val sp2 = SourcePosition.moveLeft(ident.loc.end)
       val id = Name.Ident(ident.name.stripSuffix("?"), SourceLocation(isReal = true, ident.loc.source, sp1, sp2))
-      val expr = Expr.Ambiguous(Name.QName(Name.RootNS, id, id.loc), id.loc)
+      val expr = mkNameExpr(Name.QName(Name.RootNS, id, id.loc), id.loc)
       Expr.HoleWithExp(expr, tree.loc)
     }
 
@@ -1067,7 +1097,7 @@ object Weeder2 {
           case TokenKind.LiteralRegex => Constants.toRegex(token)
           case TokenKind.NameLowercase
                | TokenKind.NameUppercase
-               | TokenKind.NameMath =>
+               | TokenKind.MathSymbol =>
             val ident = pickNameIdent(tree)
             Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
           case _ =>
@@ -1135,7 +1165,7 @@ object Weeder2 {
           // The parser reads the label as an expression. We check that it is a label.
           tryPickLabel(t1) match {
             case Some(ident) =>
-              Expr.RecordExtend(Name.mkLabel(ident), e2, Expr.Cst(Constant.RecordEmpty, tree.loc), tree.loc)
+              Expr.RecordExtend(mkFieldLabel(ident), e2, Expr.Cst(Constant.RecordEmpty, tree.loc), tree.loc)
             case None =>
               val error = IllegalArgumentLabel(t1.loc)
               sctx.errors.add(error)
@@ -1151,10 +1181,10 @@ object Weeder2 {
     /**
       * Optionally returns the name in `exprTree` if it is a legal label, i.e. a single unqualified lowercase name.
       *
-      * For example, `x`, `_x` and `α` are labels, whereas `⊕`, `Foo`, `A.B.x`, `(+++)` and `_` are not.
+      * For example, `x` and `α` are labels, whereas `⊕`, `Foo`, `A.B.x`, `(+++)` and `_` are not.
       *
-      * We look at the kind of the token and not at its text: a lowercase name can start with an
-      * underscore or with a Greek letter.
+      * We look at the kind of the token and not at its text: a lowercase name can start with a
+      * Greek letter. It can also start with an underscore, which [[mkFieldLabel]] reports.
       */
     private def tryPickLabel(exprTree: Tree)(implicit sctx: SharedContext): Option[Name.Ident] = {
       val tree = unfold(exprTree)
@@ -1201,8 +1231,8 @@ object Weeder2 {
       val loc = tree.loc
       val op = pick(TreeKind.Operator, tree)
       op.children.head match {
-        // User-defined operators - use the operator text directly
-        case t@Token(TokenKind.GenericOperator, _, _, _, _, _) =>
+        // ASCII operators - use the operator text directly
+        case t@Token(TokenKind.AsciiOperator, _, _, _, _, _) =>
           Expr.Ambiguous(Name.mkQName(t.text, loc), loc)
 
         // Built-in operators - lookup
@@ -1244,7 +1274,6 @@ object Weeder2 {
             case _ =>
               val expr = visitExpr(exprTree)
               opToken.text match {
-                case "discard" => Expr.Discard(expr, tree.loc)
                 case "force" => Expr.Force(expr, tree.loc)
                 case "lazy" => Expr.Lazy(expr, tree.loc)
                 case "not" => Expr.Unary(SemanticOp.BoolOp.Not, expr, tree.loc)
@@ -1285,7 +1314,7 @@ object Weeder2 {
           tryPickQName(op) match {
             case Some(name) =>
               // Infix Operator.
-              val opExpr = Expr.Ambiguous(name, op.loc)
+              val opExpr = mkNameExpr(name, op.loc)
               Expr.Infix(e1, opExpr, e2, tree.loc)
             case None =>
               // Single Token Operator (or synthetic ErrorOperator).
@@ -1293,13 +1322,13 @@ object Weeder2 {
                 case t: SyntaxTree.Tree if t.kind == TreeKind.OperatorError =>
                   // Synthetic OperatorError inserted by the parser to recover from a missing binary operator.
                   // The parser has already reported the error, so we recover by keeping both operands.
-                  Expr.LetMatch(Pattern.Wild(tree.loc.asSynthetic), None, e1, e2, tree.loc)
-                // Infix function with a malformed name, e.g. 1 `checked_cast` 2.
+                  Expr.LetMatch(Pattern.Wild(None, tree.loc.asSynthetic), None, e1, e2, tree.loc)
+                // A malformed backticked name, e.g. 1 `checked_cast` 2.
                 // The parser has already reported the error, so we recover with an error operator and keep both operands.
                 case Token(TokenKind.Tick, _, _, _, _, _) =>
                   val opExpr = op.children.collectFirst {
                     case Tree(TreeKind.ErrorTree(err), _, _) => Expr.Error(err)
-                  }.getOrElse(throw InternalCompilerException("Expr.Binary infix function without a name", op.loc))
+                  }.getOrElse(throw InternalCompilerException("Expr.Binary backticked name without a name", op.loc))
                   Expr.Infix(e1, opExpr, e2, tree.loc)
                 // Standard operators.
                 case Token(kind, _, _, _, _, _) if tokenOperatorToName(kind).isDefined =>
@@ -1328,10 +1357,10 @@ object Weeder2 {
                       sctx.errors.add(error)
                       Expr.Error(error)
                   }
-                case token@Token(TokenKind.GenericOperator, _, _, _, _, _) =>
+                case token@Token(TokenKind.AsciiOperator, _, _, _, _, _) =>
                   val ident = Name.Ident(token.text, op.loc)
                   Expr.Apply(Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), op.loc), List(e1, e2), tree.loc)
-                case token@Token(TokenKind.NameMath, _, _, _, _, _) =>
+                case token@Token(TokenKind.MathSymbol, _, _, _, _, _) =>
                   val ident = Name.Ident(token.text, op.loc)
                   Expr.Apply(Expr.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), op.loc), List(e1, e2), tree.loc)
                 case _ =>
@@ -1350,29 +1379,56 @@ object Weeder2 {
       */
     private def checkMixedOperators(op: Tree, exprs: List[Tree])(implicit sctx: SharedContext): Unit = {
       for {
-        outer <- tryPickOperatorToken(op).toList
+        outer <- tryPickOperator(op).toList
         exp <- exprs
-        inner <- tryPickBinaryOperatorToken(exp)
-        if isMixed(outer, inner)
+        inner <- tryPickBinaryOperator(exp)
       } {
-        // We report the two operators in source order.
-        val (op1, op2) = if (inner.startIndex < outer.startIndex) (inner, outer) else (outer, inner)
-        val error = MixedOperators(op1.text, op2.text, op1.mkSourceLocation(), op2.mkSourceLocation())
-        sctx.errors.add(error)
+        // We compare and report the two operators in source order.
+        val (op1, op2) = if (inner.index < outer.index) (inner, outer) else (outer, inner)
+        if (isMixed(op1, op2)) {
+          val error = MixedOperators(op1.text, op2.text, op1.loc, op2.loc)
+          sctx.errors.add(error)
+        }
       }
     }
 
     /**
-      * Returns `true` if the operators `op1` and `op2` must not be mixed without parentheses.
+      * Returns `true` if the operator `op1` must not be followed by the operator `op2` without parentheses.
       *
-      * A math name suggests a precedence (e.g. `⊗` over `⊕`) that the parser does not know: every math name
-      * binds tighter than `*` and associates to the left. Hence we require parentheses when a math name
-      * meets a different math name or one of `+`, `-`, `*` and `/`.
+      * Every user-defined operator is on one precedence level that binds tighter than `*` and associates to
+      * the left, whatever its name suggests (e.g. `⊗` over `⊕`). Hence we require parentheses when:
+      *
+      *   - a math symbol or a letter name meets a different user-defined operator. It can only be chained
+      *     with itself. Backticks make no difference, but a module path makes a different name.
+      *   - a math symbol meets one of `+`, `-`, `*` and `/`.
+      *   - a user-defined operator follows one of `+`, `-`, `*` and `/`. For example, `x * y |> f` is
+      *     `x * (y |> f)`, which is not grouped from left to right.
+      *
+      * Two ASCII operators can be mixed, e.g. `f <$> x <*> y`. An ASCII operator or a letter name can be
+      * followed by one of `+`, `-`, `*` and `/`, e.g. `x |> f + y` is `(x |> f) + y`.
       */
-    private def isMixed(op1: Token, op2: Token): Boolean = (op1.kind, op2.kind) match {
-      case (TokenKind.NameMath, TokenKind.NameMath) => op1.text != op2.text
-      case (TokenKind.NameMath, kind) => isArithmeticOperator(kind)
-      case (kind, TokenKind.NameMath) => isArithmeticOperator(kind)
+    private def isMixed(op1: BinaryOperator, op2: BinaryOperator): Boolean = {
+      if (isUserDefinedOperator(op1.kind) && isUserDefinedOperator(op2.kind)) {
+        val isAscii = op1.kind == TokenKind.AsciiOperator && op2.kind == TokenKind.AsciiOperator
+        !isAscii && op1.name != op2.name
+      } else if (isArithmeticOperator(op1.kind)) {
+        isUserDefinedOperator(op2.kind)
+      } else if (isArithmeticOperator(op2.kind)) {
+        op1.kind == TokenKind.MathSymbol
+      } else {
+        false
+      }
+    }
+
+    /**
+      * Returns `true` if `kind` is the kind of a user-defined operator: an ASCII operator, a math symbol or
+      * a letter name. A letter name is only an operator in backticks.
+      */
+    private def isUserDefinedOperator(kind: TokenKind): Boolean = kind match {
+      case TokenKind.AsciiOperator => true
+      case TokenKind.MathSymbol => true
+      case TokenKind.NameLowercase => true
+      case TokenKind.NameUppercase => true
       case _ => false
     }
 
@@ -1386,19 +1442,30 @@ object Weeder2 {
     }
 
     /**
-      * Optionally returns the first token of the operator `op`.
+      * Optionally returns the operator of the operator tree `op`.
       *
-      * Returns `None` if the parser has recovered from a missing operator.
+      * Returns `None` if the parser has recovered from a missing operator or from a malformed backticked name.
       */
-    private def tryPickOperatorToken(op: Tree): Option[Token] = op.children.headOption match {
-      case Some(token: Token) => Some(token)
+    private def tryPickOperator(op: Tree): Option[BinaryOperator] = op.children.headOption match {
+      case Some(tick@Token(TokenKind.Tick, _, _, _, _, _)) =>
+        // A backticked name, e.g. `A.⊕`: its kind is the kind of `⊕` and its name is `A.⊕`.
+        val parts = tryPick(TreeKind.QName, op).toList.flatMap(pickAll(TreeKind.Ident, _)).flatMap(_.children.headOption).collect {
+          case token: Token => token
+        }
+        parts.lastOption.map {
+          last =>
+            val name = parts.map(_.text).mkString(".")
+            BinaryOperator(last.kind, name, s"`$name`", tick.startIndex, op.loc)
+        }
+      case Some(token: Token) =>
+        Some(BinaryOperator(token.kind, token.text, token.text, token.startIndex, token.mkSourceLocation()))
       case _ => None
     }
 
-    /** Optionally returns the first token of the operator of `exprTree` if it is a binary expression that is not in parentheses. */
-    private def tryPickBinaryOperatorToken(exprTree: Tree): Option[Token] = {
+    /** Optionally returns the operator of `exprTree` if it is a binary expression that is not in parentheses. */
+    private def tryPickBinaryOperator(exprTree: Tree): Option[BinaryOperator] = {
       val tree = unfold(exprTree)
-      if (tree.kind == TreeKind.Expr.Binary) tryPick(TreeKind.Operator, tree).flatMap(tryPickOperatorToken) else None
+      if (tree.kind == TreeKind.Expr.Binary) tryPick(TreeKind.Operator, tree).flatMap(tryPickOperator) else None
     }
 
     /* Optionally returns the function name of the given operator. */
@@ -1568,7 +1635,7 @@ object Weeder2 {
       Patterns.pickPattern(tree) match {
         case Pattern.Tag(qname, pats, loc0) =>
           val inner = pats.map {
-            case Pattern.Wild(loc) => WeededAst.RestrictableChoosePattern.Wild(loc)
+            case Pattern.Wild(_, loc) => WeededAst.RestrictableChoosePattern.Wild(loc)
             case Pattern.Var(ident, loc) => WeededAst.RestrictableChoosePattern.Var(ident, loc)
             case Pattern.Cst(Constant.Unit, loc) => WeededAst.RestrictableChoosePattern.Wild(loc)
             case _ =>
@@ -1781,7 +1848,7 @@ object Weeder2 {
 
     private def visitLiteralRecordField(tree: Tree)(implicit sctx: SharedContext): (Name.Label, Expr, SourceLocation) = {
       val ident = pickNameIdent(tree)
-      (Name.mkLabel(ident), pickExpr(tree), tree.loc)
+      (mkFieldLabel(ident), pickExpr(tree), tree.loc)
     }
 
     private def visitRecordSelectExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -1790,7 +1857,7 @@ object Weeder2 {
       idents.foldLeft(pickExpr(tree)) {
         case (acc, ident) =>
           val loc = SourceLocation(ident.loc.isReal, tree.loc.source, tree.loc.start, ident.loc.end)
-          Expr.RecordSelect(acc, Name.mkLabel(ident), loc)
+          Expr.RecordSelect(acc, mkFieldLabel(ident), loc)
       }
     }
 
@@ -1818,15 +1885,16 @@ object Weeder2 {
         op.kind match {
           case TreeKind.Expr.RecordOpExtend =>
             val id = pickNameIdent(op)
-            Expr.RecordExtend(Name.mkLabel(id), pickExpr(op), acc, loc)
+            Expr.RecordExtend(mkFieldLabel(id), pickExpr(op), acc, loc)
           case TreeKind.Expr.RecordOpRestrict =>
             val id = pickNameIdent(op)
-            Expr.RecordRestrict(Name.mkLabel(id), acc, loc)
+            Expr.RecordRestrict(mkFieldLabel(id), acc, loc)
           case TreeKind.Expr.RecordOpUpdate =>
             val id = pickNameIdent(op)
+            val label = mkFieldLabel(id)
             // An update is a restrict followed by an extension
-            val restricted = Expr.RecordRestrict(Name.mkLabel(id), acc, loc)
-            Expr.RecordExtend(Name.mkLabel(id), pickExpr(op), restricted, loc)
+            val restricted = Expr.RecordRestrict(label, acc, loc)
+            Expr.RecordExtend(label, pickExpr(op), restricted, loc)
           case k => throw InternalCompilerException(s"'$k' is not a record operation", op.loc)
         }
       })
@@ -2086,7 +2154,7 @@ object Weeder2 {
     private def visitStructGetExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
       expect(tree, TreeKind.Expr.StructGet)
       val ident = pickNameIdent(tree)
-      Expr.StructGet(pickExpr(tree), Name.mkLabel(ident), tree.loc)
+      Expr.StructGet(pickExpr(tree), mkFieldLabel(ident), tree.loc)
     }
 
     private def visitStructPutExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -2094,7 +2162,7 @@ object Weeder2 {
       val struct = pickExpr(tree)
       val ident = pickNameIdent(tree)
       val rhs = pickExpr(pick(TreeKind.Expr.StructPutRHS, tree))
-      Expr.StructPut(struct, Name.mkLabel(ident), rhs, tree.loc)
+      Expr.StructPut(struct, mkFieldLabel(ident), rhs, tree.loc)
     }
 
     private def visitJvmMethod(tree: Tree)(implicit sctx: SharedContext): JvmMethod = {
@@ -2137,7 +2205,7 @@ object Weeder2 {
     private def visitNewStructField(tree: Tree)(implicit sctx: SharedContext): (Name.Label, Expr) = {
       expect(tree, TreeKind.Expr.LiteralStructFieldFragment)
       val ident = pickNameIdent(tree)
-      (Name.mkLabel(ident), pickExpr(tree))
+      (mkFieldLabel(ident), pickExpr(tree))
     }
 
     private def visitGlobalExpr(tree: Tree): Expr = {
@@ -2187,6 +2255,11 @@ object Weeder2 {
           sctx.errors.add(error)
           Expr.Spawn(expr1, Expr.Error(error), tree.loc)
       }
+    }
+
+    private def visitDiscardExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
+      expect(tree, TreeKind.Expr.Discard)
+      Expr.Discard(pickExpr(tree), tree.loc)
     }
 
     private def visitParYieldExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
@@ -2558,11 +2631,17 @@ object Weeder2 {
 
     private def visitExtTagDefaultPattern(tree: SyntaxTree.Tree)(implicit sctx: SharedContext): ExtPattern = {
       expect(tree, TreeKind.Pattern.Variable)
-      pickNameIdent(tree) match {
-        case ident if ident.name == "_" =>
+      val ident = pickNameIdent(tree)
+      Wildness.mk(ident.name) match {
+        case Wildness.Wild =>
           ExtPattern.Default(tree.loc)
 
-        case ident =>
+        case Wildness.LabelledWild(_) =>
+          val error = IllegalExtPattern(ident.loc)
+          sctx.errors.add(error)
+          ExtPattern.Error(tree.loc)
+
+        case Wildness.NotWild =>
           val error = IllegalExtPattern(ident.loc)
           sctx.errors.add(error)
           ExtPattern.Error(tree.loc)
@@ -2572,18 +2651,32 @@ object Weeder2 {
     private def visitVariablePat(tree: Tree, seen: collection.mutable.Map[String, Name.Ident])(implicit sctx: SharedContext): Pattern = {
       expect(tree, TreeKind.Pattern.Variable)
       val ident = pickNameIdent(tree)
-      if (ident.name == "_")
-        Pattern.Wild(tree.loc)
-      else {
-        seen.get(ident.name) match {
-          case Some(other) =>
-            val error = NonLinearPattern(ident.name, other.loc, tree.loc)
-            sctx.errors.add(error)
-            Pattern.Var(ident, tree.loc)
-          case None =>
-            seen += (ident.name -> ident)
-            Pattern.Var(ident, tree.loc)
-        }
+      Wildness.mk(ident.name) match {
+        case Wildness.NotWild =>
+          checkLinear(ident, tree.loc, seen)
+          Pattern.Var(ident, tree.loc)
+
+        case Wildness.Wild =>
+          Pattern.Wild(None, tree.loc)
+
+        case Wildness.LabelledWild(_) =>
+          checkLinear(ident, tree.loc, seen)
+          Pattern.Wild(Some(ident), tree.loc)
+      }
+    }
+
+    /**
+      * Adds `ident` to `seen`.
+      *
+      * Reports a [[NonLinearPattern]] error if `seen` already has the name of `ident`.
+      */
+    private def checkLinear(ident: Name.Ident, loc: SourceLocation, seen: collection.mutable.Map[String, Name.Ident])(implicit sctx: SharedContext): Unit = {
+      seen.get(ident.name) match {
+        case Some(other) =>
+          val error = NonLinearPattern(ident.name, other.loc, loc)
+          sctx.errors.add(error)
+        case None =>
+          seen += (ident.name -> ident)
       }
     }
 
@@ -2642,7 +2735,7 @@ object Weeder2 {
     }
 
     private def restrictToVarOrWild(pat: Pattern)(implicit sctx: SharedContext): ExtTagPattern = pat match {
-      case Pattern.Wild(loc) => ExtTagPattern.Wild(loc)
+      case Pattern.Wild(_, loc) => ExtTagPattern.Wild(loc)
       case Pattern.Var(ident, loc) => ExtTagPattern.Var(ident, loc)
       case _ =>
         val error = WeederError.IllegalExtPattern(pat.loc)
@@ -2675,8 +2768,8 @@ object Weeder2 {
           Pattern.Record(x :: xs, Pattern.Var(v, l), tree.loc)
 
         // Pattern { x, ... | _ }
-        case (x :: xs, Some(Pattern.Wild(l))) =>
-          Pattern.Record(x :: xs, Pattern.Wild(l), tree.loc)
+        case (x :: xs, Some(Pattern.Wild(label, l))) =>
+          Pattern.Record(x :: xs, Pattern.Wild(label, l), tree.loc)
 
         // Illegal pattern: { | r }
         case (Nil, Some(r)) =>
@@ -2698,17 +2791,20 @@ object Weeder2 {
       val ident = pickNameIdent(tree)
       maybePattern.map(visitPattern(_, seen)) match {
         case None =>
-          seen.get(ident.name) match {
-            case None =>
-              seen += (ident.name -> ident)
-              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), None, tree.loc)
-            case Some(other) =>
-              val error = NonLinearPattern(ident.name, other.loc, ident.loc)
-              sctx.errors.add(error)
-              Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), None, tree.loc)
+          // The label stands for a pattern of its own name, e.g. `{ x }` for `{ x = x }`.
+          checkLinear(ident, ident.loc, seen)
+          Wildness.mk(ident.name) match {
+            case Wildness.NotWild =>
+              Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), None, tree.loc)
+
+            case Wildness.Wild =>
+              Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), Some(Pattern.Wild(None, ident.loc)), tree.loc)
+
+            case Wildness.LabelledWild(_) =>
+              Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), Some(Pattern.Wild(Some(ident), ident.loc)), tree.loc)
           }
         case pat =>
-          Pattern.Record.RecordLabelPattern(Name.mkLabel(ident), pat, tree.loc)
+          Pattern.Record.RecordLabelPattern(mkFieldLabel(ident), pat, tree.loc)
       }
     }
 
@@ -3061,7 +3157,7 @@ object Weeder2 {
 
     def tryPickTypeNoWild(tree: Tree)(implicit sctx: SharedContext): Option[Type] = {
       tryPickType(tree) match {
-        case Some(Type.Var(ident, _)) if ident.isWild => None
+        case Some(Type.Wild(_, _)) => None
         case t => t
       }
     }
@@ -3127,10 +3223,11 @@ object Weeder2 {
 
     private def visitIdentType(tree: Tree)(implicit sctx: SharedContext): Type = {
       val ident = tokenToIdent(tree)
-      if (ident.isWild)
-        Type.Var(ident, tree.loc)
-      else
-        Type.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
+      Wildness.mk(ident.name) match {
+        case Wildness.NotWild => Type.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
+        case Wildness.Wild => Type.Wild(None, tree.loc)
+        case Wildness.LabelledWild(_) => Type.Wild(Some(ident), tree.loc)
+      }
     }
 
     private def visitTupleType(tree: Tree)(implicit sctx: SharedContext): Type = {
@@ -3161,7 +3258,7 @@ object Weeder2 {
     private def visitRecordField(tree: Tree)(implicit sctx: SharedContext): (Name.Label, Type) = {
       expect(tree, TreeKind.Type.RecordFieldFragment)
       val ident = pickNameIdent(tree)
-      (Name.mkLabel(ident), pickType(tree))
+      (mkFieldLabel(ident), pickType(tree))
     }
 
     private def visitSchemaType(tree: Tree)(implicit sctx: SharedContext): Type = {
@@ -3324,10 +3421,14 @@ object Weeder2 {
       Type.Ascribe(pickType(tree), kind, tree.loc)
     }
 
-    private def visitVariableType(tree: Tree)(implicit sctx: SharedContext): Type.Var = {
+    private def visitVariableType(tree: Tree)(implicit sctx: SharedContext): Type = {
       expect(tree, TreeKind.Type.Variable)
       val ident = tokenToIdent(tree)
-      Type.Var(ident, tree.loc)
+      Wildness.mk(ident.name) match {
+        case Wildness.NotWild => Type.Var(ident, tree.loc)
+        case Wildness.Wild => Type.Wild(None, tree.loc)
+        case Wildness.LabelledWild(_) => Type.Wild(Some(ident), tree.loc)
+      }
     }
 
     def pickArguments(tree: Tree)(implicit sctx: SharedContext): List[Type] = {
@@ -3413,10 +3514,16 @@ object Weeder2 {
     /**
       * Reports a [[DuplicateTypeParam]] error for every type parameter in `tparams` that repeats an earlier name.
       *
-      * Wildcard names (prefixed with `_`) are exempt, as they are for formal parameters.
+      * Only the wildcard `_` may repeat, as for formal parameters.
       */
     private def checkDuplicateTypeParams(tparams: List[TypeParam])(implicit sctx: SharedContext): Unit = {
-      val tparamsWithoutWildcards = tparams.filter(!_.ident.isWild)
+      val tparamsWithoutWildcards = tparams.filter {
+        t => Wildness.mk(t.ident.name) match {
+          case Wildness.NotWild => true
+          case Wildness.Wild => false
+          case Wildness.LabelledWild(_) => true
+        }
+      }
       val errors = SeqOps.getDuplicates(tparamsWithoutWildcards, (t: TypeParam) => t.ident.name).map {
         case (tparam1, tparam2) => DuplicateTypeParam(tparam1.ident.name, tparam1.ident.loc, tparam2.ident.loc)
       }
@@ -3435,6 +3542,7 @@ object Weeder2 {
         val errorLocations = mutable.ArrayBuffer.empty[SourceLocation]
 
         def replace(tpe0: Type): Type = tpe0 match {
+          case Type.Wild(label, loc) => Type.Wild(label, loc)
           case Type.Var(ident, loc) => Type.Var(ident, loc)
           case Type.Apply(t1, t2, loc) => Type.Apply(replace(t1), replace(t2), loc)
           case t =>
@@ -3505,6 +3613,27 @@ object Weeder2 {
       val nname = Name.NName(idents.dropRight(1), loc)
       Name.QName(nname, last, loc)
     }
+  }
+
+  /**
+    * Returns the record label or the struct field with the name of `ident`.
+    *
+    * Reports an [[IllegalWildcardLabel]] error if the name starts with an underscore.
+    */
+  private def mkFieldLabel(ident: Name.Ident)(implicit sctx: SharedContext): Name.Label = {
+    Wildness.mk(ident.name) match {
+      case Wildness.NotWild =>
+        ()
+
+      case Wildness.Wild =>
+        val error = IllegalWildcardLabel(ident.name, ident.loc)
+        sctx.errors.add(error)
+
+      case Wildness.LabelledWild(_) =>
+        val error = IllegalWildcardLabel(ident.name, ident.loc)
+        sctx.errors.add(error)
+    }
+    Name.mkLabel(ident)
   }
 
   private def pickNameIdent(tree: Tree)(implicit sctx: SharedContext): Name.Ident = {
@@ -3726,6 +3855,17 @@ object Weeder2 {
       case _ => acc
     })
   }
+
+  /**
+    * A binary operator as the mixed-operator check in [[Exprs]] sees it.
+    *
+    * @param kind  the kind of the operator. For a backticked name, the kind of the last part of the name.
+    * @param name  the operator without backticks, e.g. `A.⊕` for `` `A.⊕` ``.
+    * @param text  the operator as written.
+    * @param index the index of the first character of the operator in its source.
+    * @param loc   the location of the operator.
+    */
+  private case class BinaryOperator(kind: TokenKind, name: String, text: String, index: Int, loc: SourceLocation)
 
   /**
     * Ternary enumeration of constraints on the presence of something.
