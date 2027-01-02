@@ -11,7 +11,7 @@ import ca.uwaterloo.flix.language.ast.TypedAst.*
 import ca.uwaterloo.flix.language.ast.TypedAst.Predicate.{Body, Head}
 import ca.uwaterloo.flix.language.ast.ops.TypedAstOps
 import ca.uwaterloo.flix.language.ast.shared.SymUse.{CaseSymUse, DefSymUse, LocalDefSymUse, SigSymUse}
-import ca.uwaterloo.flix.language.ast.shared.{CheckedCastType, TraitConstraint}
+import ca.uwaterloo.flix.language.ast.shared.{Annotation, Annotations, CheckedCastType, TraitConstraint}
 import ca.uwaterloo.flix.language.ast.{Name, SourceLocation, Symbol, Type, TypeConstructor}
 import ca.uwaterloo.flix.language.dbg.AstPrinter.*
 import ca.uwaterloo.flix.language.errors.RedundancyError
@@ -94,7 +94,11 @@ object Redundancy {
   private def checkUnusedDefs()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (defn <- root.defs.values) {
-      if (deadDef(defn)) {
+      if (defn.spec.ann.isUnused) {
+        if (!deadDef(defn)) {
+          result ++= redundantUnusedAnnotations(defn.sym.name, defn.spec.ann)
+        }
+      } else if (deadDef(defn)) {
         result += UnusedDefSym(defn.sym)
       }
     }
@@ -107,7 +111,11 @@ object Redundancy {
   private def checkUnusedVals()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (vl <- root.vals.values) {
-      if (deadVal(vl)) {
+      if (vl.ann.isUnused) {
+        if (!deadVal(vl)) {
+          result ++= redundantUnusedAnnotations(vl.sym.name, vl.ann)
+        }
+      } else if (deadVal(vl)) {
         result += UnusedValSym(vl.sym)
       }
     }
@@ -120,7 +128,11 @@ object Redundancy {
   private def checkUnusedEffects()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (eff <- root.effects.values) {
-      if (deadEffect(eff)) {
+      if (eff.ann.isUnused) {
+        if (!deadEffect(eff)) {
+          result ++= redundantUnusedAnnotations(eff.sym.name, eff.ann)
+        }
+      } else if (deadEffect(eff)) {
         result += UnusedEffSym(eff.sym)
       }
     }
@@ -164,12 +176,17 @@ object Redundancy {
   private def checkUnusedEnumsAndTags()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (enm <- root.enums.values) {
-      if (deadEnum(enm)) {
-        result += UnusedEnumSym(enm.sym)
-      }
-
-      for ((tag, _) <- enm.cases) {
-        if (deadTag(enm, tag)) {
+      val deadTags = enm.cases.keys.toList.filter(tag => deadTag(enm, tag))
+      if (enm.ann.isUnused) {
+        // The annotation covers the enum and its cases: it is redundant if neither is unused.
+        if (!deadEnum(enm) && deadTags.isEmpty) {
+          result ++= redundantUnusedAnnotations(enm.sym.name, enm.ann)
+        }
+      } else {
+        if (deadEnum(enm)) {
+          result += UnusedEnumSym(enm.sym)
+        }
+        for (tag <- deadTags) {
           result += UnusedEnumTag(enm.sym, tag)
         }
       }
@@ -219,7 +236,11 @@ object Redundancy {
   private def checkUnusedStructsAndFields()(implicit sctx: SharedContext, root: Root): List[RedundancyError] = {
     val result = new ArrayBuffer[RedundancyError]
     for (struct <- root.structs.values) {
-      if (deadStruct(struct)) {
+      if (struct.ann.isUnused) {
+        if (!deadStruct(struct)) {
+          result ++= redundantUnusedAnnotations(struct.sym.name, struct.ann)
+        }
+      } else if (deadStruct(struct)) {
         result += UnusedStructSym(struct.sym)
       }
     }
@@ -1214,6 +1235,17 @@ object Redundancy {
     }
 
   /**
+    * Returns a [[RedundantUnusedAnnotation]] error for every `@Unused` annotation in `ann`.
+    *
+    * Called for a declaration named `name` that is not reported as unused without the annotation.
+    */
+  private def redundantUnusedAnnotations(name: String, ann: Annotations): List[RedundancyError] = {
+    ann.annotations.collect {
+      case Annotation.Unused(loc) => RedundantUnusedAnnotation(name, loc)
+    }
+  }
+
+  /**
     * Returns `true` if the given definition `decl` is unused according to `used`.
     *
     * A lowering target is never unused: the calls to it are introduced by the compiler after this phase.
@@ -1225,7 +1257,6 @@ object Redundancy {
       !decl.spec.ann.isDefaultHandler &&
       !decl.spec.ann.isLoweringTargetChannel &&
       !decl.spec.ann.isLoweringTargetDatalog &&
-      !decl.spec.ann.isUnused &&
       !decl.sym.name.startsWith("_") &&
       !sctx.defSyms.containsKey(decl.sym)
 
@@ -1234,7 +1265,6 @@ object Redundancy {
     */
   private def deadVal(decl: Val)(implicit sctx: SharedContext): Boolean =
     !decl.mod.isPublic &&
-      !decl.ann.isUnused &&
       !decl.sym.name.startsWith("_") &&
       !sctx.valSyms.containsKey(decl.sym)
 
@@ -1243,7 +1273,6 @@ object Redundancy {
     */
   private def deadEffect(decl: Effect)(implicit ctx: SharedContext): Boolean =
     !decl.mod.isPublic &&
-      !decl.ann.isUnused &&
       !decl.sym.name.startsWith("_") &&
       !ctx.effSyms.containsKey(decl.sym)
 
@@ -1251,8 +1280,7 @@ object Redundancy {
     * Returns `true` if the given `enm` is unused according to `used`.
     */
   private def deadEnum(enm: Enum)(implicit sctx: SharedContext): Boolean =
-    !enm.ann.isUnused &&
-      !enm.sym.name.startsWith("_") &&
+    !enm.sym.name.startsWith("_") &&
       !enm.mod.isPublic &&
       !sctx.enumSyms.containsKey(enm.sym)
 
@@ -1260,8 +1288,7 @@ object Redundancy {
     * Returns `true` if the given `struct` is unused according to `used`.
     */
   private def deadStruct(struct: Struct)(implicit sctx: SharedContext): Boolean =
-    !struct.ann.isUnused &&
-      !struct.sym.name.startsWith("_") &&
+    !struct.sym.name.startsWith("_") &&
       !struct.mod.isPublic &&
       !sctx.structSyms.containsKey(struct.sym)
 
@@ -1269,8 +1296,7 @@ object Redundancy {
     * Returns `true` if the given `tag` of the given `enm` is unused according to `used`.
     */
   private def deadTag(enm: Enum, tag: Symbol.CaseSym)(implicit ctx: SharedContext): Boolean =
-    !enm.ann.isUnused &&
-      !enm.sym.name.startsWith("_") &&
+    !enm.sym.name.startsWith("_") &&
       !enm.mod.isPublic &&
       !tag.name.startsWith("_") &&
       !ctx.caseSyms.containsKey(tag)

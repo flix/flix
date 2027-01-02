@@ -774,6 +774,104 @@ class TestRedundancy extends AnyFunSuite with TestUtils {
     expectSuccess(result)
   }
 
+  test("RedundantUnusedAnnotation.Def.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    def f(): Bool = true
+         |
+         |    pub def g(): Bool = f()
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Def.02") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    pub def f(): Bool = true
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Val.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    val v: Bool = true
+         |
+         |    pub def g(): Bool = v
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Eff.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    pub eff E
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Enum.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    pub enum Color {
+         |        case Red,
+         |        case Blue
+         |    }
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Enum.02") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    enum Color {
+         |        case Red,
+         |        case Blue
+         |    }
+         |
+         |    pub def f(): Color = Color.Red
+         |
+         |    pub def g(): Color = Color.Blue
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
+  test("RedundantUnusedAnnotation.Struct.01") {
+    val input =
+      s"""
+         |mod N {
+         |    @Unused
+         |    pub struct Color[r] { }
+         |}
+       """.stripMargin
+    val result = check(input, Options.TestWithLibNix)
+    expectError[RedundancyError.RedundantUnusedAnnotation](result)
+  }
+
   test("UnusedFormalParam.Def.01") {
     val input =
       s"""
