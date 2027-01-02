@@ -79,14 +79,13 @@ final class CompilerTop(flix: Flix, profiler: Profiler) {
   private val running = new AtomicBoolean(false)
 
   /**
-    * Flips to true when [[stop]] is first called. Drives the dashboard's
-    * "done — press q to quit" mode and guards [[stop]] against re-entry from
-    * both the error path in `Flix.check` and the success path in `Flix.compile`.
+    * Flips to true when [[markDone]] is first called. Drives the dashboard's
+    * "done — press q to quit" mode.
     */
   private val completed = new AtomicBoolean(false)
 
   /**
-    * Elapsed nanos at the moment compilation finished. Captured by [[stop]]
+    * Elapsed nanos at the moment compilation finished. Captured by [[markDone]]
     * before flipping [[completed]] so the dashboard can freeze the field
     * instead of advancing it during the wait-for-quit phase.
     */
@@ -157,7 +156,7 @@ final class CompilerTop(flix: Flix, profiler: Profiler) {
   private var inputThread: Thread = _
 
   /** Wall-clock start time, used as the denominator for `%wall` and `%cpu`. */
-  private val startNanos: Long = System.nanoTime()
+  private val startNanos: Long = profiler.startNanos
 
   /** A JLine terminal handle used to query screen size. May be null if JLine fails. */
   private val terminal: Terminal = {
@@ -286,14 +285,15 @@ final class CompilerTop(flix: Flix, profiler: Profiler) {
   }
 
   /**
-    * Marks compilation done, blocks until the user presses `q` (or hits EOF /
-    * Ctrl-C), then tears the renderer down and clears the screen so whatever
-    * Main prints next (errors, runtime output) starts on a clean slate.
+    * Marks compilation done: freezes the elapsed time, the active threads and
+    * the heap, and switches the phase label to `done`. The renderer keeps
+    * drawing and the user can keep toggling views.
     *
-    * Idempotent: the second caller — both error and success paths in `Flix`
-    * may fire — returns immediately rather than blocking again.
+    * Idempotent: only the first call takes the snapshot.
     */
-  def stop(): Unit = {
+  def markDone(): Unit = {
+    if (completed.get()) return
+
     // Snapshot live values BEFORE flipping `completed`. The renderer reads
     // `completed` first and uses the snapshot when it sees true; the volatile
     // writes here happen-before the AtomicBoolean store via JMM.
@@ -301,7 +301,22 @@ final class CompilerTop(flix: Flix, profiler: Profiler) {
     frozenActiveThreads = if (flix.threadPool == null) 0 else flix.threadPool.getActiveCount
     frozenHeap = heapUsage()
 
-    if (!completed.compareAndSet(false, true)) return
+    completed.set(true)
+  }
+
+  /**
+    * Marks compilation done (see [[markDone]]), blocks until the user presses
+    * `q` (or hits EOF / Ctrl-C), then tears the renderer down and clears the
+    * screen so whatever Main prints next (errors, runtime output) starts on a
+    * clean slate.
+    *
+    * Idempotent: a second call returns immediately rather than blocking again.
+    */
+  def stop(): Unit = {
+    markDone()
+
+    // Already torn down by an earlier call.
+    if (!running.get()) return
 
     // Block until the input thread observes `q`. The renderer keeps drawing
     // the "press q to quit" hint and the user can keep toggling f/b/a in
