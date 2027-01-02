@@ -932,6 +932,7 @@ object Weeder2 {
         case TreeKind.Expr.Global => visitGlobalExpr(tree)
         case TreeKind.Expr.Select => visitSelectExpr(tree)
         case TreeKind.Expr.Spawn => visitSpawnExpr(tree)
+        case TreeKind.Expr.Discard => visitDiscardExpr(tree)
         case TreeKind.Expr.ParYield => visitParYieldExpr(tree)
         case TreeKind.Expr.FixpointConstraintSet => visitFixpointConstraintSetExpr(tree)
         case TreeKind.Expr.FixpointLambda => visitFixpointLambdaExpr(tree)
@@ -1299,7 +1300,6 @@ object Weeder2 {
             case _ =>
               val expr = visitExpr(exprTree)
               opToken.text match {
-                case "discard" => Expr.Discard(expr, tree.loc)
                 case "force" => Expr.Force(expr, tree.loc)
                 case "lazy" => Expr.Lazy(expr, tree.loc)
                 case "not" => Expr.Unary(SemanticOp.BoolOp.Not, expr, tree.loc)
@@ -2281,6 +2281,11 @@ object Weeder2 {
           sctx.errors.add(error)
           Expr.Spawn(expr1, Expr.Error(error), tree.loc)
       }
+    }
+
+    private def visitDiscardExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
+      expect(tree, TreeKind.Expr.Discard)
+      Expr.Discard(pickExpr(tree), tree.loc)
     }
 
     private def visitParYieldExpr(tree: Tree)(implicit sctx: SharedContext): Expr = {
