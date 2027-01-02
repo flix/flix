@@ -2531,45 +2531,6 @@ class TestResolver extends AnyFunSuite with TestUtils {
     expectError[ResolutionError.IllegalSignature](result)
   }
 
-  test("IllegalWildType.01") {
-    val input =
-      """
-        |type alias T = _
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.IllegalWildType](result)
-  }
-
-  test("IllegalWildType.02") {
-    val input =
-      """
-        |type alias T = _ -> _
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.IllegalWildType](result)
-  }
-
-  test("IllegalWildType.03") {
-    val input =
-      """
-        |enum E {
-        |    case C(_)
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.IllegalWildType](result)
-  }
-
-  test("IllegalWildType.04") {
-    val input =
-      """
-        |enum E[_]
-        |def foo(): String = unchecked_cast(123 as E[_])
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.IllegalWildType](result)
-  }
-
   test("UndefinedKind.01") {
     val input =
       """
@@ -3561,35 +3522,6 @@ class TestResolver extends AnyFunSuite with TestUtils {
        """.stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[ResolutionError.UndefinedStruct](result)
-  }
-
-  test("DuplicateWildType.01") {
-    val input =
-      """
-        |def f(x: _a): _a = x
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.DuplicateWildType](result)
-  }
-
-  test("DuplicateWildType.02") {
-    val input =
-      """
-        |def f(x: _a, y: _a): Int32 = 123
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.DuplicateWildType](result)
-  }
-
-  test("DuplicateWildType.03") {
-    val input =
-      """
-        |trait C[a] {
-        |    pub def f(x: a, y: _b): _b
-        |}
-        |""".stripMargin
-    val result = check(input, Options.TestWithLibNix)
-    expectError[ResolutionError.DuplicateWildType](result)
   }
 
 }

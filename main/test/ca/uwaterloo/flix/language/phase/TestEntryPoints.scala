@@ -17,7 +17,7 @@ class TestEntryPoints extends AnyFunSuite with TestUtils {
   test("Test.IllegalEntryPointArg.Main.01") {
     val input =
       """
-        |def main(_blah: Array[String, _]): Unit \ IO = checked_ecast(())
+        |def main(_blah: Array[String, r]): Unit \ IO = checked_ecast(())
         |pub eff IO
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
@@ -51,7 +51,7 @@ class TestEntryPoints extends AnyFunSuite with TestUtils {
   test("Test.IllegalEntryPointArg.Main.04") {
     val input =
       """
-        |def main(_arg1: Array[String, _], _arg2: Array[String, _]): Unit = ???
+        |def main(_arg1: Array[String, r1], _arg2: Array[String, r2]): Unit = ???
         |""".stripMargin
     val result = check(input, Options.TestWithLibNix)
     expectError[EntryPointError.IllegalEntryPointTypeVariables](result)

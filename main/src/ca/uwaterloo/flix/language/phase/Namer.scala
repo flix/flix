@@ -1480,8 +1480,8 @@ object Namer {
     case DesugaredAst.Type.Unit(loc) =>
       NamedAst.Type.Unit(loc)
 
-    case DesugaredAst.Type.Wild(label, loc) =>
-      NamedAst.Type.Wild(label, loc)
+    case DesugaredAst.Type.Wild(loc) =>
+      NamedAst.Type.Wild(loc)
 
     case DesugaredAst.Type.Var(ident, loc) =>
       //
@@ -1688,7 +1688,7 @@ object Namer {
     * Does not include wildcard variables.
     */
   private def freeTypeVars(tpe0: DesugaredAst.Type): List[Name.Ident] = tpe0 match {
-    case DesugaredAst.Type.Wild(_, _) => Nil
+    case DesugaredAst.Type.Wild(_) => Nil
     case DesugaredAst.Type.Var(ident, _) => ident :: Nil
     case DesugaredAst.Type.Ambiguous(_, _) => Nil
     case DesugaredAst.Type.Unit(_) => Nil
@@ -1896,7 +1896,7 @@ object Namer {
     */
   private def mkTypeVarSym(ident: Name.Ident)(implicit flix: Flix): Symbol.UnkindedTypeVarSym = {
     // We use the top scope since this function is only used for creating top-level stuff.
-    Symbol.freshUnkindedTypeVarSym(isWild(ident.name), VarText.SourceText(ident.name), ident.loc)(RegionScope.Top, flix)
+    Symbol.freshUnkindedTypeVarSym(VarText.SourceText(ident.name), ident.loc)(RegionScope.Top, flix)
   }
 
   /**

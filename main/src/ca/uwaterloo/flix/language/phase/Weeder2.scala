@@ -3157,7 +3157,7 @@ object Weeder2 {
 
     def tryPickTypeNoWild(tree: Tree)(implicit sctx: SharedContext): Option[Type] = {
       tryPickType(tree) match {
-        case Some(Type.Wild(_, _)) => None
+        case Some(Type.Wild(_)) => None
         case t => t
       }
     }
@@ -3225,8 +3225,9 @@ object Weeder2 {
       val ident = tokenToIdent(tree)
       Wildness.mk(ident.name) match {
         case Wildness.NotWild => Type.Ambiguous(Name.QName(Name.RootNS, ident, ident.loc), tree.loc)
-        case Wildness.Wild => Type.Wild(None, tree.loc)
-        case Wildness.LabelledWild(_) => Type.Wild(Some(ident), tree.loc)
+        case Wildness.Wild => Type.Wild(tree.loc)
+        // The parser accepts no name with a leading underscore as a type.
+        case Wildness.LabelledWild(_) => Type.Error(tree.loc)
       }
     }
 
@@ -3424,11 +3425,7 @@ object Weeder2 {
     private def visitVariableType(tree: Tree)(implicit sctx: SharedContext): Type = {
       expect(tree, TreeKind.Type.Variable)
       val ident = tokenToIdent(tree)
-      Wildness.mk(ident.name) match {
-        case Wildness.NotWild => Type.Var(ident, tree.loc)
-        case Wildness.Wild => Type.Wild(None, tree.loc)
-        case Wildness.LabelledWild(_) => Type.Wild(Some(ident), tree.loc)
-      }
+      Type.Var(ident, tree.loc)
     }
 
     def pickArguments(tree: Tree)(implicit sctx: SharedContext): List[Type] = {
@@ -3513,18 +3510,9 @@ object Weeder2 {
 
     /**
       * Reports a [[DuplicateTypeParam]] error for every type parameter in `tparams` that repeats an earlier name.
-      *
-      * Only the wildcard `_` may repeat, as for formal parameters.
       */
     private def checkDuplicateTypeParams(tparams: List[TypeParam])(implicit sctx: SharedContext): Unit = {
-      val tparamsWithoutWildcards = tparams.filter {
-        t => Wildness.mk(t.ident.name) match {
-          case Wildness.NotWild => true
-          case Wildness.Wild => false
-          case Wildness.LabelledWild(_) => true
-        }
-      }
-      val errors = SeqOps.getDuplicates(tparamsWithoutWildcards, (t: TypeParam) => t.ident.name).map {
+      val errors = SeqOps.getDuplicates(tparams, (t: TypeParam) => t.ident.name).map {
         case (tparam1, tparam2) => DuplicateTypeParam(tparam1.ident.name, tparam1.ident.loc, tparam2.ident.loc)
       }
       errors.foreach(sctx.errors.add)
@@ -3542,7 +3530,6 @@ object Weeder2 {
         val errorLocations = mutable.ArrayBuffer.empty[SourceLocation]
 
         def replace(tpe0: Type): Type = tpe0 match {
-          case Type.Wild(label, loc) => Type.Wild(label, loc)
           case Type.Var(ident, loc) => Type.Var(ident, loc)
           case Type.Apply(t1, t2, loc) => Type.Apply(replace(t1), replace(t2), loc)
           case t =>

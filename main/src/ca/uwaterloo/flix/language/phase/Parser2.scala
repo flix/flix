@@ -89,6 +89,9 @@ object Parser2 {
 
     /** True when the parser is currently inside a block expression (`{ ... }`). */
     var inBlock: Boolean = false
+
+    /** True when the parser is currently inside a type that may hold the wildcard type `_`. */
+    var allowWildType: Boolean = false
   }
 
   /**
@@ -875,6 +878,7 @@ object Parser2 {
   private val NAME_DEFINITION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
   private val NAME_FUNCTION: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
   private val NAME_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore, TokenKind.NameUnderscore)
+  private val NAME_OPERATION_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol)
   private val NAME_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore, TokenKind.NameUnderscore)
   private val NAME_JAVA: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameUnderscore)
   private val NAME_JAVA_ALIAS: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
@@ -885,7 +889,7 @@ object Parser2 {
   private val NAME_LOWERCASE: Set[TokenKind] = Set(TokenKind.NameLowercase)
   private val NAME_JAVA_MEMBER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUnderscore)
   private val NAME_TYPE: Set[TokenKind] = Set(TokenKind.NameUppercase)
-  private val NAME_TYPE_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.Underscore, TokenKind.NameUnderscore)
+  private val NAME_TYPE_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.Underscore)
   private val NAME_TRAIT: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_KIND: Set[TokenKind] = Set(TokenKind.NameUppercase)
   private val NAME_EFFECT: Set[TokenKind] = Set(TokenKind.NameUppercase)
@@ -1373,7 +1377,7 @@ object Parser2 {
       if (isRestrictable) {
         expect(TokenKind.BracketL)
         val markParam = open()
-        nameUnqualified(NAME_TYPE_VARIABLE)
+        nameUnqualified(NAME_LOWERCASE)
         close(markParam, TreeKind.Parameter)
         expect(TokenKind.BracketR)
       }
@@ -1559,7 +1563,7 @@ object Parser2 {
       }
 
       if (at(TokenKind.ParenL)) {
-        parameters()
+        parameters(NAME_OPERATION_PARAMETER)
       }
       expect(TokenKind.Colon)
       val typeLoc = currentSourceLocation()
@@ -1614,20 +1618,21 @@ object Parser2 {
       close(mark, TreeKind.Annotation)
     }
 
-    def parameters()(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
+    def parameters(names: Set[TokenKind] = NAME_PARAMETER)(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
       val mark = open()
       zeroOrMore(
         namedTokenSet = NamedTokenSet.Parameter,
-        getItem = () => parameter(),
+        getItem = () => parameter(names),
+        // A wildcard is not a parameter of an operation, but we let `parameter` report it.
         checkForItem = NAME_PARAMETER.contains,
         breakWhen = _.isRecoverInParameters
       )
       close(mark, TreeKind.ParameterList)
     }
 
-    private def parameter()(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
+    private def parameter(names: Set[TokenKind])(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
       val mark = open()
-      nameUnqualified(NAME_PARAMETER)
+      nameUnqualified(names)
       if (eat(TokenKind.Colon)) {
         Type.ttype()
       }
@@ -2308,7 +2313,7 @@ object Parser2 {
         // Type ascription.
         case TokenKind.Colon =>
           expect(TokenKind.Colon)
-          Type.typeAndEffect()
+          withWildType(Type.typeAndEffect())
           expect(TokenKind.ParenR)
           close(mark, TreeKind.Expr.Ascribe)
         // Tuple.
@@ -2422,6 +2427,15 @@ object Parser2 {
       close(mark, TreeKind.Expr.IfThenElse)
     }
 
+    /** Runs `parse` with the wildcard type `_` allowed in the types it reads. */
+    private def withWildType(parse: => Mark.Closed)(implicit s: State): Mark.Closed = {
+      val wasAllowed = s.allowWildType
+      s.allowWildType = true
+      val result = parse
+      s.allowWildType = wasAllowed
+      result
+    }
+
     private def letMatchExpr()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Expr.OtherExpr
       assert(at(TokenKind.KeywordLet))
@@ -2429,7 +2443,7 @@ object Parser2 {
       expect(TokenKind.KeywordLet)
       Pattern.pattern()
       if (eat(TokenKind.Colon)) {
-        Type.ttype()
+        withWildType(Type.ttype())
       }
       expect(TokenKind.Equal)
       statement(rhsIsOptional = false)
@@ -2867,7 +2881,7 @@ object Parser2 {
       if (eat(TokenKind.ParenL)) {
         expression()
         if (eat(TokenKind.KeywordAs)) {
-          Type.typeAndEffect()
+          withWildType(Type.typeAndEffect())
         }
         expect(TokenKind.ParenR)
       }
@@ -3739,8 +3753,8 @@ object Parser2 {
       zeroOrMore(
         namedTokenSet = NamedTokenSet.Parameter,
         getItem = parameter,
-        // A math symbol is not a type parameter, but we let `parameter` report it.
-        checkForItem = kind => NAME_TYPE_VARIABLE.contains(kind) || kind == TokenKind.MathSymbol,
+        // A math symbol or a wildcard is not a type parameter, but we let `parameter` report it.
+        checkForItem = NAME_PARAMETER.contains,
         delimiterL = TokenKind.BracketL,
         delimiterR = TokenKind.BracketR,
         breakWhen = _.isRecoverInType,
@@ -3754,7 +3768,7 @@ object Parser2 {
       if (at(TokenKind.MathSymbol)) {
         return advanceWithError(mathSymbolInType(NamedTokenSet.Parameter), Some(mark))
       }
-      nameUnqualified(NAME_TYPE_VARIABLE)
+      nameUnqualified(NAME_LOWERCASE)
       if (at(TokenKind.Colon)) {
         expect(TokenKind.Colon)
         Type.kind()
@@ -3823,10 +3837,11 @@ object Parser2 {
       val mark = open()
       nth(0) match {
         case TokenKind.NameUppercase => nameAllowQualified(NAME_TYPE)
-        case TokenKind.Underscore => nameUnqualified(NAME_TYPE_VARIABLE)
+        case TokenKind.Underscore if s.allowWildType => nameUnqualified(NAME_TYPE_VARIABLE)
+        case TokenKind.Underscore => advanceWithError(wildcardInType(TokenKind.Underscore))
+        case TokenKind.NameUnderscore => advanceWithError(wildcardInType(TokenKind.NameUnderscore))
         case TokenKind.MathSymbol => advanceWithError(mathSymbolInType(NamedTokenSet.Type))
         case TokenKind.NameLowercase => variableType()
-        case TokenKind.NameUnderscore => variableType()
         case TokenKind.KeywordUniv
              | TokenKind.KeywordFalse
              | TokenKind.KeywordTrue => constantType()
@@ -3856,6 +3871,12 @@ object Parser2 {
       */
     private def mathSymbolInType(expected: NamedTokenSet)(implicit sctx: SyntacticContext, s: State): ParseError =
       UnexpectedToken(expected = expected, actual = Some(TokenKind.MathSymbol), sctx = sctx, hint = Some("a math symbol cannot be used as a type or as a type variable."), loc = currentSourceLocation())
+
+    /**
+      * Returns the error for a wildcard of the given `kind` where it is not a type.
+      */
+    private def wildcardInType(kind: TokenKind)(implicit sctx: SyntacticContext, s: State): ParseError =
+      UnexpectedToken(expected = NamedTokenSet.Type, actual = Some(kind), sctx = sctx, loc = currentSourceLocation())
 
     private def variableType()(implicit s: State): Mark.Closed = {
       implicit val sctx: SyntacticContext = SyntacticContext.Unknown

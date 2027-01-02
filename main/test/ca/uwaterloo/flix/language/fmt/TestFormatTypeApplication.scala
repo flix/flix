@@ -70,7 +70,7 @@ class TestFormatTypeApplication extends AnyFunSuite {
     */
   private def mkVar(name: String, k: Kind): Type = {
     numberOfVars += 1
-    Type.Var(new Symbol.KindedTypeVarSym(numberOfVars, isWild = false, VarText.SourceText(name), k, RegionScope.Top, loc), loc)
+    Type.Var(new Symbol.KindedTypeVarSym(numberOfVars, VarText.SourceText(name), k, RegionScope.Top, loc), loc)
   }
 
   /**

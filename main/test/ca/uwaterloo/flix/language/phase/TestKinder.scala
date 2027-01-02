@@ -549,7 +549,7 @@ class TestKinder extends AnyFunSuite with TestUtils {
   test("KindError.IllegalEffectTypeParamKind.Bool.01") {
     val input =
       """
-        |eff E[_b: Bool]
+        |eff E[b: Bool]
         |""".stripMargin
     val result = check(input, DefaultOptions)
     expectOneError[KindError.IllegalEffectTypeParamKind](result)
