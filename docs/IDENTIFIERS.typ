@@ -247,19 +247,6 @@ is not reported as unused:
   ```,
 )
 
-Since a label binds nothing, it is not a way to refer to something twice. A label can occur at most
-once in a pattern, in a parameter list, in a list of type parameters, in a rule, and in a
-signature, whereas `_` itself can be repeated:
-
-```flix
-def f(_x: Int32, _x: String): Int32 = 0    // not allowed: `_x` occurs twice
-Path(x, y) :- Edge(x, _z), Edge(_z, y).    // not allowed: `_z` does not join the two atoms
-```
-
-The underscore attaches to a letter name only. Before a math symbol or an ASCII operator it is a
-wildcard of its own, so `_⊕` is two tokens (Rules 3 and 7). A record label or a struct field cannot
-start with an underscore.
-
 = Summary
 
 In Flix, you can tell how a name works just by looking at its characters—there are no `infix` or
