@@ -1100,7 +1100,7 @@ private[monomorph2] object SpecializeAndLower {
     * Returns a channel put expression:
     * {{{ c <- 42 }}}
     * becomes a call to the standard library function:
-    * {{{ let chan = c; let value = 42; Channel.Mpmc.put(value, chan) }}}
+    * {{{ let putChannel = c; let putValue = 42; Channel.Mpmc.put(putValue, putChannel) }}}
     *
     * Here `exp1` is the channel and `exp2` is the value (i.e. `exp1 <- exp2`). In source order
     * the channel is evaluated before the value, but `Channel.put` takes the value before the
@@ -1111,8 +1111,8 @@ private[monomorph2] object SpecializeAndLower {
   private def mkPutChannel(exp1: MonoAst.Expr, exp2: MonoAst.Expr, chanTpe: Type, valTpe: Type, eff: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
     val groundArrowTpe = lowerType(Type.mkIoUncurriedArrow(Nel.of(valTpe, chanTpe), Type.Unit, loc))
     val defnSym = lookupSym(Defs.Channel.Mpmc.Put, groundArrowTpe)
-    val chanSym = mkLetSym("chan", loc)
-    val valueSym = mkLetSym("value", loc)
+    val chanSym = mkLetSym("putChannel", loc)
+    val valueSym = mkLetSym("putValue", loc)
     val chanVar = MonoAst.Expr.Var(chanSym, exp1.tpe, loc)
     val valueVar = MonoAst.Expr.Var(valueSym, exp2.tpe, loc)
     val putExp = MonoAst.Expr.ApplyDef(defnSym, List(valueVar, chanVar), Specialize.rewriteEnumStructType(groundArrowTpe), Type.Unit, eff, loc)
@@ -1122,13 +1122,12 @@ private[monomorph2] object SpecializeAndLower {
   }
 
   /**
-    * Returns a new `VarSym` for use in a let-binding.
+    * Returns a new `VarSym` with the given `text` for use in a let-binding.
     *
     * This function is called `mkLetSym` to avoid confusion with [[mkVarSym]].
     */
-  private def mkLetSym(prefix: String, loc: SourceLocation)(implicit flix: Flix): Symbol.VarSym = {
-    val name = prefix + Flix.Delimiter + flix.genSym.freshId()
-    Symbol.freshVarSym(name, BoundBy.Let, loc)(RegionScope.Top, flix)
+  private def mkLetSym(text: String, loc: SourceLocation)(implicit flix: Flix): Symbol.VarSym = {
+    Symbol.freshVarSym(text, BoundBy.Let, loc)(RegionScope.Top, flix)
   }
 
   /**
@@ -1544,7 +1543,7 @@ private[monomorph2] object SpecializeAndLower {
   private def mkSelectChannel(rules: List[(Symbol.VarSym, MonoAst.Expr, MonoAst.Expr, Type)], default: Option[MonoAst.Expr], tpe: Type, eff: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
     val t = lowerType(tpe)
 
-    val channels = rules.map { case (_, c, _, _) => (mkLetSym("chan", loc), c) }
+    val channels = rules.map { case (_, c, _, _) => (mkLetSym("selectChannel", loc), c) }
     val admins = mkChannelAdminList(rules, channels, loc)
     val selectExp = mkChannelSelect(admins, default, loc)
     val cases = mkChannelCases(rules, channels, eff, loc)
@@ -1615,7 +1614,7 @@ private[monomorph2] object SpecializeAndLower {
 
     ListOps.zip(rs, channels).zipWithIndex map {
       case (((sym, _, exp, rawChanTpe), (chSym, _)), i) =>
-        val locksSym = mkLetSym("locks", loc)
+        val locksSym = mkLetSym("selectLocks", loc)
         val pat = mkTuplePattern(Nel(MonoAst.Pattern.Cst(Constant.Int32(i), Type.Int32, loc), List(MonoAst.Pattern.Var(locksSym, locksType, Occur.Unknown, loc))), loc)
         val getTpe = extractChannelTpe(rawChanTpe)
         val groundArrowTpe = lowerType(Type.mkIoUncurriedArrow(Nel.of(rawChanTpe, locksTypeRaw), getTpe, loc))
@@ -1656,7 +1655,7 @@ private[monomorph2] object SpecializeAndLower {
     val last = frags.last
 
     // Generate symbols for each channel.
-    val chanSymsWithPatAndExp = fs.map { case (p, e, rawTpe, l) => (p, mkLetSym("channel", l.asSynthetic), e, rawTpe) }
+    val chanSymsWithPatAndExp = fs.map { case (p, e, rawTpe, l) => (p, mkLetSym("parYieldChannel", l.asSynthetic), e, rawTpe) }
 
     // Make `GetChannel` exps for the spawnable exps.
     val waitExps = mkBoundParWaits(chanSymsWithPatAndExp, exp)
@@ -2230,8 +2229,8 @@ private[monomorph2] object SpecializeAndLower {
     * }}}
     * to
     * {{{
-    *     let tmp% = solve e₁ <+> e₂ <+> e₃;
-    *     merge (project P₁ tmp%, project P₂ tmp%, project P₃ tmp%)
+    *     let solution = solve e₁ <+> e₂ <+> e₃;
+    *     merge (project P₁ solution, project P₂ solution, project P₃ solution)
     * }}}
     */
   private def lowerSolveWithProject(exps0: List[TypedAst.Expr], optPreds: Option[List[Name.Pred]], mode: SolveMode, eff: Type, loc: SourceLocation, env0: Map[Symbol.VarSym, Symbol.VarSym], subst: StrictSubstitution)(implicit tables: SpecializationTables, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
@@ -2243,7 +2242,7 @@ private[monomorph2] object SpecializeAndLower {
     val mergedExp = mergeExps(exps, loc)
     val argExps = mergedExp :: Nil
     val solvedExp = MonoAst.Expr.ApplyDef(defn, argExps, Types.Fixpoint.Solver.SolveType, Types.Fixpoint.Ast.Datalog.Datalog, eff, loc)
-    val tmpVarSym = Symbol.freshVarSym("tmp%", BoundBy.Let, loc)(RegionScope.Top, flix)
+    val tmpVarSym = Symbol.freshVarSym("solution", BoundBy.Let, loc)(RegionScope.Top, flix)
     val letBodyExp = optPreds match {
       case Some(preds) =>
         mergeExps(preds.map(pred => {
@@ -2348,7 +2347,7 @@ private[monomorph2] object SpecializeAndLower {
     * Returns the `MonoAst` lambda expression
     * {{{
     *   predSym: PredSym -> terms: Vector[Boxed] -> match predSym {
-    *     case PredSym.PredSym(name, _) => match name {
+    *     case PredSym.PredSym(predName, _) => match predName {
     *       case "P1" => xvar P1(unbox(Vector.get(0, terms)), unbox(Vector.get(1, terms)), ...)
     *       case "P2" => xvar P2(unbox(Vector.get(0, terms)), unbox(Vector.get(1, terms)), ...)
     *       ...
@@ -2388,7 +2387,7 @@ private[monomorph2] object SpecializeAndLower {
     * Returns the `MonoAst` match expression
     * {{{
     *   match predSym {
-    *     case PredSym.PredSym(name, _) => match name {
+    *     case PredSym.PredSym(predName, _) => match predName {
     *       case "P1" => xvar P1(unbox(Vector.get(0, terms)), unbox(Vector.get(1, terms)), ...)
     *       case "P2" => xvar P2(unbox(Vector.get(0, terms)), unbox(Vector.get(1, terms)), ...)
     *       ...
@@ -2399,7 +2398,7 @@ private[monomorph2] object SpecializeAndLower {
     * and `"terms" == termsVar.text`.
     */
   private def mkExtVarBody(preds: List[(Name.Pred, List[Type])], predSymVar: Symbol.VarSym, termsVar: Symbol.VarSym, tpe: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
-    val nameVar = Symbol.freshVarSym("name", BoundBy.Pattern, loc)(RegionScope.Top, flix)
+    val nameVar = Symbol.freshVarSym("predName", BoundBy.Pattern, loc)(RegionScope.Top, flix)
     MonoAst.Expr.Match(
       exp = MonoAst.Expr.Var(predSymVar, Types.Fixpoint.Ast.Shared.PredSym, loc),
       rules = List(

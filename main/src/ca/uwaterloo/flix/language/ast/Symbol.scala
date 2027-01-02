@@ -138,6 +138,13 @@ object Symbol {
     * Returns a fresh variable symbol with the given text.
     *
     * The symbol is not a wildcard. See [[freshWildVarSym]] for a wildcard.
+    *
+    * The text is a label for a person who reads a printed AST. It is a plain word that says what
+    * the variable holds, e.g. `matchVar`, with no delimiter and no id: the id of the symbol keeps
+    * it apart from every other symbol, and a printer writes it after the text.
+    *
+    * A phase that runs before `Redundancy` must also give the symbol a text that differs from
+    * every name in scope. See `Resolver.freshVarSym`.
     */
   def freshVarSym(text: String, boundBy: BoundBy, loc: SourceLocation)(implicit scope: RegionScope, flix: Flix): VarSym = {
     new VarSym(flix.genSym.freshId(), isWild = false, text, Type.freshVar(Kind.Star, loc), boundBy, loc)

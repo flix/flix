@@ -36,11 +36,11 @@ import scala.collection.mutable
   *
   * {{{
   *   def map(f: a -> b, l: List[a]): List[b] =
-  *       def map$loop(l1) = match l1 {
+  *       def mapLoop(l1) = match l1 {
   *           case Nil      => Nil
-  *           case x :: xs  => f(x) :: map$loop(xs)
+  *           case x :: xs  => f(x) :: mapLoop(xs)
   *       };
-  *       map$loop(l)
+  *       mapLoop(l)
   * }}}
   */
 object LambdaDrop {
@@ -388,7 +388,7 @@ object LambdaDrop {
 
   /** Returns a fresh [[Symbol.VarSym]] for a local def. */
   private def mkFreshLocalDefSym(defn: MonoAst.Def)(implicit flix: Flix): Symbol.VarSym = {
-    val text = defn.sym.text + Flix.Delimiter + "loop"
+    val text = defn.sym.text + "Loop"
     Symbol.freshVarSym(text, BoundBy.LocalDef, defn.sym.loc)(RegionScope.Top, flix)
   }
 

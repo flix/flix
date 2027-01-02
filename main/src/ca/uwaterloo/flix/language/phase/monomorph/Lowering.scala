@@ -1187,7 +1187,7 @@ object Lowering {
     * Channel put expressions are rewritten as follows:
     * {{{ c <- 42 }}}
     * becomes a call to the standard library function:
-    * {{{ let chan = c; let value = 42; Channel.Mpmc.put(value, chan) }}}
+    * {{{ let putChannel = c; let putValue = 42; Channel.Mpmc.put(putValue, putChannel) }}}
     *
     * Here `exp1` is the channel and `exp2` is the value (i.e. `exp1 <- exp2`). In source order
     * the channel is evaluated before the value, but `Channel.put` takes the value before the
@@ -1196,8 +1196,8 @@ object Lowering {
     * https://github.com/flix/flix/issues/10378
     */
   private def mkPutChannel(exp1: MonoAst.Expr, exp2: MonoAst.Expr, eff: Type, loc: SourceLocation)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
-    val chanSym = mkLetSym("chan", loc)
-    val valueSym = mkLetSym("value", loc)
+    val chanSym = mkLetSym("putChannel", loc)
+    val valueSym = mkLetSym("putValue", loc)
     val chanVar = MonoAst.Expr.Var(chanSym, exp1.tpe, loc)
     val valueVar = MonoAst.Expr.Var(valueSym, exp2.tpe, loc)
     val itpe = lowerType(Type.mkIoUncurriedArrow(Nel.of(exp2.tpe, exp1.tpe), Type.Unit, loc))
@@ -1238,7 +1238,7 @@ object Lowering {
   private def mkSelectChannel(rules: List[(Symbol.VarSym, MonoAst.Expr, MonoAst.Expr)], default: Option[MonoAst.Expr], tpe: Type, eff: Type, loc: SourceLocation)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
     val t = lowerType(tpe)
 
-    val channels = rules.map { case (_, c, _) => (mkLetSym("chan", loc), c) }
+    val channels = rules.map { case (_, c, _) => (mkLetSym("selectChannel", loc), c) }
     val admins = mkChannelAdminList(rules, channels, loc)
     val selectExp = mkChannelSelect(admins, default, loc)
     val cases = mkChannelCases(rules, channels, eff, loc)
@@ -1308,7 +1308,7 @@ object Lowering {
 
     ListOps.zip(rs, channels).zipWithIndex map {
       case (((sym, chan, exp), (chSym, _)), i) =>
-        val locksSym = mkLetSym("locks", loc)
+        val locksSym = mkLetSym("selectLocks", loc)
         val pat = mkTuplePattern(Nel.of(MonoAst.Pattern.Cst(Constant.Int32(i), Type.Int32, loc), MonoAst.Pattern.Var(locksSym, locksType, Occur.Unknown, loc)), loc)
         val getTpe = extractChannelTpe(chan.tpe)
         val itpe = lowerType(Type.mkIoUncurriedArrow(Nel.of(chan.tpe, locksType), getTpe, loc))
@@ -1348,7 +1348,7 @@ object Lowering {
     val last = frags.last
 
     // Generate symbols for each channel.
-    val chanSymsWithPatAndExp = fs.map { case (p, e, l) => (p, mkLetSym("channel", l.asSynthetic), e) }
+    val chanSymsWithPatAndExp = fs.map { case (p, e, l) => (p, mkLetSym("parYieldChannel", l.asSynthetic), e) }
 
     // Make `GetChannel` exps for the spawnable exps.
     val waitExps = mkBoundParWaits(chanSymsWithPatAndExp, exp)
@@ -1505,13 +1505,12 @@ object Lowering {
   }
 
   /**
-    * Returns a new `VarSym` for use in a let-binding.
+    * Returns a new `VarSym` with the given `text` for use in a let-binding.
     *
     * This function is called `mkLetSym` to avoid confusion with [[mkVarSym]].
     */
-  private def mkLetSym(prefix: String, loc: SourceLocation)(implicit flix: Flix): Symbol.VarSym = {
-    val name = prefix + Flix.Delimiter + flix.genSym.freshId()
-    Symbol.freshVarSym(name, BoundBy.Let, loc)(RegionScope.Top, flix)
+  private def mkLetSym(text: String, loc: SourceLocation)(implicit flix: Flix): Symbol.VarSym = {
+    Symbol.freshVarSym(text, BoundBy.Let, loc)(RegionScope.Top, flix)
   }
 
   /**
@@ -1590,8 +1589,8 @@ object Lowering {
     * }}}
     * to
     * {{{
-    *     let tmp% = solve e₁ <+> e₂ <+> e₃;
-    *     merge (project P₁ tmp%, project P₂ tmp%, project P₃ tmp%)
+    *     let solution = solve e₁ <+> e₂ <+> e₃;
+    *     merge (project P₁ solution, project P₂ solution, project P₃ solution)
     * }}}
     */
   private def lowerSolveWithProject(exps0: List[TypedAst.Expr], optPreds: Option[List[Name.Pred]], mode: SolveMode, eff: Type, loc: SourceLocation)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
@@ -1603,7 +1602,7 @@ object Lowering {
     val mergedExp = mergeExps(exps, loc)
     val argExps = mergedExp :: Nil
     val solvedExp = MonoAst.Expr.ApplyDef(defn, argExps, Types.SolveType, Types.Datalog, eff, loc)
-    val tmpVarSym = Symbol.freshVarSym("tmp%", BoundBy.Let, loc)(RegionScope.Top, flix)
+    val tmpVarSym = Symbol.freshVarSym("solution", BoundBy.Let, loc)(RegionScope.Top, flix)
     val letBodyExp = optPreds match {
       case Some(preds) =>
         mergeExps(preds.map(pred => {
@@ -2396,7 +2395,7 @@ object Lowering {
     * Returns the `MonoAst` lambda expression
     * {{{
     *   predSym: PredSym -> terms: Vector[Boxed] -> match predSym {
-    *     case PredSym.PredSym(name, _) => match name {
+    *     case PredSym.PredSym(predName, _) => match predName {
     *       case "P1" => xvar P1(unbox(Vector.get(0, terms)), unbox(Vector.get(1, terms)), ...)
     *       case "P2" => xvar P2(unbox(Vector.get(0, terms)), unbox(Vector.get(1, terms)), ...)
     *       ...
@@ -2436,7 +2435,7 @@ object Lowering {
     * Returns the `MonoAst` match expression
     * {{{
     *   match predSym {
-    *     case PredSym.PredSym(name, _) => match name {
+    *     case PredSym.PredSym(predName, _) => match predName {
     *       case "P1" => xvar P1(unbox(Vector.get(0, terms)), unbox(Vector.get(1, terms)), ...)
     *       case "P2" => xvar P2(unbox(Vector.get(0, terms)), unbox(Vector.get(1, terms)), ...)
     *       ...
@@ -2447,7 +2446,7 @@ object Lowering {
     * and `"terms" == termsVar.text`.
     */
   private def mkExtVarBody(preds: List[(Name.Pred, List[Type])], predSymVar: Symbol.VarSym, termsVar: Symbol.VarSym, tpe: Type, loc: SourceLocation)(implicit ctx: Context, lctx: LocalContext, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
-    val nameVar = Symbol.freshVarSym("name", BoundBy.Pattern, loc)(RegionScope.Top, flix)
+    val nameVar = Symbol.freshVarSym("predName", BoundBy.Pattern, loc)(RegionScope.Top, flix)
     MonoAst.Expr.Match(
       exp = MonoAst.Expr.Var(predSymVar, Types.PredSym, loc),
       rules = List(
