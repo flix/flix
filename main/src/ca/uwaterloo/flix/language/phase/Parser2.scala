@@ -1950,9 +1950,8 @@ object Parser2 {
         case BinaryOp.AngledPlus => 9
         // A backticked name, an ASCII operator, and a math symbol have the same precedence.
         case BinaryOp.UserOp => 10
-        case UnaryOp.Lazy | UnaryOp.Force => 11
-        case UnaryOp.Plus | UnaryOp.Minus => 12
-        case UnaryOp.Not => 13
+        // A unary operator binds tighter than every binary operator.
+        case UnaryOp.Force | UnaryOp.Lazy | UnaryOp.Minus | UnaryOp.Not | UnaryOp.Plus => 11
       }
 
       /**
