@@ -1905,7 +1905,10 @@ class Bootstrap(val projectPath: Path, token: Option[String]) {
   def doc(flix: Flix, origin: Origin): Result[Unit, BootstrapError] = {
     // The manifest describes the project, not the bundled library.
     val pkg = if (origin == Origin.Library) None else optManifest
-    typeCheck(flix).map(HtmlDocumentor.run(_, origin, pkg, Bootstrap.getDocumentationDirectory(projectPath)))
+    // Nor is the README about the bundled library.
+    val readmeFile = Bootstrap.getReadmeFile(projectPath)
+    val readme = if (origin == Origin.Library || !Files.isRegularFile(readmeFile)) None else FileOps.readString(readmeFile).toOption
+    typeCheck(flix).map(HtmlDocumentor.run(_, origin, pkg, readme, Bootstrap.getDocumentationDirectory(projectPath)))
   }
 
   /**

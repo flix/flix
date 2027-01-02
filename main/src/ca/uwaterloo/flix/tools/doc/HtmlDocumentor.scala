@@ -15,7 +15,7 @@ import ca.uwaterloo.flix.language.fmt.{Pretty, RichText}
 import ca.uwaterloo.flix.tools.pkg.Manifest
 import ca.uwaterloo.flix.util.LocalResource
 import org.commonmark.ext.gfm.tables.{TableCell, TablesExtension}
-import org.commonmark.node.Node
+import org.commonmark.node.{AbstractVisitor, Heading, Node}
 import org.commonmark.parser.Parser
 import org.commonmark.renderer.html.{AttributeProvider, HtmlRenderer}
 
@@ -149,10 +149,12 @@ object HtmlDocumentor {
     *
     * The pages are presented as the documentation of the package that `pkg` is the manifest of, by
     * its name and version, or as that of Flix itself if `pkg` is `None`.
+    *
+    * The landing page shows `readme`, the Markdown text of the README of the package, if there is one.
     */
-  def run(root: TypedAst.Root, origin: Origin, pkg: Option[Manifest], outputDir: Path): Unit = {
+  def run(root: TypedAst.Root, origin: Origin, pkg: Option[Manifest], readme: Option[String], outputDir: Path): Unit = {
     val mod = documentedModules(root, origin)
-    implicit val links: Links = new Links(documentedSymbols(mod), documentedBuiltins(mod), pkg)
+    implicit val links: Links = new Links(documentedSymbols(mod), documentedBuiltins(mod), pkg, readme)
     visitMod(mod, outputDir)
 
     HtmlHighlighter.run(root, origin, outputDir)(documentPage)
@@ -246,9 +248,9 @@ object HtmlDocumentor {
     * a built-in type without a module, e.g. `Unit`.
     *
     * It also knows what the pages call the documented package, `pkg`, whose name is that of the
-    * root module, which every page links to.
+    * root module, which every page links to, and its `readme`, which the page of the root module shows.
     */
-  private class Links(documented: Set[Symbol], builtins: Map[TypeConstructor, Symbol.ModuleSym], pkg: Option[Manifest]) {
+  private class Links(documented: Set[Symbol], builtins: Map[TypeConstructor, Symbol.ModuleSym], pkg: Option[Manifest], val readme: Option[String]) {
 
     /**
       * The name in the header of every page, e.g. `flix/extras`.
@@ -886,8 +888,13 @@ object HtmlDocumentor {
 
     sb.append("<main id='main-content'>")
     docBreadcrumbs(mod.parent, name)
-    sb.append(s"<h1>${esc(name)}</h1>")
+    // The README of the package, which the landing page shows, has a title of its own, so there the
+    // name is hidden from view, but kept as the `h1` of the page.
+    val readme = if (mod.sym.isRoot) links.readme.filterNot(_.isBlank) else None
+    val hidden = if (readme.nonEmpty) " class='visually-hidden'" else ""
+    sb.append(s"<h1$hidden>${esc(name)}</h1>")
     modDoc(mod.doc)
+    readme.foreach(docReadme)
     docModuleInstances(mod.instances)
     docSummarySection("Modules", sortedSubModules, (m: Module) => m.doc)
     docSummarySection("Traits", sortedTraits, (t: Trait) => t.decl.doc)
@@ -1448,7 +1455,10 @@ object HtmlDocumentor {
     sb.append("<nav aria-label='Sidebar navigation'>")
     // The name of the item heads the sidebar, as the `h2` that the section `h3`s below sit under
     // in the outline of the nav landmark, with a link to the parent module beneath it.
-    sb.append("<div class='sidebar-head'>")
+    // On the root page of a package that name is already in the header right above the sidebar, so
+    // there it is hidden from view, but kept for the outline.
+    val hidden = if (parent.isEmpty && name == links.siteName) " visually-hidden" else ""
+    sb.append(s"<div class='sidebar-head$hidden'>")
     sb.append(s"<h2>${esc(name)}</h2>")
     parent.foreach { p =>
       sb.append(s"<a class='parent' href='${escUrl(moduleFileName(p))}'>in ${esc(links.nameOf(p))}</a>")
@@ -2095,8 +2105,20 @@ object HtmlDocumentor {
     renderDoc(doc, "mod-doc")
   }
 
+  /**
+    * Renders the README of the package, the Markdown `text`, using the `readme` CSS class.
+    *
+    * Its headings are moved one level down, so that the `h1` of the page stays the only one.
+    */
+  private def docReadme(text: String)(implicit sb: StringBuilder): Unit = {
+    renderMarkdown(text, "readme", headingOffset = 1)
+  }
+
   private def renderDoc(doc: Doc, cls: String)(implicit sb: StringBuilder): Unit = {
-    val text = doc.text
+    renderMarkdown(doc.text, cls, headingOffset = 0)
+  }
+
+  private def renderMarkdown(text: String, cls: String, headingOffset: Int)(implicit sb: StringBuilder): Unit = {
     if (text.isBlank) {
       return
     }
@@ -2104,6 +2126,14 @@ object HtmlDocumentor {
     val extensions = java.util.List.of(TablesExtension.create())
     val parser = Parser.builder().extensions(extensions).build()
     val node = parser.parse(text)
+    if (headingOffset > 0) {
+      node.accept(new AbstractVisitor {
+        override def visit(heading: Heading): Unit = {
+          heading.setLevel(Math.min(heading.getLevel + headingOffset, 6))
+          visitChildren(heading)
+        }
+      })
+    }
     val renderer = HtmlRenderer.builder()
       .extensions(extensions)
       .escapeHtml(true)

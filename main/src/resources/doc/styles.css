@@ -845,6 +845,56 @@ td.align-right, th.align-right {
     margin-bottom: 0;
 }
 
+/* The README of the package, on the landing page. */
+.readme {
+    margin-bottom: 3rem;
+    max-width: 60rem;
+
+    font-family: var(--prose-font);
+    font-size: 1rem;
+}
+.readme > :first-child {
+    margin-top: 0;
+}
+.readme > :last-child {
+    margin-bottom: 0;
+}
+.readme h2, .readme h3, .readme h4, .readme h5, .readme h6 {
+    display: block;
+    margin: 1.5rem 0 0.75rem 0;
+    font-family: var(--display-font);
+    font-weight: var(--h2-font-weight);
+    line-height: 1.2;
+    color: var(--heading-color);
+}
+.readme h2 {
+    font-size: 1.5rem;
+}
+.readme h3 {
+    font-size: 1.2rem;
+}
+.readme h4, .readme h5, .readme h6 {
+    font-size: 1rem;
+}
+.readme a {
+    text-decoration: underline;
+}
+.readme pre {
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+    border: var(--border);
+    border-radius: 4px;
+    background-color: var(--bg-color-3);
+    font-size: 0.85rem;
+}
+.readme table {
+    border-collapse: collapse;
+}
+.readme th, .readme td {
+    padding: 0.3rem 0.75rem;
+    border: var(--border);
+}
+
 .summary-table {
     width: 100%;
     border-collapse: collapse;
