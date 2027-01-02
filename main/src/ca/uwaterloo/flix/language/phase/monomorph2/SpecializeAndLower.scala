@@ -281,7 +281,7 @@ private[monomorph2] object SpecializeAndLower {
 
     case TypedAst.Expr.Handler(symUse, rules, bodyTpe, bodyEff0, handledEff, tpe, loc) =>
       // `handler sym { rules }` lowers to `handlerBody -> try handlerBody() with sym { rules }`.
-      val bodySym = Symbol.freshVarSym(isWild = false, "handlerBody", BoundBy.FormalParam, loc.asSynthetic)(RegionScope.Top, flix)
+      val bodySym = Symbol.freshVarSym("handlerBody", BoundBy.FormalParam, loc.asSynthetic)(RegionScope.Top, flix)
       val bodyEff = subst(bodyEff0)
       val bt = visitType(bodyTpe, subst)
       val bodyThunkType = Type.mkArrowWithEffect(Type.Unit, bodyEff, bt, loc.asSynthetic)
@@ -1128,7 +1128,7 @@ private[monomorph2] object SpecializeAndLower {
     */
   private def mkLetSym(prefix: String, loc: SourceLocation)(implicit flix: Flix): Symbol.VarSym = {
     val name = prefix + Flix.Delimiter + flix.genSym.freshId()
-    Symbol.freshVarSym(isWild = false, name, BoundBy.Let, loc)(RegionScope.Top, flix)
+    Symbol.freshVarSym(name, BoundBy.Let, loc)(RegionScope.Top, flix)
   }
 
   /**
@@ -2243,7 +2243,7 @@ private[monomorph2] object SpecializeAndLower {
     val mergedExp = mergeExps(exps, loc)
     val argExps = mergedExp :: Nil
     val solvedExp = MonoAst.Expr.ApplyDef(defn, argExps, Types.Fixpoint.Solver.SolveType, Types.Fixpoint.Ast.Datalog.Datalog, eff, loc)
-    val tmpVarSym = Symbol.freshVarSym(isWild = false, "tmp%", BoundBy.Let, loc)(RegionScope.Top, flix)
+    val tmpVarSym = Symbol.freshVarSym("tmp%", BoundBy.Let, loc)(RegionScope.Top, flix)
     val letBodyExp = optPreds match {
       case Some(preds) =>
         mergeExps(preds.map(pred => {
@@ -2358,8 +2358,8 @@ private[monomorph2] object SpecializeAndLower {
     * where `P1, P2, ...` are in `preds` with their respective term types.
     */
   private def mkExtVarLambda(preds: List[(Name.Pred, List[Type])], tpe: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
-    val predSymVar = Symbol.freshVarSym(isWild = false, "predSym", BoundBy.FormalParam, loc)(RegionScope.Top, flix)
-    val termsVar = Symbol.freshVarSym(isWild = false, "terms", BoundBy.FormalParam, loc)(RegionScope.Top, flix)
+    val predSymVar = Symbol.freshVarSym("predSym", BoundBy.FormalParam, loc)(RegionScope.Top, flix)
+    val termsVar = Symbol.freshVarSym("terms", BoundBy.FormalParam, loc)(RegionScope.Top, flix)
     mkLambdaExp(predSymVar, Types.Fixpoint.Ast.Shared.PredSym,
       mkLambdaExp(termsVar, Types.Fixpoint.VectorOfBoxed,
         mkExtVarBody(preds, predSymVar, termsVar, tpe, loc),
@@ -2399,7 +2399,7 @@ private[monomorph2] object SpecializeAndLower {
     * and `"terms" == termsVar.text`.
     */
   private def mkExtVarBody(preds: List[(Name.Pred, List[Type])], predSymVar: Symbol.VarSym, termsVar: Symbol.VarSym, tpe: Type, loc: SourceLocation)(implicit tables: SpecializationTables, root: TypedAst.Root, flix: Flix): MonoAst.Expr = {
-    val nameVar = Symbol.freshVarSym(isWild = false, Name.Ident("name", loc), BoundBy.Pattern)(RegionScope.Top, flix)
+    val nameVar = Symbol.freshVarSym("name", BoundBy.Pattern, loc)(RegionScope.Top, flix)
     MonoAst.Expr.Match(
       exp = MonoAst.Expr.Var(predSymVar, Types.Fixpoint.Ast.Shared.PredSym, loc),
       rules = List(
