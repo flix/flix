@@ -3624,7 +3624,7 @@ object Weeder2 {
   /**
     * Returns the record label or the struct field with the name of `ident`.
     *
-    * Reports an [[IllegalWildcardName]] error if the name starts with an underscore.
+    * Reports an [[IllegalLeadingUnderscore]] error if the name starts with an underscore.
     */
   private def mkFieldLabel(ident: Name.Ident)(implicit sctx: SharedContext): Name.Label = {
     checkNoUnderscore(ident)
@@ -3632,9 +3632,9 @@ object Weeder2 {
   }
 
   /**
-    * Reports an [[IllegalWildcardName]] error if the name of `ident` starts with an underscore.
+    * Reports an [[IllegalLeadingUnderscore]] error if the name of `ident` starts with an underscore.
     *
-    * Called for a name that is not a wildcard: a declared name, an alias, a record label, or a struct field.
+    * Called for a name that is not a wildcard.
     */
   private def checkNoUnderscore(ident: Name.Ident)(implicit sctx: SharedContext): Unit = {
     Wildness.mk(ident.name) match {
@@ -3642,11 +3642,11 @@ object Weeder2 {
         ()
 
       case Wildness.Wild =>
-        val error = IllegalWildcardName(ident.name, ident.loc)
+        val error = IllegalLeadingUnderscore(ident.name, ident.loc)
         sctx.errors.add(error)
 
       case Wildness.LabelledWild(_) =>
-        val error = IllegalWildcardName(ident.name, ident.loc)
+        val error = IllegalLeadingUnderscore(ident.name, ident.loc)
         sctx.errors.add(error)
     }
   }
@@ -3658,7 +3658,7 @@ object Weeder2 {
   /**
     * Returns the name of the declaration `tree`.
     *
-    * Reports an [[IllegalWildcardName]] error if the name starts with an underscore.
+    * Reports an [[IllegalLeadingUnderscore]] error if the name starts with an underscore.
     */
   private def pickDeclIdent(tree: Tree)(implicit sctx: SharedContext): Name.Ident = {
     val ident = pickNameIdent(tree)

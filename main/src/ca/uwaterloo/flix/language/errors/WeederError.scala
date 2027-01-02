@@ -857,13 +857,12 @@ object WeederError {
   }
 
   /**
-    * An error raised to indicate that a name that is not a wildcard starts with an underscore:
-    * a declared name, an alias, a record label, or a struct field.
+    * An error raised to indicate that a name that is not a wildcard starts with an underscore.
     *
     * @param name the name, e.g. `_x`.
     * @param loc  the location of the name.
     */
-  case class IllegalWildcardName(name: String, loc: SourceLocation) extends WeederError {
+  case class IllegalLeadingUnderscore(name: String, loc: SourceLocation) extends WeederError {
     def code: ErrorCode = ErrorCode.E3299
 
     def summary: String = s"Unexpected underscore in name '$name'."
