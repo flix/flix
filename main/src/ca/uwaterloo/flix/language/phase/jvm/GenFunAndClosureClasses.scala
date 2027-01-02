@@ -418,12 +418,12 @@ object GenFunAndClosureClasses {
     implicit val m: MethodVisitor = visitor.visitMethod(Opcodes.ACC_PUBLIC + Opcodes.ACC_FINAL, applyMethod.name, applyMethod.d.descriptorString(), null, null)
     val localOffset = 2 // [this: Obj, value: Obj, ...]
 
-    val lparams = lparams0.zipWithIndex.map { case (lp, i) => (s"l$i", lp.offset + localOffset, lp.sym.isWild, TypeDescs.toErasedClassDesc(lp.tpe), Some(TypeDescs.toClassDesc(lp.tpe))) }
-    val cparams = cparams0.zipWithIndex.map { case (cp, i) => (s"clo$i", cp.offset + localOffset, false, TypeDescs.toClassDesc(cp.tpe), None) }
-    val fparams = fparams0.zipWithIndex.map { case (fp, i) => (s"arg$i", fp.offset + localOffset, false, TypeDescs.toErasedClassDesc(fp.tpe), Some(TypeDescs.toClassDesc(fp.tpe))) }
+    val lparams = lparams0.zipWithIndex.map { case (lp, i) => (s"l$i", lp.offset + localOffset, TypeDescs.toErasedClassDesc(lp.tpe), Some(TypeDescs.toClassDesc(lp.tpe))) }
+    val cparams = cparams0.zipWithIndex.map { case (cp, i) => (s"clo$i", cp.offset + localOffset, TypeDescs.toClassDesc(cp.tpe), None) }
+    val fparams = fparams0.zipWithIndex.map { case (fp, i) => (s"arg$i", fp.offset + localOffset, TypeDescs.toErasedClassDesc(fp.tpe), Some(TypeDescs.toClassDesc(fp.tpe))) }
 
-    def loadParamsOf(params: List[(String, Int, Boolean, ClassDesc, Option[ClassDesc])]): Unit = {
-      params.foreach { case (name, offset, _, fieldType, castTo) => loadFromField(m, className, name, offset, fieldType, castTo) }
+    def loadParamsOf(params: List[(String, Int, ClassDesc, Option[ClassDesc])]): Unit = {
+      params.foreach { case (name, offset, fieldType, castTo) => loadFromField(m, className, name, offset, fieldType, castTo) }
     }
 
     m.visitCode()
@@ -462,15 +462,14 @@ object GenFunAndClosureClasses {
         DUP_X1()(mv)
         SWAP()(mv) // clo, pc ---> clo, clo, pc
         mv.visitFieldInsn(Opcodes.PUTFIELD, classInternalName, "pc", CD_int.descriptorString())
-        for ((name, index, isWild, fieldType, _) <- lparams) {
-          if (isWild) {
-            nop()
-          } else {
-            DUP()(mv)
-            // fieldType is erased (Object for refs), so xLoad always matches the verifier type
-            xLoad(fieldType, index)(mv)
-            mv.visitFieldInsn(Opcodes.PUTFIELD, classInternalName, name, fieldType.descriptorString())
-          }
+        // Every local in `lparams` is live after a pc point, so every one of them is saved. That
+        // includes the local of a wildcard region (`region _`), which is read when its scope is
+        // exited.
+        for ((name, index, fieldType, _) <- lparams) {
+          DUP()(mv)
+          // fieldType is erased (Object for refs), so xLoad always matches the verifier type
+          xLoad(fieldType, index)(mv)
+          mv.visitFieldInsn(Opcodes.PUTFIELD, classInternalName, name, fieldType.descriptorString())
         }
         POP()(mv)
       }
@@ -478,15 +477,13 @@ object GenFunAndClosureClasses {
       // Re-narrow local variable types after resuming at a pcPointLabel.
       // The JVM verifier merges local types at the tableswitch targets; this
       // restores the exact declared types by loading, casting, and re-storing
-      // each non-wild, non-primitive local.
+      // each non-primitive local.
       def narrowLocals(mv: MethodVisitor): Unit = {
-        for ((_, index, isWild, erasedType, Some(realType)) <- lparams) {
-          if (!isWild) {
-            if (!realType.isPrimitive) { // primitives don't need narrowing
-              xLoad(erasedType, index)(mv)
-              castIfNotPrim(realType)(mv)
-              xStore(realType, index)(mv)
-            }
+        for ((_, index, erasedType, Some(realType)) <- lparams) {
+          if (!realType.isPrimitive) { // primitives don't need narrowing
+            xLoad(erasedType, index)(mv)
+            castIfNotPrim(realType)(mv)
+            xStore(realType, index)(mv)
           }
         }
       }
