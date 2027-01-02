@@ -495,9 +495,9 @@ object Terminator {
     lctx.tailRecSym.foreach { trSym =>
       ctx.selfSym match {
         case SelfDef(defnSym) if defnSym == trSym && pos == ApplyPosition.NonTail =>
-          sctx.errors.add(TerminationError.NonTailRecursiveCall(trSym, lctx.inLambda, loc))
+          sctx.errors.add(mkNonTailCallError(trSym, loc))
         case SelfInstanceDef(defnSym, _) if defnSym == trSym && pos == ApplyPosition.NonTail =>
-          sctx.errors.add(TerminationError.NonTailRecursiveCall(trSym, lctx.inLambda, loc))
+          sctx.errors.add(mkNonTailCallError(trSym, loc))
         case _ => ()
       }
     }
@@ -511,7 +511,7 @@ object Terminator {
     // Check @Tailrec on local defs
     ctx.selfSym match {
       case SelfLocalDef(varSym, _) if lctx.tailRecLocalSyms.contains(varSym) && pos == ApplyPosition.NonTail =>
-        sctx.errors.add(TerminationError.NonTailRecursiveLocalCall(varSym, lctx.inLambda, loc))
+        sctx.errors.add(mkNonTailLocalCallError(varSym, loc))
       case _ => ()
     }
     val argInfos = args.zip(ctx.fparams).map {
@@ -544,6 +544,16 @@ object Terminator {
     args.foreach(visitExp(contexts, _, ApplyPosition.NonTail))
     decorateApply(exp0, if (pos == ApplyPosition.NonTail) ApplyPosition.NonTail else ApplyPosition.SelfTail)
   }
+
+  /** Returns the error for a self-recursive call at `loc` that is not in the tail position of the `@Tailrec` def `sym`. */
+  private def mkNonTailCallError(sym: Symbol.DefnSym, loc: SourceLocation)(implicit lctx: LocalContext): TerminationError =
+    if (lctx.inLambda) TerminationError.RecursiveCallInLambda(sym, loc)
+    else TerminationError.NonTailRecursiveCall(sym, loc)
+
+  /** Returns the error for a self-recursive call at `loc` that is not in the tail position of the `@Tailrec` local def `sym`. */
+  private def mkNonTailLocalCallError(sym: Symbol.VarSym, loc: SourceLocation)(implicit lctx: LocalContext): TerminationError =
+    if (lctx.inLambda) TerminationError.RecursiveLocalCallInLambda(sym, loc)
+    else TerminationError.NonTailRecursiveLocalCall(sym, loc)
 
   /** Visits the local def `exp0`: its body is checked under a new recursion context pushed onto `contexts`. */
   private def visitLocalDef(contexts: List[RecursionContext], exp0: Expr.LocalDef, pos: ApplyPosition)(implicit lctx: LocalContext, sctx: SharedContext, root: Root): Expr = exp0 match {
@@ -604,7 +614,7 @@ object Terminator {
           if (symUse.sym == trSym) {
             lctx.selfCallObservedDef += trSym
             if (pos == ApplyPosition.NonTail) {
-              sctx.errors.add(TerminationError.NonTailRecursiveCall(trSym, lctx.inLambda, loc))
+              sctx.errors.add(mkNonTailCallError(trSym, loc))
             }
           }
         }
@@ -626,7 +636,7 @@ object Terminator {
         if (lctx.currentLocalDefSym.contains(symUse.sym)) {
           lctx.selfCallObservedLocal += symUse.sym
           if (lctx.tailRecLocalSyms.contains(symUse.sym) && pos == ApplyPosition.NonTail) {
-            sctx.errors.add(TerminationError.NonTailRecursiveLocalCall(symUse.sym, lctx.inLambda, loc))
+            sctx.errors.add(mkNonTailLocalCallError(symUse.sym, loc))
           }
         }
         val isSelfCall = lctx.currentLocalDefSym.contains(symUse.sym)
