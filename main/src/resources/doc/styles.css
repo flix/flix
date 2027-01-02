@@ -349,6 +349,7 @@ header {
     display: flex;
     gap: 0.3rem;
     align-items: baseline;
+    min-width: 0;
 }
 .flix > .site-title {
     /* Not a heading element (see HtmlDocumentor.docHeader), so the `h1`/`h2` base rules above
@@ -361,6 +362,12 @@ header {
     font-weight: 700;
     display: inline-block;
     font-size: 1.5rem;
+    /* The name of a package, e.g. `flix/extras`, could otherwise break at its `/` or `-`. A name
+       that does not fit is cut off, so that the buttons of the header stay on the screen. */
+    white-space: nowrap;
+    min-width: 0;
+    overflow-x: clip; /* Unlike `hidden`, it leaves the descenders, e.g. of a `g`, whole. */
+    text-overflow: ellipsis;
 }
 .flix > .version {
     color: var(--faded-text-color);
@@ -368,7 +375,7 @@ header {
 }
 
 header > .spacer {
-    width: 100%;
+    flex: 1;
 }
 
 .icon {
@@ -836,6 +843,56 @@ td.align-right, th.align-right {
 }
 .mod-doc p:last-child {
     margin-bottom: 0;
+}
+
+/* The README of the package, on the landing page. */
+.readme {
+    margin-bottom: 3rem;
+    max-width: 60rem;
+
+    font-family: var(--prose-font);
+    font-size: 1rem;
+}
+.readme > :first-child {
+    margin-top: 0;
+}
+.readme > :last-child {
+    margin-bottom: 0;
+}
+.readme h2, .readme h3, .readme h4, .readme h5, .readme h6 {
+    display: block;
+    margin: 1.5rem 0 0.75rem 0;
+    font-family: var(--display-font);
+    font-weight: var(--h2-font-weight);
+    line-height: 1.2;
+    color: var(--heading-color);
+}
+.readme h2 {
+    font-size: 1.5rem;
+}
+.readme h3 {
+    font-size: 1.2rem;
+}
+.readme h4, .readme h5, .readme h6 {
+    font-size: 1rem;
+}
+.readme a {
+    text-decoration: underline;
+}
+.readme pre {
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+    border: var(--border);
+    border-radius: 4px;
+    background-color: var(--bg-color-3);
+    font-size: 0.85rem;
+}
+.readme table {
+    border-collapse: collapse;
+}
+.readme th, .readme td {
+    padding: 0.3rem 0.75rem;
+    border: var(--border);
 }
 
 .summary-table {
