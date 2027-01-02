@@ -937,7 +937,7 @@ object Deriver {
     * Filters out non-star type parameters and wild type parameters.
     */
   private def getTraitConstraintsForTypeParams(tparams: List[KindedAst.TypeParam], trt: Symbol.TraitSym, loc: SourceLocation): List[TraitConstraint] = tparams.collect {
-    case tparam if tparam.sym.kind == Kind.Star && !tparam.name.isWild =>
+    case tparam if tparam.sym.kind == Kind.Star && !tparam.sym.isWild =>
       TraitConstraint(TraitSymUse(trt, loc), Type.Var(tparam.sym, loc), loc)
   }
 
