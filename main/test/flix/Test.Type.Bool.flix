@@ -113,6 +113,12 @@ mod Test.Type.Bool {
     def testXor08(): Bool = assertFalse(mkXor(mkTrue(), mkXor(mkTrue(), mkXor(mkTrue(), mkTrue()))))
 
     @CompileTest
+    def testXorPrecedence01(): Bool = assertTrue(mkOrXor(mkTrue(), mkTrue(), mkTrue()))
+
+    @CompileTest
+    def testXorPrecedence02(): Bool = assertTrue(mkXorOr(mkTrue(), mkTrue(), mkTrue()))
+
+    @CompileTest
     def testNestedFormula01(): Bool = assertTrue(mkNot(mkAnd(mkTrue(), mkFalse())))
 
     @CompileTest
@@ -615,6 +621,8 @@ mod Test.Type.Bool {
     def mkOr(_: B[a], _: B[b]): B[b or a] = B.B
     def mkAnd(_: B[a], _: B[b]): B[b and a] = B.B
     def mkXor(_: B[a], _: B[b]): B[(b and (not a)) or (a and (not b))] = B.B
+    def mkOrXor(_: B[a], _: B[b], _: B[c]): B[a or b xor c] = B.B
+    def mkXorOr(_: B[a], _: B[b], _: B[c]): B[a xor b or c] = B.B
 
     def mkZero2(): I2[false, false] = I2.I2
     def mkOne2(): I2[false, true] = I2.I2

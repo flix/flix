@@ -3658,30 +3658,37 @@ object Parser2 {
     }
 
     /**
-      * A precedence table for type operators, mapping each operator to its precedence level,
-      * where a higher level binds tighter.
+      * Returns the precedence of the type operator `kind`, a higher number binds tighter.
+      *
+      * Returns `-1` if `kind` is not a type operator.
       */
-    private val TYPE_OP_PRECEDENCE: Map[TokenKind, Int] = List(
-      // Binary ops.
-      List(TokenKind.ArrowThinRWhitespace),
-      List(TokenKind.KeywordRvadd, TokenKind.KeywordRvsub),
-      List(TokenKind.KeywordRvand),
-      List(TokenKind.Plus, TokenKind.Minus),
-      List(TokenKind.Ampersand),
-      List(TokenKind.KeywordXor),
-      List(TokenKind.KeywordOr),
-      List(TokenKind.KeywordAnd),
-      // Unary ops.
-      List(TokenKind.KeywordRvnot, TokenKind.Tilde, TokenKind.KeywordNot)
-    ).zipWithIndex.flatMap { case (ops, level) => ops.map(_ -> level) }.toMap
+    private def typeOpPrecedence(kind: TokenKind): Int = kind match {
+      // Binary operators.
+      case TokenKind.ArrowThinRWhitespace => 1
+      case TokenKind.KeywordRvadd => 2
+      case TokenKind.KeywordRvsub => 2
+      case TokenKind.KeywordRvand => 3
+      case TokenKind.Plus => 4
+      case TokenKind.Minus => 4
+      case TokenKind.Ampersand => 5
+      case TokenKind.KeywordOr => 6
+      case TokenKind.KeywordXor => 7
+      case TokenKind.KeywordAnd => 8
+      // Unary operators.
+      case TokenKind.KeywordRvnot => 9
+      case TokenKind.Tilde => 9
+      case TokenKind.KeywordNot => 9
+      // Not a type operator.
+      case _ => -1
+    }
 
     private def rightBindsTighter(left: TokenKind, right: TokenKind): Boolean = {
-      val rt = TYPE_OP_PRECEDENCE.getOrElse(right, -1)
+      val rt = typeOpPrecedence(right)
       if (rt == -1) {
         return false
       }
 
-      val lt = TYPE_OP_PRECEDENCE.getOrElse(left, -1)
+      val lt = typeOpPrecedence(left)
       if (lt == -1) {
         assert(left == TokenKind.Eof)
         return true
