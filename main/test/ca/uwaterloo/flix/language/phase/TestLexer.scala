@@ -935,6 +935,21 @@ class TestLexer extends AnyFunSuite with TestUtils {
     assertResult(List(TokenKind.NameLowercase, TokenKind.NameLowercase, TokenKind.NameUppercase))(kindsOf("_x _\u03B1 _X"))
   }
 
+  test("Bang.01") {
+    // An exclamation mark is not part of a name: `x!=y` is `x`, `!=` and `y`.
+    assertResult(List(TokenKind.NameLowercase, TokenKind.BangEqual, TokenKind.NameLowercase))(kindsOf("x!=y"))
+  }
+
+  test("Bang.02") {
+    // A user defined operator may start right after a name.
+    assertResult(List(TokenKind.NameLowercase, TokenKind.GenericOperator, TokenKind.NameLowercase))(kindsOf("x!>f"))
+  }
+
+  test("Bang.03") {
+    // A name cannot end with an exclamation mark.
+    assertResult(List(TokenKind.NameLowercase, TokenKind.Bang, TokenKind.ParenL, TokenKind.NameLowercase, TokenKind.ParenR))(kindsOf("bug!(m)"))
+  }
+
   test("ByteOrderMark.01") {
     // A byte order mark at the start of a source is skipped. It is not part of the first token and has no column.
     val tokens = tokensOf("\uFEFFdef")

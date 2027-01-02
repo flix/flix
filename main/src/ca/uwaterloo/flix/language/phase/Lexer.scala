@@ -76,7 +76,7 @@ object Lexer {
 
     /** Returns `true` if `c` is allowed inside a name (see [[isFirstNameChar]]). */
     def isNameChar(c: Char): Boolean =
-      isLetter(c) || isGreekLetter(c) || isDigit(c) || c == '_' || c == '!' || c == '$'
+      isLetter(c) || isGreekLetter(c) || isDigit(c) || c == '_' || c == '$'
 
     /**
       * Returns `true` if `c` is a math symbol (e.g. "⊆", "×" and "↦").
