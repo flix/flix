@@ -192,7 +192,8 @@ a `Lattice.⊔` b
 #rulebox(5, [Precedence])[All symbols share a single precedence level that binds tighter than
   every built-in binary operator, and backticked names and ASCII operators share that level. A
   symbol or a backticked name can be chained only with itself: next to a different user-defined
-  operator it requires parentheses, and so does a symbol next to `+`, `-`, `*`, or `/`.]
+  operator it requires parentheses, and so does any user-defined operator next to `+`, `-`, `*`,
+  or `/`.]
 
 For example, `⊔` binds tighter than `==` and can be chained with itself, while other combinations
 require parentheses:
