@@ -580,7 +580,7 @@ object Namer {
 
       val cparams = idents.map {
         case i =>
-          val sym = Symbol.freshVarSym(isWild(i.name), i, BoundBy.Constraint)
+          val sym = mkVarSym(i, BoundBy.Constraint)
           NamedAst.ConstraintParam(sym, loc)
       }
 
@@ -986,13 +986,13 @@ object Namer {
 
     case DesugaredAst.Expr.Let(ident, exp1, exp2, loc) =>
       // make a fresh variable symbol for the local variable.
-      val sym = Symbol.freshVarSym(isWild(ident.name), ident, BoundBy.Let)
+      val sym = mkVarSym(ident, BoundBy.Let)
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
       NamedAst.Expr.Let(sym, e1, e2, loc)
 
     case DesugaredAst.Expr.LocalDef(ann, ident, fparams, exp1, exp2, loc) =>
-      val sym = Symbol.freshVarSym(isWild(ident.name), ident, BoundBy.LocalDef)
+      val sym = mkVarSym(ident, BoundBy.LocalDef)
       val fps = fparams.map(visitFormalParam(_))
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
@@ -1007,7 +1007,7 @@ object Namer {
 
       // Introduce a fresh variable symbol for the region.
       // The fresh variable is considered to be in the region.
-      val sym = Symbol.freshVarSym(isWild(ident.name), ident, BoundBy.Let)(newScope, flix)
+      val sym = mkVarSym(ident, BoundBy.Let)(newScope, flix)
 
       // Visit the body in the inner scope
       val e = visitExp(exp)(newScope, sctx, flix)
@@ -1318,7 +1318,7 @@ object Namer {
     */
   private def visitTryCatchRule(rule0: DesugaredAst.CatchRule)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): NamedAst.CatchRule = rule0 match {
     case DesugaredAst.CatchRule(ident, className, body, loc) =>
-      val sym = Symbol.freshVarSym(isWild(ident.name), ident, BoundBy.CatchRule)
+      val sym = mkVarSym(ident, BoundBy.CatchRule)
       val b = visitExp(body)
       NamedAst.CatchRule(sym, className, b, loc)
   }
@@ -1339,7 +1339,7 @@ object Namer {
   private def visitSelectChannelRule(rule0: DesugaredAst.SelectChannelRule)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): NamedAst.SelectChannelRule = rule0 match {
     case DesugaredAst.SelectChannelRule(ident, exp1, exp2, loc) =>
       // make a fresh variable symbol for the local recursive variable.
-      val sym = Symbol.freshVarSym(isWild(ident.name), ident, BoundBy.SelectRule)
+      val sym = mkVarSym(ident, BoundBy.SelectRule)
       val e1 = visitExp(exp1)
       val e2 = visitExp(exp2)
       NamedAst.SelectChannelRule(sym, e1, e2, loc)
@@ -1362,7 +1362,7 @@ object Namer {
     case DesugaredAst.Pattern.Wild(_, loc) => NamedAst.Pattern.Wild(loc)
     case DesugaredAst.Pattern.Var(ident, loc) =>
       // make a fresh variable symbol for the local variable.
-      val sym = Symbol.freshVarSym(isWild(ident.name), ident, BoundBy.Pattern)
+      val sym = mkVarSym(ident, BoundBy.Pattern)
       NamedAst.Pattern.Var(sym, loc)
 
     case DesugaredAst.Pattern.Cst(cst, loc) => NamedAst.Pattern.Cst(cst, loc)
@@ -1416,7 +1416,7 @@ object Namer {
 
     case DesugaredAst.ExtTagPattern.Var(ident, loc) =>
       // make a fresh variable symbol for the local variable.
-      val sym = Symbol.freshVarSym(isWild(ident.name), ident, BoundBy.Pattern)
+      val sym = mkVarSym(ident, BoundBy.Pattern)
       NamedAst.ExtTagPattern.Var(sym, loc)
 
     case DesugaredAst.ExtTagPattern.Unit(loc) =>
@@ -1434,7 +1434,7 @@ object Namer {
       case DesugaredAst.RestrictableChoosePattern.Wild(loc) => NamedAst.RestrictableChoosePattern.Wild(loc)
       case DesugaredAst.RestrictableChoosePattern.Var(ident, loc) =>
         // make a fresh variable symbol for the local variable.
-        val sym = Symbol.freshVarSym(isWild(ident.name), ident, BoundBy.Pattern)
+        val sym = mkVarSym(ident, BoundBy.Pattern)
         NamedAst.RestrictableChoosePattern.Var(sym, loc)
       case DesugaredAst.RestrictableChoosePattern.Error(loc) => NamedAst.RestrictableChoosePattern.Error(loc)
     }
@@ -1740,7 +1740,7 @@ object Namer {
   private def visitFormalParam(fparam: DesugaredAst.FormalParam)(implicit scope: RegionScope, sctx: SharedContext, flix: Flix): NamedAst.FormalParam = fparam match {
     case DesugaredAst.FormalParam(ident, tpe, loc) =>
       // Generate a fresh variable symbol for the identifier.
-      val freshSym = Symbol.freshVarSym(isWild(ident.name), ident, BoundBy.FormalParam)
+      val freshSym = mkVarSym(ident, BoundBy.FormalParam)
 
       // Compute the type of the formal parameter or use the type variable of the symbol.
       val t = tpe.map(visitType)
@@ -1880,6 +1880,15 @@ object Namer {
     case NamedAst.Declaration.AssocTypeDef(_, _, _, _, _, loc) => throw InternalCompilerException("Unexpected associated type definition", loc)
     case NamedAst.Declaration.Instance(_, _, _, _, _, _, _, _, _, _, _, loc) => throw InternalCompilerException("Unexpected instance", loc)
     case NamedAst.Declaration.Mod(_, _, _, _, _, _, _, loc) => throw InternalCompilerException("Unexpected namespace", loc)
+  }
+
+  /**
+    * Creates a variable symbol from the given ident.
+    *
+    * The symbol is a wildcard if the ident is one, with or without a label.
+    */
+  private def mkVarSym(ident: Name.Ident, boundBy: BoundBy)(implicit scope: RegionScope, flix: Flix): Symbol.VarSym = {
+    Symbol.freshVarSym(isWild(ident.name), ident, boundBy)
   }
 
   /**
