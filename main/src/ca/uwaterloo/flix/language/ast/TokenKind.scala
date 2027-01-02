@@ -896,7 +896,6 @@ object TokenKind {
 
   case object NameUppercase extends TokenKind
 
-  /** A name with a leading underscore, e.g. `_x`. The parser decides where it may stand. */
   case object NameUnderscore extends TokenKind
 
   case object ParenL extends TokenKind
