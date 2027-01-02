@@ -448,44 +448,6 @@ object RedundancyError {
   }
 
   /**
-    * An error raised to indicate that the given type parameter `ident` is not used.
-    *
-    * @param ident the unused type variable.
-    */
-  case class UnusedTypeParam(ident: Name.Ident, loc: SourceLocation) extends RedundancyError {
-    def code: ErrorCode = ErrorCode.E8518
-
-    def summary: String = s"Unused type parameter '${ident.name}'."
-
-    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import fmt.*
-      s""">> Unused type parameter '${red(ident.name)}'. The parameter is not referenced anywhere.
-         |
-         |${highlight(ident.loc, "unused type parameter.", fmt)}
-         |""".stripMargin
-    }
-  }
-
-  /**
-    * An error raised to indicate that the given type parameter `ident` is not used in the signature.
-    *
-    * @param ident the unused type variable.
-    */
-  case class UnusedTypeParamSignature(ident: Name.Ident, loc: SourceLocation) extends RedundancyError {
-    def code: ErrorCode = ErrorCode.E8629
-
-    def summary: String = s"Unused type parameter '${ident.name}' in function signature."
-
-    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
-      import fmt.*
-      s""">> Unused type parameter '${red(ident.name)}'. The parameter is not referenced in the signature.
-         |
-         |${highlight(ident.loc, "type parameter unused in function signature.", fmt)}
-         |""".stripMargin
-    }
-  }
-
-  /**
     * An error raised to indicate that the given variable symbol `sym` is not used.
     *
     * @param sym the unused variable symbol.

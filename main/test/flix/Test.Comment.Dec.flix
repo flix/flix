@@ -78,7 +78,7 @@ mod Test.Comment.Dec {
         }
 
         /// Doc on a restrictable enum
-        pub restrictable enum Expr[_] {
+        pub restrictable enum Expr[s] {
             /// Doc on a restrictable case
             case Cst
         }

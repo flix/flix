@@ -1,8 +1,8 @@
-restrictable enum Expr[_] {
+restrictable enum Expr[s] {
     case Cst, Var, Not, And, Or, Xor
 }
 
-restrictable enum Color[_] {
+restrictable enum Color[s] {
     case Red
     case Blue
     case Green

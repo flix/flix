@@ -76,7 +76,7 @@ pub mod BPlusTree {
     /// A `LongAdder` is used as `AtomicInteger`/`AtomicLong` appeared to perform
     /// badly under high contention.
     ///
-    enum AtomicCounter[_: Region](JLongAdder)
+    enum AtomicCounter[r: Region](JLongAdder)
 
     instance ForEach[BPlusTree[k, v, r]] {
         type Elm = (k, v)

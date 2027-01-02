@@ -96,7 +96,7 @@ pub mod Fixpoint3 {
     ///
     /// A wrapper around a Java read-write-lock.
     ///
-    enum ReadWriteLock[_: Region](JReadWriteLock)
+    enum ReadWriteLock[r: Region](JReadWriteLock)
 
     ///
     /// Trait for types that contain substitutable predicate symbols.

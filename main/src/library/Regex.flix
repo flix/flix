@@ -578,7 +578,7 @@ pub mod Regex {
     /// of matches. The matcher is updated with the function find to move to
     /// the next match.
     ///
-    enum Matcher[_: Region](JMatcher)
+    enum Matcher[r: Region](JMatcher)
 
     ///
     /// Create a Matcher for Regex `rgx` on the source String `input`.

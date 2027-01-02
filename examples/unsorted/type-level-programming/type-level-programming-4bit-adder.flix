@@ -3,7 +3,7 @@
 ///
 /// We represent a 4-bit integer as 4 bits: a, b, c, d.
 ///
-enum I4[_a: Bool, _b: Bool, _c: Bool, _d: Bool] {
+enum I4[a: Bool, b: Bool, c: Bool, d: Bool] {
     case I4 // Dummy value
 }
 

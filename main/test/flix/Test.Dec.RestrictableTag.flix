@@ -1,7 +1,7 @@
 mod Test.Dec.RestrictableTag {
 
 /// Simple nullary cases
-pub restrictable enum ExprNullary[_] {
+pub restrictable enum ExprNullary[s] {
     case Cst, Var, Not, And, Or, Xor
 }
 
@@ -11,7 +11,7 @@ pub enum ExprWrapper[s: ExprNullary] {
 }
 
 /// Terms of ground types
-pub restrictable enum ExprSimple[_] {
+pub restrictable enum ExprSimple[s] {
     case Cst(Char)
     case Var(String)
     case Not((Int32, BigInt, BigDecimal))
@@ -21,7 +21,7 @@ pub restrictable enum ExprSimple[_] {
 }
 
 /// Polymorphic term types
-pub restrictable enum ExprPoly[_][t] {
+pub restrictable enum ExprPoly[s][t] {
     case Cst(t)
     case Var(String)
     case Not(Option[t])
