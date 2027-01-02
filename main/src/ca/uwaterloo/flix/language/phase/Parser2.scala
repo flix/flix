@@ -877,6 +877,7 @@ object Parser2 {
   private val NAME_PARAMETER: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore, TokenKind.NameUnderscore)
   private val NAME_VARIABLE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.MathSymbol, TokenKind.Underscore, TokenKind.NameUnderscore)
   private val NAME_JAVA: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.NameUnderscore)
+  private val NAME_JAVA_ALIAS: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_QNAME: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
   private val NAME_USE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase, TokenKind.MathSymbol, TokenKind.AsciiOperator)
   private val NAME_PACKAGE: Set[TokenKind] = Set(TokenKind.NameLowercase, TokenKind.NameUppercase)
@@ -1106,7 +1107,7 @@ object Parser2 {
     val mark = open()
     zeroOrMore(
       namedTokenSet = NamedTokenSet.Name,
-      getItem = () => aliasedName(NAME_USE),
+      getItem = () => aliasedName(NAME_USE, NAME_USE),
       checkForItem = NAME_USE.contains,
       breakWhen = _.isRecoverInUseOrImport,
       delimiterL = TokenKind.CurlyL,
@@ -1127,7 +1128,7 @@ object Parser2 {
         val mark = open()
         zeroOrMore(
           namedTokenSet = NamedTokenSet.Name,
-          getItem = () => aliasedName(NAME_JAVA),
+          getItem = () => aliasedName(NAME_JAVA, NAME_JAVA_ALIAS),
           checkForItem = NAME_JAVA.contains,
           breakWhen = _.isRecoverInUseOrImport,
           delimiterL = TokenKind.CurlyL,
@@ -1141,11 +1142,15 @@ object Parser2 {
     close(mark, TreeKind.UsesOrImports.Import)
   }
 
-  private def aliasedName(names: Set[TokenKind])(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
+  /**
+    * Consumes a name of a kind in `names`, and an alias of a kind in `aliases` if one follows.
+    *
+    * An alias is a new name, so `aliases` never holds [[TokenKind.NameUnderscore]].
+    */
+  private def aliasedName(names: Set[TokenKind], aliases: Set[TokenKind])(implicit sctx: SyntacticContext, s: State): Mark.Closed = {
     var lhs = nameUnqualified(names)
     if (eat(TokenKind.ArrowThickR)) {
-      // An alias is a new name: it takes no leading underscore.
-      nameUnqualified(names - TokenKind.NameUnderscore)
+      nameUnqualified(aliases)
       lhs = close(openBefore(lhs), TreeKind.UsesOrImports.Alias)
     }
     lhs
