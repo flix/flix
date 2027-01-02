@@ -277,6 +277,38 @@ object ResolutionError {
   }
 
   /**
+    * An error raised to indicate that the wildcard type `name` occurs multiple times in the same signature.
+    *
+    * @param name the name of the wildcard type, e.g. `_a`.
+    * @param loc1 the location of the first occurrence.
+    * @param loc2 the location of the second occurrence.
+    */
+  case class DuplicateWildType(name: String, loc1: SourceLocation, loc2: SourceLocation) extends ResolutionError {
+    def code: ErrorCode = ErrorCode.E9844
+
+    def summary: String = s"Duplicate wildcard type '$name' in signature."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Duplicate wildcard type '${red(name)}' in signature.
+         |
+         |${highlight(loc1, "first occurrence", fmt)}
+         |
+         |${highlight(loc2, "duplicate", fmt)}
+         |
+         |${underline("Explanation:")} A type prefixed with an underscore stands for any type, so
+         |its two occurrences are not the same type. To make them the same type, remove
+         |the underscore:
+         |
+         |    def id(x: _a): _a = x   // not OK
+         |    def id(x: a): a = x     // OK
+         |""".stripMargin
+    }
+
+    def loc: SourceLocation = loc1
+  }
+
+  /**
     * An error raised to indicate that a wildcard type is used in an illegal position.
     *
     * @param ident the name of the wildcard type.
