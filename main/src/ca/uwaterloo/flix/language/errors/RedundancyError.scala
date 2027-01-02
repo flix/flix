@@ -224,6 +224,26 @@ object RedundancyError {
   }
 
   /**
+    * An error raised to indicate that an `@Unused` annotation is redundant.
+    *
+    * @param name the name of the annotated declaration.
+    * @param loc  the source location of the annotation.
+    */
+  case class RedundantUnusedAnnotation(name: String, loc: SourceLocation) extends RedundancyError {
+    def code: ErrorCode = ErrorCode.E7624
+
+    def summary: String = s"Redundant '@Unused' annotation on '$name'."
+
+    def message(fmt: Formatter)(implicit root: Option[TypedAst.Root]): String = {
+      import fmt.*
+      s""">> Redundant '${red("@Unused")}' annotation on '$name'. The declaration is not reported as unused without it.
+         |
+         |${highlight(loc, "redundant annotation.", fmt)}
+         |""".stripMargin
+    }
+  }
+
+  /**
     * An error raised to indicate that a name has been shadowed.
     *
     * @param shadowed  the shadowed name.
