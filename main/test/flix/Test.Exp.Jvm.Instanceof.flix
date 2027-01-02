@@ -74,4 +74,16 @@ mod Test.Exp.Jvm.Instanceof {
     @Test
     def testInstanceof15(): Unit \ Assert =
         assertFalse(true instanceof Object)
+
+    @Test
+    def testInstanceof16(): Unit \ Assert =
+        assertTrue("Hello World" instanceof JString and true)
+
+    @Test
+    def testInstanceof17(): Unit \ Assert =
+        assertTrue(true and "Hello World" instanceof JString)
+
+    @Test
+    def testInstanceof18(): Unit \ Assert =
+        assertTrue(false < "Hello World" instanceof JString)
 }
