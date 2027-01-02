@@ -257,7 +257,6 @@ object ErrorCode {
   case object E7512 extends ErrorCode
   case object E7574 extends ErrorCode
   case object E7623 extends ErrorCode
-
   case object E7624 extends ErrorCode
   case object E7685 extends ErrorCode
   case object E7736 extends ErrorCode
